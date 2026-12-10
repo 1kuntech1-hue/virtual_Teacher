@@ -100,7 +100,15 @@ api.MapGet("/me", AuthEndpoints.Me);
 api.MapGet("/tenants", TenantEndpoints.ListMine);
 api.MapGet("/tenant/context", TenantEndpoints.GetCurrent).RequireTenant();
 api.MapGet("/tenant/resources", TenantEndpoints.ListResources).RequireTenant();
-api.MapPost("/tenant/resources", TenantEndpoints.CreateResource).RequireTenant();
+api.MapPost("/tenant/resources", TenantEndpoints.CreateResource)
+    .RequireTenant()
+    .RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin);
+
+var tenantMembers = api.MapGroup("/tenant/members")
+    .RequireTenant()
+    .RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin);
+tenantMembers.MapGet("", TenantEndpoints.ListMembers);
+tenantMembers.MapPost("", TenantEndpoints.AddMember);
 
 app.Run();
 public partial class Program { }
