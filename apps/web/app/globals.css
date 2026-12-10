@@ -24,3 +24,44 @@ body { min-height:100vh; } button,input { font:inherit; }
 .composer button:disabled { cursor:not-allowed; opacity:.5; } .disclaimer { margin:0; padding:0 20px 16px; } .error { margin:0 18px 12px; color:#ff9b9b; font-size:12px; }
 footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 @media (max-width:600px) { .shell { width:min(100% - 22px,980px); padding-top:16px; } .hero { padding-top:38px; } .message-row { max-width:96%; } }
+
+
+/* Institution workspace */
+.institution-shell { width:min(100% - 36px,1080px); margin:0 auto; padding:28px 0 24px; }
+.institution-topbar { display:flex; align-items:center; gap:13px; padding-bottom:20px; border-bottom:1px solid rgba(160,185,220,.15); }
+.institution-brand { display:grid; place-items:center; width:42px; height:42px; border-radius:13px; background:linear-gradient(145deg,#6aaeff,#5a65d9); color:#07101e; font-weight:900; text-decoration:none; }
+.institution-topbar h1 { margin:3px 0 0; font-size:18px; }
+.back-link { margin-left:auto; color:#b8c9e2; font-size:12px; text-decoration:none; }
+.workspace-intro { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:42px 0 22px; }
+.workspace-intro h2,.login-panel h2 { margin:8px 0; font-size:clamp(27px,4vw,38px); letter-spacing:-.04em; }
+.panel { margin:0 0 16px; padding:22px; border:1px solid var(--line); border-radius:17px; background:rgba(12,20,34,.92); box-shadow:0 16px 50px rgba(0,0,0,.14); }
+.panel-muted { color:var(--muted); font-size:13px; line-height:1.6; }
+.login-panel { max-width:520px; margin:55px auto; }
+.member-form { display:grid; gap:14px; margin-top:20px; }
+.member-form label,.tenant-panel label { display:grid; gap:7px; color:#cbd8eb; font-size:12px; font-weight:700; }
+.member-form input,.member-form select,.tenant-panel select,.members-table select { width:100%; min-width:0; padding:11px 12px; border:1px solid #2a3b56; border-radius:9px; outline:none; background:#0b1423; color:var(--text); }
+.member-form input:focus,.member-form select:focus,.tenant-panel select:focus { border-color:#6da9f5; }
+.member-form button,.secondary-button { padding:11px 16px; border:0; border-radius:9px; background:#83b8ff; color:#071321; font-weight:800; cursor:pointer; }
+.member-form button:disabled,.secondary-button:disabled { opacity:.5; cursor:not-allowed; }
+.secondary-button { border:1px solid #30435f; background:#17263b; color:#dceaff; }
+.tenant-panel { display:flex; align-items:center; justify-content:space-between; gap:24px; }
+.tenant-panel label { width:min(100%,430px); }
+.role-summary { display:flex; align-items:center; gap:10px; }
+.role-chip { display:inline-flex; padding:5px 9px; border:1px solid #35547a; border-radius:999px; background:#172b45; color:#b9d8ff; font-size:11px; font-weight:800; white-space:nowrap; }
+.section-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; }
+.section-heading h3 { margin:6px 0 0; font-size:19px; }
+.add-member-form { grid-template-columns:minmax(0,1.5fr) minmax(150px,.8fr) auto; align-items:end; }
+.add-member-form button { height:41px; }
+.small-note { margin:13px 0 0; font-size:11px; }
+.members-table-wrap { overflow-x:auto; margin-top:18px; }
+.members-table { width:100%; border-collapse:collapse; text-align:left; font-size:12px; }
+.members-table th { padding:12px 10px; color:#91a7c4; font-size:10px; letter-spacing:.1em; text-transform:uppercase; border-bottom:1px solid var(--line); }
+.members-table td { padding:13px 10px; color:#cbd8eb; border-bottom:1px solid rgba(160,185,220,.1); }
+.members-table td strong { color:#eef4ff; }
+.members-table select { max-width:145px; padding:7px 9px; font-size:11px; }
+.empty-state { padding:25px 0; }
+.notice-banner,.error-banner { padding:12px 15px; border-radius:10px; font-size:12px; }
+.notice-banner { border:1px solid #245e4b; background:#102a25; color:#9ce2c2; }
+.error-banner { border:1px solid #71404a; background:#301b25; color:#ffb4bd; }
+.institution-footer { padding:20px 2px; text-align:center; color:var(--muted); font-size:11px; }
+@media (max-width:700px) { .institution-shell { width:min(100% - 22px,1080px); padding-top:16px; } .workspace-intro,.tenant-panel { align-items:flex-start; flex-direction:column; } .add-member-form { grid-template-columns:1fr; } .add-member-form button { width:100%; } .role-summary { flex-wrap:wrap; } .institution-topbar h1 { font-size:15px; } }
