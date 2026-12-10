@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 
 type Tenant = { id: string; name: string; slug: string; role: string };
 type Member = { userId: string; email: string; displayName: string; role: string; joinedAtUtc: string };
@@ -143,7 +144,7 @@ export default function InstitutionMembersPage() {
       <section className="panel members-panel">
         <div className="section-heading"><div><p className="eyebrow">INSTITUTION DIRECTORY</p><h3>People ({members.length})</h3></div><button className="secondary-button" onClick={() => tenantId && loadMembers(tenantId)} disabled={busy}>Refresh</button></div>
         {members.length ? <div className="members-table-wrap"><table className="members-table"><thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead><tbody>
-          {members.map(member => <tr key={member.userId}><td><strong>{member.displayName || "Unnamed user"}</strong></td><td>{member.email}</td><td>{canManage && member.role !== "Owner" && member.userId !== members.find(m => m.role === currentRole && m.email === email)?.userId ? <select aria-label={`Role for ${member.email}`} value={member.role} disabled={busy} onChange={e => changeRole(member, e.target.value)}>{(currentRole === "Owner" ? ROLES : ["Teacher", "Student", "Reviewer"]).map(r => <option key={r}>{r}</option>)}</select> : <span className="role-chip">{member.role}</span>}</td><td>{new Date(member.joinedAtUtc).toLocaleDateString()}</td></tr>)}
+          {members.map(member => <tr key={member.userId}><td><strong>{member.displayName || "Unnamed user"}</strong></td><td>{member.email}</td><td>{canManage && member.role !== "Owner" && (currentRole === "Owner" || member.role !== "Admin") ? <select aria-label={`Role for ${member.email}`} value={member.role} disabled={busy} onChange={e => changeRole(member, e.target.value)}>{(currentRole === "Owner" ? ROLES : ["Teacher", "Student", "Reviewer"]).map(r => <option key={r}>{r}</option>)}</select> : <span className="role-chip">{member.role}</span>}</td><td>{new Date(member.joinedAtUtc).toLocaleDateString()}</td></tr>)}
         </tbody></table></div> : <p className="panel-muted empty-state">No members found for this institution.</p>}
         {!canManage && <p className="panel-muted small-note">Your {currentRole} role is read-only for member management.</p>}
       </section>
