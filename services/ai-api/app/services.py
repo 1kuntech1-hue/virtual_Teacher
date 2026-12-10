@@ -1,9 +1,12 @@
 import httpx
+
 from app.config import Settings
 from app.schemas import ChatRequest, ChatResponse
 
+
 class ModelUnavailableError(RuntimeError):
     """Local model service is unavailable or returned invalid data."""
+
 
 class ChatService:
     def __init__(self, settings: Settings) -> None:

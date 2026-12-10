@@ -1,5 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+
 from app.config import get_settings
 from app.schemas import ChatRequest, ChatResponse
 from app.services import ChatService, ModelUnavailableError
