@@ -128,7 +128,51 @@ public static class TenantEndpoints
             membership.JoinedAtUtc
         });
     }
+
+    public static async Task<IResult> UpdateMemberRole(
+        Guid userId,
+        UpdateTenantMemberRoleRequest request,
+        ApplicationDbContext db,
+        HttpContext http,
+        ITenantContext tenant,
+        CancellationToken ct)
+    {
+        var newRole = request.Role?.Trim();
+
+        if (!TenantRoles.IsValid(newRole) || newRole == TenantRoles.Owner)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["role"] = ["Role must be Admin, Teacher, Student or Reviewer. Owner cannot be assigned through this endpoint."]
+            });
+
+        var actorIdValue = http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(actorIdValue, out var actorId))
+            return Results.Unauthorized();
+
+        if (actorId == userId)
+            return Results.Conflict(new { error = "You cannot change your own institution role." });
+
+        var tenantId = tenant.TenantId!.Value;
+        var membership = await db.TenantMemberships.SingleOrDefaultAsync(
+            x => x.TenantId == tenantId && x.UserId == userId, ct);
+
+        if (membership is null)
+            return Results.NotFound(new { error = "The user is not a member of this institution." });
+
+        // The actor must be allowed to manage both the member's current role and the requested role.
+        // This prevents Admins from modifying another Admin's permissions.
+        if (!TenantRoles.CanAssign(tenant.Role, membership.Role) ||
+            !TenantRoles.CanAssign(tenant.Role, newRole!))
+            return Results.Json(new { error = "Your institution role cannot manage this member or assign the requested role." },
+                statusCode: StatusCodes.Status403Forbidden);
+
+        membership.Role = newRole!;
+        await db.SaveChangesAsync(ct);
+
+        return Results.Ok(new { userId, role = membership.Role });
+    }
 }
 
 public sealed record CreateTenantResourceRequest(string Name);
 public sealed record AddTenantMemberRequest(string Email, string Role);
+public sealed record UpdateTenantMemberRoleRequest(string Role);
