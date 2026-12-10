@@ -104,11 +104,12 @@ api.MapPost("/tenant/resources", TenantEndpoints.CreateResource)
     .RequireTenant()
     .RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin);
 
-var tenantMembers = api.MapGroup("/tenant/members")
+api.MapGet("/tenant/members", TenantEndpoints.ListMembers)
     .RequireTenant()
     .RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin);
-tenantMembers.MapGet("", TenantEndpoints.ListMembers);
-tenantMembers.MapPost("", TenantEndpoints.AddMember);
+api.MapPost("/tenant/members", TenantEndpoints.AddMember)
+    .RequireTenant()
+    .RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin);
 
 app.Run();
 public partial class Program { }
