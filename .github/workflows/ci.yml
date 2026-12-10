@@ -64,7 +64,7 @@ jobs:
           dotnet-version: "10.0.x"
       - run: dotnet restore
       - run: dotnet build --no-restore --configuration Release
-      - run: dotnet run --no-build --no-restore --urls http://127.0.0.1:8080 > api.log 2>&1 & echo $! > api.pid
+      - run: dotnet run --no-build --no-restore --configuration Release --urls http://127.0.0.1:8080 > api.log 2>&1 & echo $! > api.pid
       - run: |
           for i in {1..30}; do
             if curl --fail http://127.0.0.1:8080/health/ready; then exit 0; fi
