@@ -1,0 +1,3 @@
+# Multimodal image pipeline
+
+Validate and preprocess uploads, then run OCR and vision concurrently where useful. OCR extracts characters, numbers, labels and equations; vision interprets diagrams, charts, layout and spatial relationships. Merge with confidence/conflict checks. Retrieve course material concurrently when context is known. Primary reasoning combines student question, OCR, vision and RAG; pedagogy produces the explanation. Route text-heavy images to OCR where sufficient, diagram-heavy to vision, mixed images to both. On disagreement, crop/retry or ask for a clearer image; never silently guess.
