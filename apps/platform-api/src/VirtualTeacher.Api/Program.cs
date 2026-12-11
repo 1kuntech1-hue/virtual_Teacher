@@ -36,7 +36,9 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.Name = builder.Environment.IsDevelopment() ? "VirtualTeacher.Auth" : "__Host-VirtualTeacher.Auth";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
-    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
     options.Cookie.Path = "/";
     options.SlidingExpiration = true;
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
@@ -47,10 +49,15 @@ builder.Services.AddAuthorization();
 builder.Services.AddAntiforgery(options =>
 {
     options.HeaderName = "X-CSRF-TOKEN";
-    options.Cookie.Name = builder.Environment.IsDevelopment() ? "VirtualTeacher.Csrf" : "__Host-VirtualTeacher.Csrf";
+    options.Cookie.Name = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")
+        ? "VirtualTeacher.Csrf"
+        : "__Host-VirtualTeacher.Csrf";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
-    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    options.Cookie.SecurePolicy =
+        builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
 });
 builder.Services.AddCors(options => options.AddPolicy("WebClient", policy =>
     policy.WithOrigins(builder.Configuration["WebClient:Origin"] ?? "http://localhost:3000")

@@ -26,7 +26,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         });
         builder.Entity<TenantResource>(e => {
             e.HasKey(x => x.Id); e.Property(x => x.Name).HasMaxLength(160).IsRequired();
-            e.HasIndex(x => new { x.TenantId, x.Name });
+            e.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
             e.HasQueryFilter(x => _tenantContext.TenantId != null && x.TenantId == _tenantContext.TenantId.Value);
         });
     }

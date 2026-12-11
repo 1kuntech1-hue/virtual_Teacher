@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using VirtualTeacher.Api.Auth;
 using VirtualTeacher.Api.Data;
+using MySql.Data.MySqlClient;
 
 namespace VirtualTeacher.Api.Tenancy;
 
@@ -43,7 +44,19 @@ public static class TenantEndpoints
             CreatedAtUtc = DateTimeOffset.UtcNow
         };
         db.TenantResources.Add(resource);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is MySqlException mysqlException
+                && mysqlException.Number == 1062)
+        {
+            return Results.Conflict(new
+            {
+                error = "A resource with this name already exists."
+            });
+        }
         return Results.Created($"/api/v1/tenant/resources/{resource.Id}",
             new { resource.Id, resource.Name, resource.CreatedAtUtc });
     }
@@ -117,7 +130,20 @@ public static class TenantEndpoints
             JoinedAtUtc = DateTimeOffset.UtcNow
         };
         db.TenantMemberships.Add(membership);
-        await db.SaveChangesAsync(ct);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is MySqlException mysqlException
+                && mysqlException.Number == 1062)
+        {
+            return Results.Conflict(new
+            {
+                error = "This user is already a member of the institution."
+            });
+        }
 
         return Results.Created($"/api/v1/tenant/members/{user.Id}", new
         {
