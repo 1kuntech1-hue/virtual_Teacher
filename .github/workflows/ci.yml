@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, "feature/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "feature/**"]
 permissions:
   contents: read
 jobs:
@@ -39,9 +39,24 @@ jobs:
       - run: npm run build
   platform-api:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: virtual_teacher_test
+          MYSQL_USER: vt_test
+          MYSQL_PASSWORD: vt_test_password
+          MYSQL_ROOT_PASSWORD: root_test_password
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot_test_password"
+          --health-interval=10s --health-timeout=5s --health-retries=10
     defaults:
       run:
         working-directory: apps/platform-api/src/VirtualTeacher.Api
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Server=127.0.0.1;Port=3306;Database=virtual_teacher_test;User=vt_test;Password=vt_test_password;
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -49,3 +64,12 @@ jobs:
           dotnet-version: "10.0.x"
       - run: dotnet restore
       - run: dotnet build --no-restore --configuration Release
+      - run: dotnet run --no-build --no-restore --configuration Release --urls http://127.0.0.1:8080 > api.log 2>&1 & echo $! > api.pid
+      - run: |
+          for i in {1..30}; do
+            if curl --fail http://127.0.0.1:8080/health/ready; then exit 0; fi
+            sleep 2
+          done
+          cat api.log
+          exit 1
+      - run: bash ../../../../.github/scripts/smoke-auth-tenancy.sh
