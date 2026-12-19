@@ -18,14 +18,40 @@ const routes={Owner:"owner",Admin:"admin",Teacher:"teacher",Student:"student"} a
 type Role=keyof typeof routes;
 export default function RoleWorkspace({role}:{role:Role}){
  const [email,setEmail]=useState("");const [password,setPassword]=useState("");const [logged,setLogged]=useState(false);const [authMode,setAuthMode]=useState<"signin"|"signup">("signin");const [displayName,setDisplayName]=useState("");const [tenantName,setTenantName]=useState("");const [tenantSlug,setTenantSlug]=useState("");const [rememberMe,setRememberMe]=useState(true);const [showPassword,setShowPassword]=useState(false);const [confirmPassword,setConfirmPassword]=useState("");const [tenants,setTenants]=useState<Tenant[]>([]);const [tenant,setTenant]=useState("");const [actualRole,setActualRole]=useState("");const [courses,setCourses]=useState<Course[]>([]);const [batches,setBatches]=useState<Batch[]>([]);const [members,setMembers]=useState<Member[]>([]);const [courseId,setCourseId]=useState("");const [chapters,setChapters]=useState<Chapter[]>([]);const [chapterId,setChapterId]=useState("");const [lessons,setLessons]=useState<Lesson[]>([]);const [materials,setMaterials]=useState<Material[]>([]);const [notice,setNotice]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);
- const [courseTitle,setCourseTitle]=useState("");const [courseDescription,setCourseDescription]=useState("");const [batchName,setBatchName]=useState("");const [memberEmail,setMemberEmail]=useState("");const [memberName,setMemberName]=useState("");const [memberPassword,setMemberPassword]=useState("");const [memberRole,setMemberRole]=useState("Student");const [chapterTitle,setChapterTitle]=useState("");const [lessonTitle,setLessonTitle]=useState("");const [lessonContent,setLessonContent]=useState("");const [materialTitle,setMaterialTitle]=useState("");const [materialKey,setMaterialKey]=useState("");const [targetUserId,setTargetUserId]=useState("");const [targetRole,setTargetRole]=useState("Teacher");const [batchTargetId,setBatchTargetId]=useState("");const [batchTargetRole,setBatchTargetRole]=useState("Student");const [activeBatchId,setActiveBatchId]=useState("");
+ const [courseTitle,setCourseTitle]=useState("");const [courseDescription,setCourseDescription]=useState("");const [batchName,setBatchName]=useState("");const [memberEmail,setMemberEmail]=useState("");const [memberName,setMemberName]=useState("");const [memberPassword,setMemberPassword]=useState("");const [showMemberPassword,setShowMemberPassword]=useState(false);const [memberRole,setMemberRole]=useState("Student");const [chapterTitle,setChapterTitle]=useState("");const [lessonTitle,setLessonTitle]=useState("");const [lessonContent,setLessonContent]=useState("");const [materialTitle,setMaterialTitle]=useState("");const [materialKey,setMaterialKey]=useState("");const [targetUserId,setTargetUserId]=useState("");const [targetRole,setTargetRole]=useState("Teacher");const [batchTargetId,setBatchTargetId]=useState("");const [batchTargetRole,setBatchTargetRole]=useState("Student");const [activeBatchId,setActiveBatchId]=useState("");
  const base=`/api/v1/tenant/${routes[role]}`;const contentBase=courseId?`${base}/courses/${courseId}/content`:"";
  const canManage=role==="Owner"||role==="Admin";
  const selectedCourse=useMemo(()=>courses.find(c=>c.id===courseId),[courses,courseId]);
  async function loadTenant(id:string){setTenant(id);setError("");const context=await request<{role:string}>("/api/v1/tenant/context",id);setActualRole(context.role);if(context.role!==role){setError(`This account has the ${context.role} role, not the ${role} role. Open the matching workspace.`);setCourses([]);return;}const c=await request<Course[]>(base+"/courses",id);setCourses(c);setCourseId(c[0]?.id??"");if(canManage){const [b,m]=await Promise.all([request<Batch[]>(base+"/batches",id),request<Member[]>("/api/v1/tenant/members",id)]);setBatches(b);setActiveBatchId(b[0]?.id??"");setMembers(m);} }
  async function signIn(e:FormEvent){e.preventDefault();setBusy(true);setError("");try{await request("/api/v1/auth/login","", "POST",{email,password,rememberMe});const ts=await fetch(API+"/api/v1/tenants",{credentials:"include",cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error??"Could not load institutions.");return d as Tenant[]});setTenants(ts);setLogged(true);const t=ts.find(x=>x.role===role)??ts[0];if(t)await loadTenant(t.id);else setError("No institution membership was found for this account.");}catch(e){setError(e instanceof Error?e.message:"Sign-in failed.");}finally{setBusy(false);}}
 
- async function signUp(e:FormEvent){e.preventDefault();if(password!==confirmPassword){setError("Passwords do not match.");return;}setBusy(true);setError("");setNotice("");try{const slug=tenantSlug.trim().toLowerCase();await request("/api/v1/auth/register","", "POST",{email:email.trim(),password,displayName:displayName.trim(),tenantName:tenantName.trim(),tenantSlug:slug});const ts=await fetch(API+"/api/v1/tenants",{credentials:"include",cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error??"Account created, but institution loading failed.");return d as Tenant[]});setTenants(ts);setLogged(true);setNotice("Your institution owner account is ready.");const t=ts.find(x=>x.role==="Owner")??ts[0];if(t)await loadTenant(t.id);else setError("Account created, but no institution membership was returned.");}catch(e){setError(e instanceof Error?e.message:"Registration failed.");}finally{setBusy(false);}}
+ async function signUp(e:FormEvent){
+  e.preventDefault();
+  if(password!==confirmPassword){setError("Passwords do not match.");return;}
+  setBusy(true);setError("");setNotice("");
+  let accountCreated=false;
+  try{
+   const slug=tenantSlug.trim().toLowerCase();
+   await request("/api/v1/auth/register","", "POST",{email:email.trim(),password,displayName:displayName.trim(),tenantName:tenantName.trim(),tenantSlug:slug});
+   accountCreated=true;
+   const response=await fetch(API+"/api/v1/tenants",{credentials:"include",cache:"no-store"});
+   const data=await response.json().catch(()=>null);
+   if(!response.ok){
+    setAuthMode("signin");
+    setNotice("Your account was created successfully. Please sign in with the email and password you just registered.");
+    return;
+   }
+   const ts=data as Tenant[];
+   setTenants(ts);setLogged(true);
+   const t=ts.find(x=>x.role==="Owner")??ts[0];
+   if(t) await loadTenant(t.id);
+   setNotice("Your institution Owner account was created successfully.");
+   if(!t){setLogged(false);setAuthMode("signin");setNotice("Your account was created. Sign in to continue to your institution.");}
+  }catch(e){
+   if(accountCreated){setAuthMode("signin");setNotice("Your account was created. Automatic sign-in could not finish; please sign in with your new credentials.");}
+   else setError(e instanceof Error?e.message:"Account creation failed.");
+  }finally{setBusy(false);}
+ }
  useEffect(()=>{if(logged&&tenant&&courseId){const load=async()=>{try{const p=`${base}/courses/${courseId}/content`;const [ch,ma]=await Promise.all([request<Chapter[]>(p+"/chapters",tenant),request<Material[]>(p+"/materials",tenant)]);setChapters(ch);setMaterials(ma);const first=ch[0]?.id??"";setChapterId(first);if(first)setLessons(await request<Lesson[]>(p+`/chapters/${first}/lessons`,tenant));else setLessons([]);}catch(e){setError(e instanceof Error?e.message:"Could not load course content.");}finally{/* asynchronous content loading does not own the global action spinner */}};void load();}},[logged,tenant,courseId,base]);
  async function run(action:()=>Promise<unknown>,success:string){setBusy(true);setError("");setNotice("");try{await action();setNotice(success);if(tenant)await loadTenant(tenant); }catch(e){setError(e instanceof Error?e.message:"Action failed.");}finally{setBusy(false);}}
  async function createCourse(e:FormEvent){e.preventDefault();await run(()=>request(base+"/courses",tenant,"POST",{title:courseTitle,description:courseDescription}),"Course created as Draft.");setCourseTitle("");setCourseDescription("");}
@@ -67,7 +93,7 @@ export default function RoleWorkspace({role}:{role:Role}){
    <div className="workspace-picker"><span>Choose your role (workspace)</span><div>{(["Student","Teacher","Admin","Owner"] as Role[]).map(r=><Link key={r} href={"/"+routes[r]} className={role===r?"current":""} aria-current={role===r?"page":undefined}>{r==="Student"?"♧":r==="Teacher"?"✦":r==="Admin"?"▣":"◇"} <span>{r}</span></Link>)}</div></div>
    {authMode==="signin"?<form className="auth-fields" onSubmit={signIn}>
     <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@institution.com" required autoComplete="username"/></label>
-    <label>Password<div className="password-control"><input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required autoComplete="current-password"/><button type="button" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
+    <label>Password<div className="password-control"><input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required autoComplete="current-password"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
     <div className="auth-options"><label className="remember-option"><input type="checkbox" checked={rememberMe} onChange={e=>setRememberMe(e.target.checked)}/> Remember me</label><Link href="/forgot-password" className="auth-muted-link">Forgot password?</Link></div>
     <button type="submit" className="auth-primary" disabled={busy} aria-busy={busy}>{busy?"Signing in…":"Sign in to workspace"} <span>→</span></button>
     <div className="auth-or-divider"><span/>OR<span/></div>
