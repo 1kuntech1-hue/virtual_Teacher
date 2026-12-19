@@ -269,7 +269,7 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .auth-image-match{
   position:relative;display:block!important;width:100%;min-height:100vh;height:100vh;
   margin:0!important;border:0!important;border-radius:0!important;overflow:hidden;
-  background:#07183d url("/images/virtual-teacher-login.webp") center center / 100% 100% no-repeat!important;
+  background:#07183d url("/images/virtual-teacher-login.png") center center / 100% 100% no-repeat!important;
   box-shadow:none!important;
 }
 .auth-image-match>.auth-site-header,
