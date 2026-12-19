@@ -25,6 +25,9 @@ public static class SupportEndpoints
         ForgotPasswordRequest request, UserManager<ApplicationUser> users,
         SmtpEmailSender emailSender, IConfiguration configuration, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(configuration["Smtp:Host"]) || string.IsNullOrWhiteSpace(configuration["Smtp:From"]))
+            return Results.Problem("Password recovery email is not configured. Please contact your institution administrator.", statusCode: 503);
+
         var user = await users.FindByEmailAsync(request.Email.Trim());
         if (user is not null)
         {
@@ -33,8 +36,7 @@ public static class SupportEndpoints
             var origin = (configuration["WebClient:Origin"] ?? "http://localhost:3000").TrimEnd('/');
             var link = $"{origin}/reset-password?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(encoded)}";
             var html = $"<p>We received a request to reset your Virtual Teacher password.</p><p><a href=\"{link}\">Reset your password</a></p><p>If you did not request this, you can ignore this email.</p>";
-            if (!await emailSender.SendAsync(user.Email!, "Reset your Virtual Teacher password", html, ct))
-                return Results.Problem("Password recovery email is not configured or delivery failed. Please contact your institution administrator.", statusCode: 503);
+            _ = await emailSender.SendAsync(user.Email!, "Reset your Virtual Teacher password", html, ct);
         }
         // Same response for known and unknown addresses to prevent account enumeration.
         return Results.Accepted(value: new { message = "If an account exists for that email, password reset instructions will be sent." });
@@ -63,6 +65,12 @@ public static class SupportEndpoints
     public static async Task<IResult> CreateSupportRequest(
         SupportRequest request, ApplicationDbContext db, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length < 2 ||
+            string.IsNullOrWhiteSpace(request.Email) || !System.Net.Mail.MailAddress.TryCreate(request.Email.Trim(), out _) ||
+            string.IsNullOrWhiteSpace(request.Subject) || request.Subject.Trim().Length < 3 ||
+            string.IsNullOrWhiteSpace(request.Message) || request.Message.Trim().Length < 10)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["request"] = ["Enter a valid name, email, subject and message."] });
+
         var ticket = new SupportTicket
         {
             Name = request.Name.Trim(),
@@ -72,7 +80,7 @@ public static class SupportEndpoints
         };
         db.SupportTickets.Add(ticket);
         await db.SaveChangesAsync(ct);
-        return Results.Created($"/api/v1/support/requests/{ticket.Id}", new
+        return Results.Ok(new
         {
             ticketId = ticket.Id,
             status = ticket.Status,
