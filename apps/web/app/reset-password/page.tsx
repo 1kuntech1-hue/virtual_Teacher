@@ -4,8 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 
 const API=(process.env.NEXT_PUBLIC_PLATFORM_API_URL??"http://localhost:8080").replace(/\/$/,"");
 export default function ResetPasswordPage(){
- const params=typeof window==="undefined"?null:new URLSearchParams(window.location.search);
- const [email,setEmail]=useState(params?.get("email")??"");const [token]=useState(params?.get("token")??"");const [password,setPassword]=useState("");const [confirm,setConfirm]=useState("");const [message,setMessage]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);
+ const [email,setEmail]=useState("");const [token,setToken]=useState("");
+ useEffect(()=>{const params=new URLSearchParams(window.location.search);setEmail(params.get("email")??"");setToken(params.get("token")??"");},[]);const [password,setPassword]=useState("");const [confirm,setConfirm]=useState("");const [message,setMessage]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);
  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();setError("");setMessage("");if(password!==confirm){setError("Passwords do not match.");return;}setBusy(true);try{
   const cr=await fetch(API+"/api/v1/auth/csrf",{credentials:"include",cache:"no-store"});const cd=await cr.json();if(!cr.ok)throw new Error("Could not start a secure request.");
   const r=await fetch(API+"/api/v1/auth/reset-password",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json","X-CSRF-TOKEN":cd.requestToken},body:JSON.stringify({email,token,newPassword:password})});
