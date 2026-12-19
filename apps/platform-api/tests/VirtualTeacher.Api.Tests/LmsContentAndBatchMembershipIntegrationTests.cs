@@ -117,7 +117,7 @@ public sealed class LmsContentAndBatchMembershipIntegrationTests : IClassFixture
         Assert.Equal(HttpStatusCode.OK, studentMaterials.StatusCode);
         var materialJson = await studentMaterials.Content.ReadAsStringAsync();
         Assert.Contains("lesson-notes.pdf", materialJson);
-        Assert.DoesNotContain("storageKey", materialJson, StringComparison.OrdinalIgnoreCase);
+        Assert.False(materialJson.Contains("storageKey", StringComparison.OrdinalIgnoreCase));
 
         var memberAdd = await SendJsonAsync(owner, HttpMethod.Post, $"/api/v1/tenant/owner/batches/{batchId}/members", tenantId,
             new { userId = studentId, role = TenantRoles.Student });
