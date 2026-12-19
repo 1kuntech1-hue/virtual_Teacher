@@ -101,6 +101,9 @@ public sealed class LmsCourseLifecycleIntegrationTests : IClassFixture<TestWebAp
         Assert.DoesNotContain(initialCourses.EnumerateArray(), x => x.GetProperty("id").GetGuid() == ownerCourseId);
         Assert.DoesNotContain(initialCourses.EnumerateArray(), x => x.GetProperty("id").GetGuid() == adminCourseId);
 
+        var archiveDraft = await SendWithCsrfAsync(ownerClient, HttpMethod.Post, ownerCoursePath + "/archive", tenantId);
+        Assert.Equal(HttpStatusCode.Conflict, archiveDraft.StatusCode);
+
         var publishOwner = await SendWithCsrfAsync(ownerClient, HttpMethod.Post, ownerCoursePath + "/publish", tenantId);
         Assert.Equal(HttpStatusCode.OK, publishOwner.StatusCode);
         Assert.Equal(LmsStatuses.Published, (await publishOwner.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
