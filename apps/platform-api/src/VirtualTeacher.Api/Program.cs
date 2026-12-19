@@ -106,6 +106,12 @@ var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapGet("/me", AuthEndpoints.Me);
 api.MapGet("/tenants", TenantEndpoints.ListMine);
 api.MapGet("/tenant/context", TenantEndpoints.GetCurrent).RequireTenant();
+
+var courses = api.MapGroup("/tenant/courses").RequireTenant();
+courses.MapGet("", LmsCourseEndpoints.ListCourses);
+courses.MapPost("", LmsCourseEndpoints.CreateCourse)
+    .RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin);
+courses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse);
 api.MapGet("/tenant/resources", TenantEndpoints.ListResources).RequireTenant();
 api.MapPost("/tenant/resources", TenantEndpoints.CreateResource)
     .RequireTenant()
