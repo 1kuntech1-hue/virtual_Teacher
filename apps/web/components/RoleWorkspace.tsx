@@ -43,7 +43,7 @@ export default function RoleWorkspace({role}:{role:Role}){
  const title={Owner:"Institution Owner",Admin:"Institution Admin",Teacher:"Teacher",Student:"Student"}[role];
  return <main className="role-shell"><header className="role-header"><Link href="/" className="institution-brand">VT</Link><div><p className="eyebrow">VIRTUAL TEACHER · ROLE WORKSPACE</p><h1>{title}</h1></div><nav><Link href="/owner">Owner</Link><Link href="/admin">Admin</Link><Link href="/teacher">Teacher</Link><Link href="/student">Student</Link><Link href="/institution">Members</Link></nav></header>
  {!logged?<section className="auth-experience">
- <header className="auth-site-header"><Link href="/" className="auth-site-brand"><span className="auth-brand-mark">VT</span><span><strong>Virtual Teacher</strong><small>Learn · Practice · Grow</small></span></Link><nav aria-label="Main navigation"><span>Courses</span><span>Features</span><span>Support</span><span>About</span></nav></header>
+ <header className="auth-site-header"><Link href="/" className="auth-site-brand"><span className="auth-brand-mark">VT</span><span><strong>Virtual Teacher</strong><small>Learn · Practice · Grow</small></span></Link><nav aria-label="Main navigation"><Link href="/student">Courses</Link><Link href="/#features">Features</Link><Link href="/#support">Support</Link><Link href="/#about">About</Link></nav></header>
  <aside className="auth-visual">
   <div className="auth-visual-top"><span className="auth-brand-mark">VT</span><span className="auth-brand-name">VIRTUAL TEACHER</span><span className="auth-live"><i/> LEARNING, REIMAGINED</span></div>
   <div className="teacher-stage" aria-hidden="true">
@@ -67,7 +67,7 @@ export default function RoleWorkspace({role}:{role:Role}){
    {authMode==="signin"?<form className="auth-fields" onSubmit={signIn}>
     <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@institution.com" required autoComplete="username"/></label>
     <label>Password<div className="password-control"><input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required autoComplete="current-password"/><button type="button" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
-    <div className="auth-options"><label className="remember-option"><input type="checkbox" checked={rememberMe} onChange={e=>setRememberMe(e.target.checked)}/> Remember me</label><span className="auth-muted-link">Password recovery via your institution</span></div>
+    <div className="auth-options"><label className="remember-option"><input type="checkbox" checked={rememberMe} onChange={e=>setRememberMe(e.target.checked)}/> Remember me</label><button type="button" className="auth-muted-link auth-help-button" onClick={()=>{setNotice("Password recovery is not enabled yet. Please contact your institution administrator.");setError("");}}>Forgot password?</button></div>
     <button type="submit" className="auth-primary" disabled={busy} aria-busy={busy}>{busy?"Signing in…":"Sign in to workspace"} <span>→</span></button>
    </form>:<form className="auth-fields" onSubmit={signUp}>
     <label>Your full name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="e.g. Aditi Sharma" required minLength={2} maxLength={120} autoComplete="name"/></label>
