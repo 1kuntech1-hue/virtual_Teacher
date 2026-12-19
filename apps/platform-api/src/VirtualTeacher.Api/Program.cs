@@ -107,11 +107,12 @@ api.MapGet("/me", AuthEndpoints.Me);
 api.MapGet("/tenants", TenantEndpoints.ListMine);
 api.MapGet("/tenant/context", TenantEndpoints.GetCurrent).RequireTenant();
 
-var courses = api.MapGroup("/tenant/courses").RequireTenant();
-courses.MapGet("", LmsCourseEndpoints.ListCourses);
+var courses = api.MapGroup("/tenant/courses");
+courses.MapGet("", LmsCourseEndpoints.ListCourses).RequireTenant();
 courses.MapPost("", LmsCourseEndpoints.CreateCourse)
+    .RequireTenant()
     .RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin);
-courses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse);
+courses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse).RequireTenant();
 api.MapGet("/tenant/resources", TenantEndpoints.ListResources).RequireTenant();
 api.MapPost("/tenant/resources", TenantEndpoints.CreateResource)
     .RequireTenant()
