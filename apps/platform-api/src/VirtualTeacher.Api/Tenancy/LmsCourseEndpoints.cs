@@ -9,6 +9,7 @@ public static class LmsCourseEndpoints
     public static async Task<IResult> ListCourses(
         ApplicationDbContext db,
         ITenantContext tenant,
+        HttpContext http,
         CancellationToken ct)
     {
         var tenantId = tenant.TenantId!.Value;
@@ -16,7 +17,7 @@ public static class LmsCourseEndpoints
 
         if (tenant.Role == TenantRoles.Teacher)
         {
-            var userId = GetUserId();
+            var userId = GetUserId(http);
             query = query.Where(course => db.CourseTeachers.Any(assignment =>
                 assignment.TenantId == tenantId &&
                 assignment.CourseId == course.Id &&
@@ -112,19 +113,13 @@ public static class LmsCourseEndpoints
         return Results.Ok(course);
     }
 
-    private static Guid GetUserId()
+    private static Guid GetUserId(HttpContext http)
     {
-        var accessor = CurrentHttpContextAccessor.HttpContext;
-        var value = accessor?.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var value = http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         return Guid.TryParse(value, out var userId)
             ? userId
             : throw new InvalidOperationException("Authenticated user id is unavailable.");
     }
-
-    private static IHttpContextAccessor CurrentHttpContextAccessor =>
-        _httpContextAccessor ?? throw new InvalidOperationException("HttpContextAccessor is not registered.");
-
-    private static IHttpContextAccessor? _httpContextAccessor;
 }
 
 public sealed record CreateCourseRequest(string Title, string? Description);
