@@ -56,7 +56,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.HasQueryFilter(x => _tenantContext.TenantId != null && x.TenantId == _tenantContext.TenantId.Value);
         });
 
-        ConfigureTenantEntity<Course>(builder, x => x.Title);
+        ConfigureTenantEntity<Course>(builder);
         builder.Entity<Course>(e =>
         {
             e.Property(x => x.Title).HasMaxLength(160).IsRequired();
