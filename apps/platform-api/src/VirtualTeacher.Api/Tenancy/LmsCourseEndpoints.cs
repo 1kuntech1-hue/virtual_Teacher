@@ -12,6 +12,9 @@ public static class LmsCourseEndpoints
         HttpContext http,
         CancellationToken ct)
     {
+        if (tenant.Role is not (TenantRoles.Owner or TenantRoles.Admin or TenantRoles.Teacher or TenantRoles.Student))
+            return Results.Forbid();
+
         var tenantId = tenant.TenantId!.Value;
         var query = db.Courses.AsNoTracking();
 
