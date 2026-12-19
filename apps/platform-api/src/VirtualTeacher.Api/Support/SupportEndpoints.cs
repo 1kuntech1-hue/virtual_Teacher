@@ -23,12 +23,33 @@ public static class SupportEndpoints
 {
     public static async Task<IResult> ForgotPassword(
         ForgotPasswordRequest request, UserManager<ApplicationUser> users,
-        SmtpEmailSender emailSender, IConfiguration configuration, CancellationToken ct)
+        SmtpEmailSender emailSender, IConfiguration configuration,
+        IWebHostEnvironment environment, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(configuration["Smtp:Host"]) || string.IsNullOrWhiteSpace(configuration["Smtp:From"]))
-            return Results.Problem("Password recovery email is not configured. Please contact your institution administrator.", statusCode: 503);
-
+        var smtpConfigured = !string.IsNullOrWhiteSpace(configuration["Smtp:Host"]) &&
+                             !string.IsNullOrWhiteSpace(configuration["Smtp:From"]);
         var user = await users.FindByEmailAsync(request.Email.Trim());
+
+        // Local-only escape hatch so developers can test the complete reset flow without
+        // pretending an email was delivered. Never expose reset tokens outside Development.
+        if (!smtpConfigured && environment.IsDevelopment())
+        {
+            if (user is null)
+                return Results.Accepted(value: new { message = "If an account exists for that email, development reset instructions are available." });
+
+            var devToken = await users.GeneratePasswordResetTokenAsync(user);
+            var devEncoded = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(devToken));
+            var devOrigin = (configuration["WebClient:Origin"] ?? "http://localhost:3000").TrimEnd('/');
+            var devLink = $"{devOrigin}/reset-password?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(devEncoded)}";
+            return Results.Accepted(value: new {
+                message = "SMTP is not configured. This one-time reset link is available only in local Development.",
+                developmentResetUrl = devLink
+            });
+        }
+
+        if (!smtpConfigured)
+            return Results.Problem("Password recovery email is not configured. Ask the platform administrator to configure SMTP.", statusCode: 503);
+
         if (user is not null)
         {
             var token = await users.GeneratePasswordResetTokenAsync(user);
@@ -38,7 +59,6 @@ public static class SupportEndpoints
             var html = $"<p>We received a request to reset your Virtual Teacher password.</p><p><a href=\"{link}\">Reset your password</a></p><p>If you did not request this, you can ignore this email.</p>";
             _ = await emailSender.SendAsync(user.Email!, "Reset your Virtual Teacher password", html, ct);
         }
-        // Same response for known and unknown addresses to prevent account enumeration.
         return Results.Accepted(value: new { message = "If an account exists for that email, password reset instructions will be sent." });
     }
 
