@@ -107,12 +107,35 @@ api.MapGet("/me", AuthEndpoints.Me);
 api.MapGet("/tenants", TenantEndpoints.ListMine);
 api.MapGet("/tenant/context", TenantEndpoints.GetCurrent).RequireTenant();
 
-var courses = api.MapGroup("/tenant/courses");
-courses.MapGet("", LmsCourseEndpoints.ListCourses).RequireTenant();
-courses.MapPost("", LmsCourseEndpoints.CreateCourse)
-    .RequireTenant()
-    .RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin);
-courses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse).RequireTenant();
+// Each institution role has a distinct API namespace. The role filter is enforced
+// server-side; frontend route separation is not treated as an authorization boundary.
+var ownerCourses = api.MapGroup("/tenant/owner/courses");
+ownerCourses.MapGet("", LmsCourseEndpoints.ListCourses)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerCourses.MapPost("", LmsCourseEndpoints.CreateCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+
+var adminCourses = api.MapGroup("/tenant/admin/courses");
+adminCourses.MapGet("", LmsCourseEndpoints.ListCourses)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminCourses.MapPost("", LmsCourseEndpoints.CreateCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+
+var teacherCourses = api.MapGroup("/tenant/teacher/courses");
+teacherCourses.MapGet("", LmsCourseEndpoints.ListCourses)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+
+var studentCourses = api.MapGroup("/tenant/student/courses");
+studentCourses.MapGet("", LmsCourseEndpoints.ListCourses)
+    .RequireTenant().RequireTenantRole(TenantRoles.Student);
+studentCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Student);
 api.MapGet("/tenant/resources", TenantEndpoints.ListResources).RequireTenant();
 api.MapPost("/tenant/resources", TenantEndpoints.CreateResource)
     .RequireTenant()
