@@ -29,8 +29,9 @@ public static class LmsContentEndpoints
             db.CourseEnrollments.Any(e => e.CourseId == c.Id && e.StudentUserId == UserId(http) && e.Status == LmsStatuses.Active), ct);
     }
 
-    public static async Task<IResult> UpdateCourse(Guid courseId, UpdateCourseRequest request, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> UpdateCourse(Guid courseId, UpdateCourseRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
+        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
         var course = await db.Courses.SingleOrDefaultAsync(x => x.Id == courseId, ct);
         if (course is null) return Results.NotFound();
         var title = request.Title?.Trim();
@@ -45,17 +46,17 @@ public static class LmsContentEndpoints
         return Results.Ok(new { course.Id, course.Title, course.Description, course.Status, course.UpdatedAtUtc });
     }
 
-    public static async Task<IResult> ListChapters(Guid courseId, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> ListChapters(Guid courseId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await db.Courses.AnyAsync(x => x.Id == courseId, ct)) return Results.NotFound();
+        if (!await CanReadCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
         var rows = await db.Chapters.AsNoTracking().Where(x => x.CourseId == courseId).OrderBy(x => x.Sequence)
             .Select(x => new { x.Id, x.CourseId, x.Title, x.Description, x.Sequence, x.CreatedAtUtc, x.UpdatedAtUtc }).ToListAsync(ct);
         return Results.Ok(rows);
     }
 
-    public static async Task<IResult> CreateChapter(Guid courseId, ChapterRequest request, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> CreateChapter(Guid courseId, ChapterRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await db.Courses.AnyAsync(x => x.Id == courseId, ct)) return Results.NotFound();
+        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
         var error = ValidateTitle(request.Title, request.Description);
         if (error is not null) return error;
         if (request.Sequence < 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["sequence"] = ["Sequence cannot be negative."] });
@@ -66,8 +67,9 @@ public static class LmsContentEndpoints
         return Results.Created($"/api/v1/tenant/courses/{courseId}/chapters/{item.Id}", item);
     }
 
-    public static async Task<IResult> UpdateChapter(Guid courseId, Guid chapterId, ChapterRequest request, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> UpdateChapter(Guid courseId, Guid chapterId, ChapterRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
+        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
         var item = await db.Chapters.SingleOrDefaultAsync(x => x.Id == chapterId && x.CourseId == courseId, ct);
         if (item is null) return Results.NotFound();
         var error = ValidateTitle(request.Title, request.Description);
@@ -78,8 +80,9 @@ public static class LmsContentEndpoints
         return Results.Ok(item);
     }
 
-    public static async Task<IResult> DeleteChapter(Guid courseId, Guid chapterId, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> DeleteChapter(Guid courseId, Guid chapterId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
+        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
         var item = await db.Chapters.SingleOrDefaultAsync(x => x.Id == chapterId && x.CourseId == courseId, ct);
         if (item is null) return Results.NotFound();
         if (await db.Lessons.AnyAsync(x => x.ChapterId == chapterId, ct) || await db.CourseMaterials.AnyAsync(x => x.ChapterId == chapterId, ct))
@@ -87,17 +90,19 @@ public static class LmsContentEndpoints
         db.Chapters.Remove(item); await db.SaveChangesAsync(ct); return Results.NoContent();
     }
 
-    public static async Task<IResult> ListLessons(Guid courseId, Guid chapterId, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> ListLessons(Guid courseId, Guid chapterId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
-        var rows = await db.Lessons.AsNoTracking().Where(x => x.ChapterId == chapterId).OrderBy(x => x.Sequence)
+        if (!await CanReadCourse(courseId, db, tenant, http, ct) || !await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
+        var lessonQuery = db.Lessons.AsNoTracking().Where(x => x.ChapterId == chapterId);
+        if (tenant.Role == TenantRoles.Student) lessonQuery = lessonQuery.Where(x => x.IsPublished);
+        var rows = await lessonQuery.OrderBy(x => x.Sequence)
             .Select(x => new { x.Id, x.ChapterId, x.Title, x.Description, x.Content, x.ContentType, x.Sequence, x.DurationMinutes, x.IsPublished, x.CreatedAtUtc, x.UpdatedAtUtc }).ToListAsync(ct);
         return Results.Ok(rows);
     }
 
-    public static async Task<IResult> CreateLesson(Guid courseId, Guid chapterId, LessonRequest request, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> CreateLesson(Guid courseId, Guid chapterId, LessonRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
+        if (!await CanManageCourse(courseId, db, tenant, http, ct) || !await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
         var error = ValidateLesson(request);
         if (error is not null) return error;
         var now = DateTimeOffset.UtcNow;
@@ -107,8 +112,9 @@ public static class LmsContentEndpoints
         return Results.Created($"/api/v1/tenant/courses/{courseId}/chapters/{chapterId}/lessons/{item.Id}", item);
     }
 
-    public static async Task<IResult> UpdateLesson(Guid courseId, Guid chapterId, Guid lessonId, LessonRequest request, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> UpdateLesson(Guid courseId, Guid chapterId, Guid lessonId, LessonRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
+        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
         var item = await db.Lessons.SingleOrDefaultAsync(x => x.Id == lessonId && x.ChapterId == chapterId, ct);
         if (item is null || !await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
         var error = ValidateLesson(request);
@@ -118,16 +124,18 @@ public static class LmsContentEndpoints
         return Results.Ok(item);
     }
 
-    public static async Task<IResult> DeleteLesson(Guid courseId, Guid chapterId, Guid lessonId, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> DeleteLesson(Guid courseId, Guid chapterId, Guid lessonId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
+        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
         var item = await db.Lessons.SingleOrDefaultAsync(x => x.Id == lessonId && x.ChapterId == chapterId, ct);
         if (item is null || !await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
         if (await db.CourseMaterials.AnyAsync(x => x.LessonId == lessonId, ct)) return Results.Conflict(new { error = "Remove lesson materials before deleting this lesson." });
         db.Lessons.Remove(item); await db.SaveChangesAsync(ct); return Results.NoContent();
     }
 
-    public static async Task<IResult> SetLessonPublication(Guid courseId, Guid chapterId, Guid lessonId, LessonPublicationRequest request, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> SetLessonPublication(Guid courseId, Guid chapterId, Guid lessonId, LessonPublicationRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
+        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
         var item = await db.Lessons.SingleOrDefaultAsync(x => x.Id == lessonId && x.ChapterId == chapterId, ct);
         if (item is null || !await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
         var course = await db.Courses.SingleAsync(x => x.Id == courseId, ct);
@@ -168,16 +176,19 @@ public static class LmsContentEndpoints
         db.BatchMemberships.Remove(member); await db.SaveChangesAsync(ct); return Results.NoContent();
     }
 
-    public static async Task<IResult> ListMaterials(Guid courseId, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> ListMaterials(Guid courseId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await db.Courses.AnyAsync(x => x.Id == courseId, ct)) return Results.NotFound();
-        var rows = await db.CourseMaterials.AsNoTracking().Where(x => x.CourseId == courseId)
+        if (!await CanReadCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
+        var materialQuery = db.CourseMaterials.AsNoTracking().Where(x => x.CourseId == courseId);
+        if (tenant.Role == TenantRoles.Student) materialQuery = materialQuery.Where(x => x.LessonId == null || db.Lessons.Any(l => l.Id == x.LessonId && l.IsPublished));
+        var rows = await materialQuery
             .OrderBy(x => x.FileName).Select(x => new { x.Id, x.CourseId, x.ChapterId, x.LessonId, x.FileName, x.ContentType, x.SizeBytes, x.UploadedByUserId, x.UploadedAtUtc }).ToListAsync(ct);
         return Results.Ok(rows);
     }
 
     public static async Task<IResult> RegisterMaterial(Guid courseId, MaterialRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
+        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
         if (string.IsNullOrWhiteSpace(request.FileName) || request.FileName.Trim().Length > 255 ||
             string.IsNullOrWhiteSpace(request.ContentType) || request.ContentType.Length > 160 ||
             string.IsNullOrWhiteSpace(request.StorageKey) || request.StorageKey.Length > 512 ||
@@ -194,8 +205,9 @@ public static class LmsContentEndpoints
         return Results.Created($"/api/v1/tenant/courses/{courseId}/materials/{item.Id}", new { item.Id, item.CourseId, item.ChapterId, item.LessonId, item.FileName, item.ContentType, item.SizeBytes, item.UploadedAtUtc });
     }
 
-    public static async Task<IResult> DeleteMaterial(Guid courseId, Guid materialId, ApplicationDbContext db, CancellationToken ct)
+    public static async Task<IResult> DeleteMaterial(Guid courseId, Guid materialId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
+        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
         var item = await db.CourseMaterials.SingleOrDefaultAsync(x => x.Id == materialId && x.CourseId == courseId, ct);
         if (item is null) return Results.NotFound();
         db.CourseMaterials.Remove(item); await db.SaveChangesAsync(ct); return Results.NoContent();
