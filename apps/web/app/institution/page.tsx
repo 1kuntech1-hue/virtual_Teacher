@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import type { FormEvent } from "react";
 
 type Tenant = { id: string; name: string; slug: string; role: string };
@@ -73,7 +74,6 @@ export default function InstitutionMembersPage() {
 
   useEffect(() => {
     if (!loggedIn || !tenantId) return;
-    setBusy(true); setError("");
     loadMembers(tenantId).catch(e => setError(e instanceof Error ? e.message : "Could not load members."))
       .finally(() => setBusy(false));
   }, [loggedIn, tenantId, loadMembers]);
@@ -106,9 +106,9 @@ export default function InstitutionMembersPage() {
 
   return <main className="institution-shell">
     <header className="institution-topbar">
-      <a className="institution-brand" href="/">VT</a>
+      <Link className="institution-brand" href="/">VT</Link>
       <div><p className="eyebrow">VIRTUAL TEACHER · PLATFORM</p><h1>Institution workspace</h1></div>
-      <a className="back-link" href="/">Back to teacher chat</a>
+      <Link className="back-link" href="/">Back to teacher chat</Link>
     </header>
 
     {!loggedIn ? <section className="panel login-panel">
@@ -135,7 +135,7 @@ export default function InstitutionMembersPage() {
       {canManage && <section className="panel">
         <div className="section-heading"><div><p className="eyebrow">INVITE EXISTING ACCOUNT</p><h3>Add a member</h3></div></div>
         <form className="member-form add-member-form" onSubmit={addMember}>
-          <label>Registered user's email<input type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} placeholder="person@example.com" required /></label>
+          <label>Registered user&apos;s email<input type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} placeholder="person@example.com" required /></label>
           <label>Institution role<select value={newRole} onChange={e => setNewRole(e.target.value)}>{assignableRoles.map(r => <option key={r}>{r}</option>)}</select></label>
           <button disabled={busy}>{busy ? "Please wait…" : "Add member"}</button>
         </form>
