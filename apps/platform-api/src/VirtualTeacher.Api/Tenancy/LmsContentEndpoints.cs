@@ -173,7 +173,21 @@ public static class LmsContentEndpoints
     {
         var member = await db.BatchMemberships.SingleOrDefaultAsync(x => x.BatchId == batchId && x.UserId == userId, ct);
         if (member is null) return Results.NotFound();
-        db.BatchMemberships.Remove(member); await db.SaveChangesAsync(ct); return Results.NoContent();
+
+        // If this student was also attached to course enrollments through this batch,
+        // preserve the enrollments but clear their batch association.
+        if (member.Role == TenantRoles.Student)
+        {
+            var enrollments = await db.CourseEnrollments
+                .Where(x => x.BatchId == batchId && x.StudentUserId == userId)
+                .ToListAsync(ct);
+            foreach (var enrollment in enrollments)
+                enrollment.BatchId = null;
+        }
+
+        db.BatchMemberships.Remove(member);
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
     }
 
     public static async Task<IResult> ListMaterials(Guid courseId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
