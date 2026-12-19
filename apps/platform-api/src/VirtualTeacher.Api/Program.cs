@@ -117,12 +117,26 @@ ownerCourses.MapPost("", LmsCourseEndpoints.CreateCourse)
 ownerCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
     .RequireTenant().RequireTenantRole(TenantRoles.Owner);
 
+ownerCourses.MapGet("/{courseId:guid}/teachers", LmsCourseTeacherEndpoints.ListTeachers)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerCourses.MapPost("/{courseId:guid}/teachers", LmsCourseTeacherEndpoints.AssignTeacher)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerCourses.MapDelete("/{courseId:guid}/teachers/{teacherUserId:guid}", LmsCourseTeacherEndpoints.RemoveTeacher)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+
 var adminCourses = api.MapGroup("/tenant/admin/courses");
 adminCourses.MapGet("", LmsCourseEndpoints.ListCourses)
     .RequireTenant().RequireTenantRole(TenantRoles.Admin);
 adminCourses.MapPost("", LmsCourseEndpoints.CreateCourse)
     .RequireTenant().RequireTenantRole(TenantRoles.Admin);
 adminCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+
+adminCourses.MapGet("/{courseId:guid}/teachers", LmsCourseTeacherEndpoints.ListTeachers)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminCourses.MapPost("/{courseId:guid}/teachers", LmsCourseTeacherEndpoints.AssignTeacher)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminCourses.MapDelete("/{courseId:guid}/teachers/{teacherUserId:guid}", LmsCourseTeacherEndpoints.RemoveTeacher)
     .RequireTenant().RequireTenantRole(TenantRoles.Admin);
 
 var teacherCourses = api.MapGroup("/tenant/teacher/courses");
