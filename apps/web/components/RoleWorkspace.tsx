@@ -82,7 +82,7 @@ export default function RoleWorkspace({role}:{role:Role}){
    </form>}
    {error&&<p className="auth-feedback error" role="alert">{error}</p>}
    {notice&&<p className="auth-feedback success" role="status">{notice}</p>}
-   <p className="auth-terms">By continuing, you agree to use Virtual Teacher responsibly and protect your institution's learning data.</p>
+   <p className="auth-terms">By continuing, you agree to use Virtual Teacher responsibly and protect your institution&apos;s learning data.</p>
   </div>
  </section>
 </section>:<><section className="role-welcome"><div><p className="eyebrow">WORKSPACE OVERVIEW</p><h2>Welcome to your {role.toLowerCase()} workspace</h2><p className="panel-muted">Manage and access learning operations using your institution permissions.</p></div><button className="secondary-button" onClick={()=>void signOut()}>Sign out</button></section><section className="panel role-toolbar"><label>Active institution<select value={tenant} onChange={e=>{setBusy(true);void loadTenant(e.target.value).catch(x=>setError(x instanceof Error?x.message:"Could not switch institution.")).finally(()=>setBusy(false));}}>{tenants.map(t=><option key={t.id} value={t.id}>{t.name} · {t.role}</option>)}</select></label><span className="role-chip">{actualRole||role}</span><span className="panel-muted">{courses.length} courses</span></section>
