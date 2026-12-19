@@ -193,26 +193,37 @@ adminBatches.MapGet("/{batchId:guid}", LmsBatchEndpoints.GetBatch)
 adminBatches.MapPut("/{batchId:guid}", LmsBatchEndpoints.UpdateBatch)
     .RequireTenant().RequireTenantRole(TenantRoles.Admin);
 
-// Course content APIs: Owner/Admin and assigned Teachers may manage content.
-var courseContent = api.MapGroup("/tenant/content/courses/{courseId:guid}")
-    .RequireTenant().RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin, TenantRoles.Teacher);
-courseContent.MapPut("", LmsContentEndpoints.UpdateCourse);
-courseContent.MapGet("/chapters", LmsContentEndpoints.ListChapters);
-courseContent.MapPost("/chapters", LmsContentEndpoints.CreateChapter);
-courseContent.MapPut("/chapters/{chapterId:guid}", LmsContentEndpoints.UpdateChapter);
-courseContent.MapDelete("/chapters/{chapterId:guid}", LmsContentEndpoints.DeleteChapter);
-courseContent.MapGet("/chapters/{chapterId:guid}/lessons", LmsContentEndpoints.ListLessons);
-courseContent.MapPost("/chapters/{chapterId:guid}/lessons", LmsContentEndpoints.CreateLesson);
-courseContent.MapPut("/chapters/{chapterId:guid}/lessons/{lessonId:guid}", LmsContentEndpoints.UpdateLesson);
-courseContent.MapDelete("/chapters/{chapterId:guid}/lessons/{lessonId:guid}", LmsContentEndpoints.DeleteLesson);
-courseContent.MapPut("/chapters/{chapterId:guid}/lessons/{lessonId:guid}/publication", LmsContentEndpoints.SetLessonPublication);
-courseContent.MapGet("/materials", LmsContentEndpoints.ListMaterials);
-courseContent.MapPost("/materials", LmsContentEndpoints.RegisterMaterial);
-courseContent.MapDelete("/materials/{materialId:guid}", LmsContentEndpoints.DeleteMaterial);
+// Role-specific content API namespaces. Handler-level checks additionally verify
+// assigned-teacher access and active student enrollment.
+void MapManageCourseContent(RouteGroupBuilder group)
+{
+    group.MapPut("", LmsContentEndpoints.UpdateCourse);
+    group.MapGet("/chapters", LmsContentEndpoints.ListChapters);
+    group.MapPost("/chapters", LmsContentEndpoints.CreateChapter);
+    group.MapPut("/chapters/{chapterId:guid}", LmsContentEndpoints.UpdateChapter);
+    group.MapDelete("/chapters/{chapterId:guid}", LmsContentEndpoints.DeleteChapter);
+    group.MapGet("/chapters/{chapterId:guid}/lessons", LmsContentEndpoints.ListLessons);
+    group.MapPost("/chapters/{chapterId:guid}/lessons", LmsContentEndpoints.CreateLesson);
+    group.MapPut("/chapters/{chapterId:guid}/lessons/{lessonId:guid}", LmsContentEndpoints.UpdateLesson);
+    group.MapDelete("/chapters/{chapterId:guid}/lessons/{lessonId:guid}", LmsContentEndpoints.DeleteLesson);
+    group.MapPut("/chapters/{chapterId:guid}/lessons/{lessonId:guid}/publication", LmsContentEndpoints.SetLessonPublication);
+    group.MapGet("/materials", LmsContentEndpoints.ListMaterials);
+    group.MapPost("/materials", LmsContentEndpoints.RegisterMaterial);
+    group.MapDelete("/materials/{materialId:guid}", LmsContentEndpoints.DeleteMaterial);
+}
+var ownerContent = api.MapGroup("/tenant/owner/courses/{courseId:guid}/content")
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+MapManageCourseContent(ownerContent);
+var adminContent = api.MapGroup("/tenant/admin/courses/{courseId:guid}/content")
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+MapManageCourseContent(adminContent);
+var teacherContent = api.MapGroup("/tenant/teacher/courses/{courseId:guid}/content")
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+MapManageCourseContent(teacherContent);
 
 // Students can only read content in published courses for which they have active enrollment.
 // Lesson visibility is additionally restricted to lessons explicitly published by course staff.
-var studentContent = api.MapGroup("/tenant/student/courses/{courseId:guid}")
+var studentContent = api.MapGroup("/tenant/student/courses/{courseId:guid}/content")
     .RequireTenant().RequireTenantRole(TenantRoles.Student);
 studentContent.MapGet("/chapters", LmsContentEndpoints.ListChapters);
 studentContent.MapGet("/chapters/{chapterId:guid}/lessons", LmsContentEndpoints.ListLessons);
