@@ -42,7 +42,7 @@ export default function RoleWorkspace({role}:{role:Role}){
  async function signOut(){try{await request("/api/v1/auth/logout","","POST",{});}finally{setLogged(false);setTenants([]);setCourses([]);setTenant("");setActualRole("");}}
  const title={Owner:"Institution Owner",Admin:"Institution Admin",Teacher:"Teacher",Student:"Student"}[role];
  return <main className="role-shell"><header className="role-header"><Link href="/" className="institution-brand">VT</Link><div><p className="eyebrow">VIRTUAL TEACHER · ROLE WORKSPACE</p><h1>{title}</h1></div><nav><Link href="/owner">Owner</Link><Link href="/admin">Admin</Link><Link href="/teacher">Teacher</Link><Link href="/student">Student</Link><Link href="/institution">Members</Link></nav></header>
- {!logged?<section className="auth-experience">
+ {!logged?<section className="auth-experience auth-image-match">
  <header className="auth-site-header"><Link href="/" className="auth-site-brand"><span className="auth-brand-mark">VT</span><span><strong>Virtual Teacher</strong><small>Learn · Practice · Grow</small></span></Link><nav aria-label="Main navigation"><span>Courses</span><span>Features</span><span>Support</span><span>About</span></nav></header>
  <aside className="auth-visual">
   <div className="auth-visual-top"><span className="auth-brand-mark">VT</span><span className="auth-brand-name">VIRTUAL TEACHER</span><span className="auth-live"><i/> LEARNING, REIMAGINED</span></div>
@@ -57,13 +57,13 @@ export default function RoleWorkspace({role}:{role:Role}){
   <div className="auth-form-wrap">
    <div className="auth-mobile-brand"><span className="auth-brand-mark">VT</span><span>VIRTUAL TEACHER</span></div>
    <p className="eyebrow">{authMode==="signin"?"WELCOME BACK":"START YOUR INSTITUTION"}</p>
-   <h2>{authMode==="signin"?"Sign in to keep learning.":"Create your learning space."}</h2>
-   <p className="auth-subtitle">{authMode==="signin"?"Continue to your classes, teaching tools and institution workspace.":"Set up your institution owner account. You can invite your team after setup."}</p>
+   <h2>{authMode==="signin"?"Welcome to Virtual Teacher":"Create your learning space."}</h2>
+   <p className="auth-subtitle">{authMode==="signin"?"Your learning journey starts here":"Set up your institution owner account. You can invite your team after setup."}</p>
    <div className="auth-tabs" role="tablist" aria-label="Authentication">
     <button type="button" role="tab" aria-selected={authMode==="signin"} className={authMode==="signin"?"selected":""} onClick={()=>{setAuthMode("signin");setError("");}}>Sign in</button>
     <button type="button" role="tab" aria-selected={authMode==="signup"} className={authMode==="signup"?"selected":""} onClick={()=>{setAuthMode("signup");setError("");}}>Create account</button>
    </div>
-   <div className="workspace-picker"><span>YOUR WORKSPACE</span><div>{(["Student","Teacher","Admin","Owner"] as Role[]).map(r=><Link key={r} href={"/"+routes[r]} className={role===r?"current":""} aria-current={role===r?"page":undefined}>{r==="Student"?"♧":r==="Teacher"?"✦":r==="Admin"?"▣":"◇"} <span>{r}</span></Link>)}</div></div>
+   <div className="workspace-picker"><span>Choose your role (workspace)</span><div>{(["Student","Teacher","Admin","Owner"] as Role[]).map(r=><Link key={r} href={"/"+routes[r]} className={role===r?"current":""} aria-current={role===r?"page":undefined}>{r==="Student"?"♧":r==="Teacher"?"✦":r==="Admin"?"▣":"◇"} <span>{r}</span></Link>)}</div></div>
    {authMode==="signin"?<form className="auth-fields" onSubmit={signIn}>
     <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@institution.com" required autoComplete="username"/></label>
     <label>Password<div className="password-control"><input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required autoComplete="current-password"/><button type="button" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
