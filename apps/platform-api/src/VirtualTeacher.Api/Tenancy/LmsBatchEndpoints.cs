@@ -121,6 +121,38 @@ public static class LmsBatchEndpoints
         return Results.Ok(ToResponse(batch));
     }
 
+    public static async Task<IResult> UpdateBatchStatus(
+        Guid batchId,
+        UpdateLmsBatchStatusRequest request,
+        ApplicationDbContext db,
+        CancellationToken ct)
+    {
+        var batch = await db.Batches.SingleOrDefaultAsync(x => x.Id == batchId, ct);
+        if (batch is null)
+            return Results.NotFound(new { error = "Batch was not found in this institution." });
+
+        var allowed = request.Status is LmsStatuses.Planned or LmsStatuses.Active or LmsStatuses.Completed;
+        if (!allowed)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["status"] = ["Batch status must be Planned, Active, or Completed."]
+            });
+
+        var validTransition =
+            (batch.Status == LmsStatuses.Planned && request.Status is LmsStatuses.Active or LmsStatuses.Completed) ||
+            (batch.Status == LmsStatuses.Active && request.Status == LmsStatuses.Completed);
+
+        if (batch.Status == request.Status)
+            return Results.Ok(ToResponse(batch));
+        if (!validTransition)
+            return Results.Conflict(new { error = $"Batch cannot transition from {batch.Status} to {request.Status}." });
+
+        batch.Status = request.Status;
+        batch.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(ToResponse(batch));
+    }
+
     private static IResult? Validate(
         string? name,
         string? description,
@@ -169,3 +201,5 @@ public sealed record UpdateLmsBatchRequest(
     string? Description,
     DateOnly? StartsOn,
     DateOnly? EndsOn);
+
+public sealed record UpdateLmsBatchStatusRequest(string Status);
