@@ -69,6 +69,8 @@ export default function RoleWorkspace({role}:{role:Role}){
     <label>Password<div className="password-control"><input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required autoComplete="current-password"/><button type="button" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
     <div className="auth-options"><label className="remember-option"><input type="checkbox" checked={rememberMe} onChange={e=>setRememberMe(e.target.checked)}/> Remember me</label><button type="button" className="auth-muted-link auth-help-button" onClick={()=>{setNotice("Password recovery is not enabled yet. Please contact your institution administrator.");setError("");}}>Forgot password?</button></div>
     <button type="submit" className="auth-primary" disabled={busy} aria-busy={busy}>{busy?"Signing in…":"Sign in to workspace"} <span>→</span></button>
+    <div className="auth-or-divider"><span/>OR<span/></div>
+    <button type="button" className="auth-google-button" onClick={()=>{setNotice("Google sign-in is not connected yet. Use your email and password for now.");setError("");}}> <strong aria-hidden="true">G</strong> Continue with Google</button>
    </form>:<form className="auth-fields" onSubmit={signUp}>
     <label>Your full name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="e.g. Aditi Sharma" required minLength={2} maxLength={120} autoComplete="name"/></label>
     <label>Work email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@institution.com" required maxLength={256} autoComplete="email"/></label>
