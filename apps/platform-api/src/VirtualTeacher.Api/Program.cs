@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using VirtualTeacher.Api.Auth;
 using VirtualTeacher.Api.Data;
@@ -182,6 +183,8 @@ ownerBatches.MapGet("/{batchId:guid}", LmsBatchEndpoints.GetBatch)
     .RequireTenant().RequireTenantRole(TenantRoles.Owner);
 ownerBatches.MapPut("/{batchId:guid}", LmsBatchEndpoints.UpdateBatch)
     .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerBatches.MapPut("/{batchId:guid}/status", LmsBatchEndpoints.UpdateBatchStatus)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
 
 var adminBatches = api.MapGroup("/tenant/admin/batches");
 adminBatches.MapGet("", LmsBatchEndpoints.ListBatches)
@@ -192,6 +195,51 @@ adminBatches.MapGet("/{batchId:guid}", LmsBatchEndpoints.GetBatch)
     .RequireTenant().RequireTenantRole(TenantRoles.Admin);
 adminBatches.MapPut("/{batchId:guid}", LmsBatchEndpoints.UpdateBatch)
     .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminBatches.MapPut("/{batchId:guid}/status", LmsBatchEndpoints.UpdateBatchStatus)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+
+// Role-specific content API namespaces. Every endpoint applies tenant resolution
+// and the exact role requirement; handler checks verify teacher assignment/enrollment.
+void MapManageCourseContent(RouteGroupBuilder group, string role)
+{
+    group.MapPut("", LmsContentEndpoints.UpdateCourse).RequireTenant().RequireTenantRole(role);
+    group.MapGet("/chapters", LmsContentEndpoints.ListChapters).RequireTenant().RequireTenantRole(role);
+    group.MapPost("/chapters", LmsContentEndpoints.CreateChapter).RequireTenant().RequireTenantRole(role);
+    group.MapPut("/chapters/{chapterId:guid}", LmsContentEndpoints.UpdateChapter).RequireTenant().RequireTenantRole(role);
+    group.MapDelete("/chapters/{chapterId:guid}", LmsContentEndpoints.DeleteChapter).RequireTenant().RequireTenantRole(role);
+    group.MapGet("/chapters/{chapterId:guid}/lessons", LmsContentEndpoints.ListLessons).RequireTenant().RequireTenantRole(role);
+    group.MapPost("/chapters/{chapterId:guid}/lessons", LmsContentEndpoints.CreateLesson).RequireTenant().RequireTenantRole(role);
+    group.MapPut("/chapters/{chapterId:guid}/lessons/{lessonId:guid}", LmsContentEndpoints.UpdateLesson).RequireTenant().RequireTenantRole(role);
+    group.MapDelete("/chapters/{chapterId:guid}/lessons/{lessonId:guid}", LmsContentEndpoints.DeleteLesson).RequireTenant().RequireTenantRole(role);
+    group.MapPut("/chapters/{chapterId:guid}/lessons/{lessonId:guid}/publication", LmsContentEndpoints.SetLessonPublication).RequireTenant().RequireTenantRole(role);
+    group.MapGet("/materials", LmsContentEndpoints.ListMaterials).RequireTenant().RequireTenantRole(role);
+    group.MapPost("/materials", LmsContentEndpoints.RegisterMaterial).RequireTenant().RequireTenantRole(role);
+    group.MapDelete("/materials/{materialId:guid}", LmsContentEndpoints.DeleteMaterial).RequireTenant().RequireTenantRole(role);
+}
+var ownerContent = api.MapGroup("/tenant/owner/courses/{courseId:guid}/content");
+MapManageCourseContent(ownerContent, TenantRoles.Owner);
+var adminContent = api.MapGroup("/tenant/admin/courses/{courseId:guid}/content");
+MapManageCourseContent(adminContent, TenantRoles.Admin);
+var teacherContent = api.MapGroup("/tenant/teacher/courses/{courseId:guid}/content");
+MapManageCourseContent(teacherContent, TenantRoles.Teacher);
+
+// Students can only read content in published courses for which they have active enrollment.
+// Lesson visibility is additionally restricted to lessons explicitly published by course staff.
+var studentContent = api.MapGroup("/tenant/student/courses/{courseId:guid}/content");
+studentContent.MapGet("/chapters", LmsContentEndpoints.ListChapters).RequireTenant().RequireTenantRole(TenantRoles.Student);
+studentContent.MapGet("/chapters/{chapterId:guid}/lessons", LmsContentEndpoints.ListLessons).RequireTenant().RequireTenantRole(TenantRoles.Student);
+studentContent.MapGet("/materials", LmsContentEndpoints.ListMaterials).RequireTenant().RequireTenantRole(TenantRoles.Student);
+
+// Batch membership is institution-administered; membership role must match an existing
+// Student or Teacher membership in the active tenant.
+var ownerBatchMembers = api.MapGroup("/tenant/owner/batches/{batchId:guid}/members");
+ownerBatchMembers.MapGet("", LmsContentEndpoints.ListBatchMembers).RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerBatchMembers.MapPost("", LmsContentEndpoints.AddBatchMember).RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerBatchMembers.MapDelete("/{userId:guid}", LmsContentEndpoints.RemoveBatchMember).RequireTenant().RequireTenantRole(TenantRoles.Owner);
+var adminBatchMembers = api.MapGroup("/tenant/admin/batches/{batchId:guid}/members");
+adminBatchMembers.MapGet("", LmsContentEndpoints.ListBatchMembers).RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminBatchMembers.MapPost("", LmsContentEndpoints.AddBatchMember).RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminBatchMembers.MapDelete("/{userId:guid}", LmsContentEndpoints.RemoveBatchMember).RequireTenant().RequireTenantRole(TenantRoles.Admin);
 
 api.MapGet("/tenant/resources", TenantEndpoints.ListResources).RequireTenant();
 api.MapPost("/tenant/resources", TenantEndpoints.CreateResource)
