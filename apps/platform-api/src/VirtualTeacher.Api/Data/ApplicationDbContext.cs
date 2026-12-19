@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using VirtualTeacher.Api.Auth;
 using VirtualTeacher.Api.Lms;
 using VirtualTeacher.Api.Tenancy;
+using VirtualTeacher.Api.Support;
 
 namespace VirtualTeacher.Api.Data;
 
@@ -24,6 +25,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<BatchMembership> BatchMemberships => Set<BatchMembership>();
     public DbSet<CourseEnrollment> CourseEnrollments => Set<CourseEnrollment>();
     public DbSet<CourseMaterial> CourseMaterials => Set<CourseMaterial>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -146,6 +148,18 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.StudentUserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Batch>().WithMany().HasForeignKey(x => new { x.TenantId, x.BatchId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<SupportTicket>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Email).HasMaxLength(256).IsRequired();
+            e.Property(x => x.Subject).HasMaxLength(160).IsRequired();
+            e.Property(x => x.Message).HasMaxLength(5000).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.HasIndex(x => new { x.Email, x.CreatedAtUtc });
+            e.HasIndex(x => new { x.Status, x.CreatedAtUtc });
         });
 
         ConfigureTenantEntity<CourseMaterial>(builder);

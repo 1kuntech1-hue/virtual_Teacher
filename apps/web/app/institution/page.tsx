@@ -26,7 +26,7 @@ async function api<T>(path: string, options: RequestInit = {}, tenantId?: string
   if (options.body) headers.set("Content-Type", "application/json");
   const response = await fetch(`${API}${path}`, { ...options, headers, credentials: "include", cache: "no-store" });
   const payload = response.status === 204 ? null : await response.json().catch(() => null);
-  if (!response.ok) throw new Error(payload?.error ?? payload?.detail ?? `Request failed (${response.status}).`);
+  if (!response.ok) { const validation = payload?.errors ? Object.values(payload.errors).flat().join(" ") : ""; throw new Error(payload?.error ?? payload?.detail ?? validation ?? payload?.title ?? `Request failed (${response.status}).`); }
   return payload as T;
 }
 
@@ -39,6 +39,10 @@ export default function InstitutionMembersPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [currentRole, setCurrentRole] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [newRole, setNewRole] = useState("Student");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -91,6 +95,21 @@ export default function InstitutionMembersPage() {
     finally { setBusy(false); }
   }
 
+  async function createMemberAccount(event: FormEvent) {
+    event.preventDefault(); if (!tenantId) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api("/api/v1/tenant/members/accounts", {
+        method: "POST",
+        body: JSON.stringify({ email: newEmail, displayName: newName, password: newPassword, role: newRole })
+      }, tenantId);
+      setNewEmail(""); setNewName(""); setNewPassword("");
+      await loadMembers(tenantId);
+      setNotice("New account created and added to this institution.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not create account."); }
+    finally { setBusy(false); }
+  }
+
   async function changeRole(member: Member, role: string) {
     if (!tenantId || role === member.role) return;
     setBusy(true); setError(""); setNotice("");
@@ -119,7 +138,7 @@ export default function InstitutionMembersPage() {
       <p className="panel-muted">Use one of the test accounts you registered through the API.</p>
       <form className="member-form login-form" onSubmit={signIn}>
         <label>Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="username" /></label>
-        <label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" /></label>
+        <label>Password<div className="password-control"><input type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" /><button type="button" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(v => !v)}>{showPassword ? "Hide" : "Show"}</button></div></label>
         <button disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
     </section> : <>
@@ -143,6 +162,17 @@ export default function InstitutionMembersPage() {
           <button disabled={busy}>{busy ? "Please wait…" : "Add member"}</button>
         </form>
         <p className="panel-muted small-note">The user must already have an account. Owner can assign Admin, Teacher, Student or Reviewer. Admin can assign Teacher, Student or Reviewer.</p>
+      </section>}
+      {canManage && <section className="panel">
+        <div className="section-heading"><div><p className="eyebrow">CREATE ACCOUNT</p><h3>Create a new institution member</h3></div></div>
+        <form className="member-form add-member-form" onSubmit={createMemberAccount}>
+          <label>Full name<input value={newName} onChange={e => setNewName(e.target.value)} required minLength={2} maxLength={120} autoComplete="name" /></label>
+          <label>Email address<input type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} required maxLength={256} autoComplete="email" /></label>
+          <label>Initial password<div className="password-control"><input type={showNewPassword ? "text" : "password"} value={newPassword} onChange={e => setNewPassword(e.target.value)} required minLength={10} maxLength={128} autoComplete="new-password" /><button type="button" aria-label={showNewPassword ? "Hide initial password" : "Show initial password"} aria-pressed={showNewPassword} onClick={() => setShowNewPassword(v => !v)}>{showNewPassword ? "Hide" : "Show"}</button></div></label>
+          <label>Institution role<select value={newRole} onChange={e => setNewRole(e.target.value)}>{assignableRoles.map(r => <option key={r}>{r}</option>)}</select></label>
+          <button type="submit" disabled={busy}>{busy ? "Creating account…" : "Create account and add member"}</button>
+        </form>
+        <p className="panel-muted small-note">The account is created immediately with the selected institution role. Use a unique email address and a strong initial password.</p>
       </section>}
       <section className="panel members-panel">
         <div className="section-heading"><div><p className="eyebrow">INSTITUTION DIRECTORY</p><h3>People ({members.length})</h3></div><button className="secondary-button" onClick={() => tenantId && loadMembers(tenantId)} disabled={busy}>Refresh</button></div>
