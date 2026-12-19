@@ -21,14 +21,33 @@ All identifiers are GUIDs. Every LMS record carries TenantId. TenantId is derive
 - Student: read published courses and lessons for active enrollments; no write access.
 - Reviewer and platform roles: no LMS access by default.
 
-## API delivery sequence
-1. Course list/create/update/publish/archive and teacher assignment.
-2. Chapter and lesson management with ordering.
-3. Batch management and batch membership.
-4. Course enrollment and student "my courses".
-5. Course material metadata and storage integration.
+## Role-separated workspaces and APIs
 
-All endpoints live under /api/v1/tenant and require authentication plus validated tenant context. Mutations require role checks and server-side validation.
+The frontend must provide independent route trees and layouts:
+- Owner UI: /owner
+- Admin UI: /admin
+- Teacher UI: /teacher
+- Student UI: /student
+
+Do not implement this as one dashboard that merely hides buttons based on the current role. Each workspace has its own navigation, page composition and permitted workflows. The UI may redirect users to the workspace matching their active tenant role, but backend authorization remains authoritative.
+
+The API also has role-specific namespaces:
+- /api/v1/tenant/owner/...
+- /api/v1/tenant/admin/...
+- /api/v1/tenant/teacher/...
+- /api/v1/tenant/student/...
+
+Every endpoint in these namespaces requires authentication, a validated tenant context and an explicit matching tenant-role filter. A user who calls another role's namespace must receive 403. Reviewer and platform roles receive no LMS access by default. TenantId is always derived server-side.
+
+## API delivery sequence
+1. Role-specific course list/detail endpoints; Owner/Admin course creation.
+2. Course update/publish/archive and teacher assignment.
+3. Chapter and lesson management with ordering.
+4. Batch management and batch membership.
+5. Course enrollment and student "my courses".
+6. Course material metadata and storage integration.
+
+Mutations require role checks and server-side validation. Teacher endpoints must scope every operation to assigned courses; Student endpoints must scope every read to published courses with an active enrollment.
 
 ## Data and migration safety
 The current development setup uses EnsureCreated. Do not generate and apply a first migration blindly against an existing database. First inspect the real virtual_teacher and virtual_teacher_test schemas, compare them with the EF model, and agree a baseline strategy. Never drop or recreate user databases without explicit approval. Validate both an existing-schema upgrade and a clean database path before changing startup behavior.
