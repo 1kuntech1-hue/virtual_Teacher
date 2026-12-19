@@ -26,7 +26,7 @@ async function api<T>(path: string, options: RequestInit = {}, tenantId?: string
   if (options.body) headers.set("Content-Type", "application/json");
   const response = await fetch(`${API}${path}`, { ...options, headers, credentials: "include", cache: "no-store" });
   const payload = response.status === 204 ? null : await response.json().catch(() => null);
-  if (!response.ok) throw new Error(payload?.error ?? payload?.detail ?? `Request failed (${response.status}).`);
+  if (!response.ok) { const validation = payload?.errors ? Object.values(payload.errors).flat().join(" ") : ""; throw new Error(payload?.error ?? payload?.detail ?? validation ?? payload?.title ?? `Request failed (${response.status}).`); }
   return payload as T;
 }
 
