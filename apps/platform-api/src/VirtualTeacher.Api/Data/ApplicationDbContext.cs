@@ -2,41 +2,189 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using VirtualTeacher.Api.Auth;
+using VirtualTeacher.Api.Lms;
 using VirtualTeacher.Api.Tenancy;
+
 namespace VirtualTeacher.Api.Data;
+
 public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, ITenantContext tenantContext)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     private readonly ITenantContext _tenantContext = tenantContext;
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
     public DbSet<TenantResource> TenantResources => Set<TenantResource>();
+    public DbSet<Course> Courses => Set<Course>();
+    public DbSet<CourseTeacher> CourseTeachers => Set<CourseTeacher>();
+    public DbSet<Chapter> Chapters => Set<Chapter>();
+    public DbSet<Lesson> Lessons => Set<Lesson>();
+    public DbSet<Batch> Batches => Set<Batch>();
+    public DbSet<BatchMembership> BatchMemberships => Set<BatchMembership>();
+    public DbSet<CourseEnrollment> CourseEnrollments => Set<CourseEnrollment>();
+    public DbSet<CourseMaterial> CourseMaterials => Set<CourseMaterial>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
-        builder.Entity<Tenant>(e => {
-            e.HasKey(x => x.Id); e.Property(x => x.Name).HasMaxLength(120).IsRequired();
-            e.Property(x => x.Slug).HasMaxLength(60).IsRequired(); e.HasIndex(x => x.Slug).IsUnique();
+
+        builder.Entity<Tenant>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Slug).HasMaxLength(60).IsRequired();
+            e.HasIndex(x => x.Slug).IsUnique();
         });
-        builder.Entity<TenantMembership>(e => {
-            e.HasKey(x => x.Id); e.Property(x => x.Role).HasMaxLength(20).IsRequired();
-            e.HasIndex(x => new { x.TenantId, x.UserId }).IsUnique(); e.HasIndex(x => x.UserId);
-            e.HasOne(x => x.Tenant).WithMany(x => x.Memberships).HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+
+        builder.Entity<TenantMembership>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Role).HasMaxLength(20).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.UserId }).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasOne(x => x.Tenant).WithMany(x => x.Memberships)
+                .HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<ApplicationUser>().WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
-        builder.Entity<TenantResource>(e => {
-            e.HasKey(x => x.Id); e.Property(x => x.Name).HasMaxLength(160).IsRequired();
+
+        builder.Entity<TenantResource>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(160).IsRequired();
             e.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
             e.HasQueryFilter(x => _tenantContext.TenantId != null && x.TenantId == _tenantContext.TenantId.Value);
         });
+
+        ConfigureTenantEntity<Course>(builder, x => x.Title);
+        builder.Entity<Course>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(160).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(4000).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.Status });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        ConfigureTenantEntity<CourseTeacher>(builder);
+        builder.Entity<CourseTeacher>(e =>
+        {
+            e.HasIndex(x => new { x.TenantId, x.CourseId, x.TeacherUserId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.TeacherUserId });
+            e.HasOne<Course>().WithMany().HasForeignKey(x => new { x.TenantId, x.CourseId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.TeacherUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.AssignedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        ConfigureTenantEntity<Chapter>(builder);
+        builder.Entity<Chapter>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(160).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(4000).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.CourseId, x.Sequence }).IsUnique();
+            e.HasOne<Course>().WithMany().HasForeignKey(x => new { x.TenantId, x.CourseId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        ConfigureTenantEntity<Lesson>(builder);
+        builder.Entity<Lesson>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(160).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(4000).IsRequired();
+            e.Property(x => x.Content).HasColumnType("longtext").IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(20).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.ChapterId, x.Sequence }).IsUnique();
+            e.HasOne<Chapter>().WithMany().HasForeignKey(x => new { x.TenantId, x.ChapterId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        ConfigureTenantEntity<Batch>(builder);
+        builder.Entity<Batch>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(160).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(4000).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.Status });
+        });
+
+        ConfigureTenantEntity<BatchMembership>(builder);
+        builder.Entity<BatchMembership>(e =>
+        {
+            e.Property(x => x.Role).HasMaxLength(20).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.BatchId, x.UserId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.UserId });
+            e.HasOne<Batch>().WithMany().HasForeignKey(x => new { x.TenantId, x.BatchId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        ConfigureTenantEntity<CourseEnrollment>(builder);
+        builder.Entity<CourseEnrollment>(e =>
+        {
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.CourseId, x.StudentUserId }).IsUnique();
+            e.HasIndex(x => new { x.TenantId, x.StudentUserId, x.Status });
+            e.HasOne<Course>().WithMany().HasForeignKey(x => new { x.TenantId, x.CourseId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.StudentUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Batch>().WithMany().HasForeignKey(x => new { x.TenantId, x.BatchId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        ConfigureTenantEntity<CourseMaterial>(builder);
+        builder.Entity<CourseMaterial>(e =>
+        {
+            e.Property(x => x.FileName).HasMaxLength(255).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(160).IsRequired();
+            e.Property(x => x.StorageKey).HasMaxLength(512).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.CourseId });
+            e.HasOne<Course>().WithMany().HasForeignKey(x => new { x.TenantId, x.CourseId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Chapter>().WithMany().HasForeignKey(x => new { x.TenantId, x.ChapterId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Lesson>().WithMany().HasForeignKey(x => new { x.TenantId, x.LessonId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UploadedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
     }
+
+    private void ConfigureTenantEntity<TEntity>(ModelBuilder builder)
+        where TEntity : class, ITenantOwned
+    {
+        var entity = builder.Entity<TEntity>();
+        entity.HasKey("Id");
+        entity.HasAlternateKey("TenantId", "Id");
+        entity.HasQueryFilter(x => _tenantContext.TenantId != null && x.TenantId == _tenantContext.TenantId.Value);
+    }
+
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        foreach (var entry in ChangeTracker.Entries<TenantResource>().Where(x => x.State == EntityState.Added))
+        StampNewTenantOwnedEntities();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    public override int SaveChanges()
+    {
+        StampNewTenantOwnedEntities();
+        return base.SaveChanges();
+    }
+
+    private void StampNewTenantOwnedEntities()
+    {
+        foreach (var entry in ChangeTracker.Entries<ITenantOwned>().Where(x => x.State == EntityState.Added))
         {
-            if (_tenantContext.TenantId is null) throw new InvalidOperationException("Validated tenant context is required.");
+            if (_tenantContext.TenantId is null)
+                throw new InvalidOperationException("Validated tenant context is required.");
             entry.Entity.TenantId = _tenantContext.TenantId.Value;
         }
-        return base.SaveChangesAsync(cancellationToken);
+
+        foreach (var entry in ChangeTracker.Entries<TenantResource>().Where(x => x.State == EntityState.Added))
+        {
+            if (_tenantContext.TenantId is null)
+                throw new InvalidOperationException("Validated tenant context is required.");
+            entry.Entity.TenantId = _tenantContext.TenantId.Value;
+        }
     }
 }
