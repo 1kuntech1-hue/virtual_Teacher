@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using VirtualTeacher.Api.Auth;
 using VirtualTeacher.Api.Lms;
 using VirtualTeacher.Api.Tenancy;
@@ -105,6 +106,20 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.Property(x => x.Name).HasMaxLength(160).IsRequired();
             e.Property(x => x.Description).HasMaxLength(4000).IsRequired();
             e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+
+            // Oracle MySQL EF provider reads DATE columns as DateTime.
+            // Convert explicitly so nullable DateOnly properties materialize correctly.
+            var nullableDateOnlyConverter = new ValueConverter<DateOnly?, DateTime?>(
+                value => value.HasValue ? value.Value.ToDateTime(TimeOnly.MinValue) : null,
+                value => value.HasValue ? DateOnly.FromDateTime(value.Value) : null);
+
+            e.Property(x => x.StartsOn)
+                .HasConversion(nullableDateOnlyConverter)
+                .HasColumnType("date");
+            e.Property(x => x.EndsOn)
+                .HasConversion(nullableDateOnlyConverter)
+                .HasColumnType("date");
+
             e.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
             e.HasIndex(x => new { x.TenantId, x.Status });
         });
