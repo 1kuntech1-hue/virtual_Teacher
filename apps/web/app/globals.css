@@ -356,3 +356,86 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
  .auth-field-row{grid-template-columns:1fr}
  .auth-options{align-items:flex-start;flex-direction:column}
 }
+
+
+/* FINAL: use the user's complete reference image ONLY as the left-side artwork.
+   The source is 1672x941: rendering it at 200% width exposes only its left half,
+   so its baked-in right-side login form is never shown. */
+.auth-experience{
+  display:grid!important;
+  grid-template-columns:minmax(0,1.02fr) minmax(470px,.98fr)!important;
+  grid-template-rows:1fr!important;
+  min-height:100vh!important;height:100vh!important;overflow:hidden!important;
+  background:#07183d!important;
+}
+.auth-visual{
+  display:block!important;position:relative!important;
+  min-width:0!important;min-height:100vh!important;height:100vh!important;
+  padding:0!important;overflow:hidden!important;
+  background-color:#0a1d4b!important;
+  background-image:url("/images/virtual-teacher-login.png")!important;
+  background-repeat:no-repeat!important;
+  background-position:left center!important;
+  background-size:200% 100%!important;
+}
+.auth-visual>*{display:none!important}
+.auth-form-side{
+  position:relative!important;z-index:2!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  min-width:0!important;min-height:100vh!important;height:100vh!important;
+  overflow-y:auto!important;
+  padding:92px clamp(22px,3vw,48px) 30px!important;
+  background:radial-gradient(ellipse at 80% 18%,rgba(38,91,181,.22),transparent 48%),linear-gradient(145deg,#0b2050 0%,#07183d 78%)!important;
+}
+.auth-form-wrap{
+  position:relative!important;z-index:3!important;
+  width:100%!important;max-width:650px!important;
+  padding:clamp(22px,2.4vw,38px)!important;
+  border:1px solid rgba(142,177,238,.28)!important;border-radius:25px!important;
+  background:linear-gradient(145deg,rgba(15,37,86,.97),rgba(9,25,64,.98))!important;
+  box-shadow:0 24px 70px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.05)!important;
+}
+.auth-form-wrap h2{color:#fff!important}
+.auth-subtitle{color:#d0dcf6!important}
+.auth-fields input{color:#fff!important;background:rgba(8,27,69,.92)!important}
+.auth-fields input::placeholder{color:#9aafd5!important}
+.auth-tabs button,.password-control button,.workspace-picker a,.auth-primary{cursor:pointer!important}
+.auth-primary{position:relative!important;z-index:4!important;pointer-events:auto!important}
+.auth-primary:hover:not(:disabled){filter:brightness(1.12)!important;transform:translateY(-1px)!important}
+.auth-primary:focus-visible,.auth-tabs button:focus-visible,.password-control button:focus-visible{
+  outline:3px solid rgba(119,190,255,.8)!important;outline-offset:3px!important
+}
+.auth-feedback{position:relative;z-index:4}
+@media(max-width:1050px) and (min-width:761px){
+ .auth-experience{grid-template-columns:minmax(0,.9fr) minmax(430px,1.1fr)!important}
+ .auth-form-side{padding:88px 18px 22px!important}
+ .auth-form-wrap{padding:22px!important}
+ .auth-site-header nav{gap:14px!important;font-size:12px!important}
+}
+@media(max-width:760px){
+ .auth-experience{
+  display:grid!important;grid-template-columns:1fr!important;
+  grid-template-rows:minmax(280px,42vh) auto!important;
+  height:auto!important;min-height:100vh!important;overflow:visible!important
+ }
+ .auth-site-header{height:58px!important;justify-content:flex-end!important}
+ .auth-site-header nav{gap:12px!important;font-size:10px!important}
+ .auth-visual{
+  grid-row:1!important;width:100%!important;height:100%!important;min-height:280px!important;
+  aspect-ratio:auto!important;background-size:200% 100%!important;background-position:left center!important
+ }
+ .auth-form-side{
+  grid-row:2!important;width:100%!important;height:auto!important;min-height:0!important;
+  padding:25px 15px 35px!important;overflow:visible!important
+ }
+ .auth-form-wrap{max-width:570px!important;padding:23px 19px!important}
+ .auth-form-wrap h2{font-size:29px!important}
+}
+@media(max-width:480px){
+ .auth-experience{grid-template-rows:270px auto!important}
+ .auth-visual{min-height:270px!important}
+ .auth-form-side{padding:20px 10px 28px!important}
+ .auth-form-wrap{padding:20px 15px!important}
+ .auth-field-row{grid-template-columns:1fr!important}
+ .auth-options{align-items:flex-start!important;flex-direction:column!important}
+}
