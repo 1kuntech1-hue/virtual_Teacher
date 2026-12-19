@@ -139,7 +139,7 @@ public static class LmsBatchEndpoints
             });
 
         var validTransition =
-            (batch.Status == LmsStatuses.Planned && request.Status is LmsStatuses.Active or LmsStatuses.Completed) ||
+            (batch.Status == LmsStatuses.Planned && (request.Status is LmsStatuses.Active or LmsStatuses.Completed)) ||
             (batch.Status == LmsStatuses.Active && request.Status == LmsStatuses.Completed);
 
         if (batch.Status == request.Status)
