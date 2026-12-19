@@ -25,7 +25,7 @@ public static class LmsCourseEndpoints
         }
         else if (tenant.Role == TenantRoles.Student)
         {
-            var userId = GetUserId();
+            var userId = GetUserId(http);
             query = query.Where(course =>
                 course.Status == LmsStatuses.Published &&
                 db.CourseEnrollments.Any(enrollment =>
@@ -45,6 +45,7 @@ public static class LmsCourseEndpoints
         CreateCourseRequest request,
         ApplicationDbContext db,
         ITenantContext tenant,
+        HttpContext http,
         CancellationToken ct)
     {
         var title = request.Title?.Trim();
@@ -63,7 +64,7 @@ public static class LmsCourseEndpoints
             Title = title,
             Description = description,
             Status = LmsStatuses.Draft,
-            CreatedByUserId = GetUserId(),
+            CreatedByUserId = GetUserId(http),
             CreatedAtUtc = DateTimeOffset.UtcNow,
             UpdatedAtUtc = DateTimeOffset.UtcNow
         };
