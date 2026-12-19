@@ -536,3 +536,10 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
  .auth-field-row{grid-template-columns:1fr!important}
  .auth-options{align-items:flex-start!important;flex-direction:column!important}
 }
+
+.auth-help-button{
+  border:0!important;padding:0!important;background:transparent!important;
+  font:inherit!important;text-decoration:underline;text-underline-offset:3px;
+  cursor:pointer!important;pointer-events:auto!important
+}
+.auth-help-button:hover{color:#b9dcff!important}
