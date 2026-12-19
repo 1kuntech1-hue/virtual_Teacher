@@ -7,10 +7,12 @@ using VirtualTeacher.Api.Auth;
 using VirtualTeacher.Api.Data;
 using VirtualTeacher.Api.Middleware;
 using VirtualTeacher.Api.Tenancy;
+using VirtualTeacher.Api.Support;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
+builder.Services.AddScoped<SmtpEmailSender>();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException("ConnectionStrings:DefaultConnection is required. Use .NET user-secrets or an environment variable.");
@@ -69,6 +71,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true }));
+    options.AddPolicy("public-support", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), QueueLimit = 0, AutoReplenishment = true }));
 });
 
 var app = builder.Build();
@@ -84,7 +89,22 @@ app.UseAuthorization();
 if (app.Environment.IsDevelopment())
 {
     await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.EnsureCreatedAsync();
+    var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database;
+    await database.EnsureCreatedAsync();
+    // EnsureCreated does not evolve an existing schema; create this additive table explicitly.
+    await database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS SupportTickets (
+            Id CHAR(36) NOT NULL PRIMARY KEY,
+            Name VARCHAR(120) NOT NULL,
+            Email VARCHAR(256) NOT NULL,
+            Subject VARCHAR(160) NOT NULL,
+            Message VARCHAR(5000) NOT NULL,
+            Status VARCHAR(20) NOT NULL DEFAULT 'Open',
+            CreatedAtUtc DATETIME(6) NOT NULL,
+            INDEX IX_SupportTickets_Email_CreatedAtUtc (Email, CreatedAtUtc),
+            INDEX IX_SupportTickets_Status_CreatedAtUtc (Status, CreatedAtUtc)
+        ) CHARACTER SET utf8mb4;
+        """);
 }
 
 app.MapHealthChecks("/health/live");
@@ -102,6 +122,11 @@ auth.MapGet("/csrf", (IAntiforgery antiforgery, HttpContext context) =>
 auth.MapPost("/register", AuthEndpoints.Register).AllowAnonymous().RequireRateLimiting("auth");
 auth.MapPost("/login", AuthEndpoints.Login).AllowAnonymous().RequireRateLimiting("auth");
 auth.MapPost("/logout", AuthEndpoints.Logout).RequireAuthorization().RequireRateLimiting("auth");
+auth.MapPost("/forgot-password", SupportEndpoints.ForgotPassword).AllowAnonymous().RequireRateLimiting("auth");
+auth.MapPost("/reset-password", SupportEndpoints.ResetPassword).AllowAnonymous().RequireRateLimiting("auth");
+
+var publicSupport = app.MapGroup("/api/v1/support").AllowAnonymous().RequireRateLimiting("public-support");
+publicSupport.MapPost("/requests", SupportEndpoints.CreateSupportRequest);
 
 var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapGet("/me", AuthEndpoints.Me);
