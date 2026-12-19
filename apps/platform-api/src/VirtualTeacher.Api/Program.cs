@@ -278,6 +278,10 @@ api.MapPost("/tenant/members", TenantEndpoints.AddMember)
     .RequireTenant()
     .RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin);
 
+api.MapPost("/tenant/members/accounts", TenantEndpoints.CreateMemberAccount)
+    .RequireTenant()
+    .RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin);
+
 api.MapPut("/tenant/members/{userId:guid}/role", TenantEndpoints.UpdateMemberRole)
     .RequireTenant()
     .RequireTenantRole(TenantRoles.Owner, TenantRoles.Admin);
