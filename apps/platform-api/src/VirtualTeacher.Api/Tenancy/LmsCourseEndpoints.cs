@@ -80,6 +80,7 @@ public static class LmsCourseEndpoints
         Guid courseId,
         ApplicationDbContext db,
         ITenantContext tenant,
+        HttpContext http,
         CancellationToken ct)
     {
         var course = await db.Courses.AsNoTracking()
@@ -92,7 +93,7 @@ public static class LmsCourseEndpoints
 
         if (tenant.Role == TenantRoles.Teacher)
         {
-            var userId = GetUserId();
+            var userId = GetUserId(http);
             var assigned = await db.CourseTeachers.AnyAsync(x =>
                 x.CourseId == courseId && x.TeacherUserId == userId, ct);
             if (!assigned)
