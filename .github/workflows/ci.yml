@@ -67,7 +67,7 @@ jobs:
       - run: |
           mysql -h 127.0.0.1 -uroot -proot_test_password -e "CREATE DATABASE IF NOT EXISTS virtual_teacher_phase2_test; GRANT ALL PRIVILEGES ON virtual_teacher_phase2_test.* TO 'vt_test'@'%'; FLUSH PRIVILEGES;"
       - run: dotnet build --no-restore --configuration Release
-      - run: dotnet test ../tests/VirtualTeacher.Api.Tests/VirtualTeacher.Api.Tests.csproj --configuration Release
+      - run: dotnet test ../../tests/VirtualTeacher.Api.Tests/VirtualTeacher.Api.Tests.csproj --configuration Release
       - run: dotnet run --no-build --no-restore --configuration Release --urls http://127.0.0.1:8080 > api.log 2>&1 & echo $! > api.pid
       - run: |
           for i in {1..30}; do
