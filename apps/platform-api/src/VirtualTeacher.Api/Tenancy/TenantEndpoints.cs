@@ -194,7 +194,6 @@ public static class TenantEndpoints
         catch (DbUpdateException)
         {
             await transaction.RollbackAsync(ct);
-            await userManager.DeleteAsync(user);
             return Results.Conflict(new { error = "The account could not be added. Check whether the email is already in use." });
         }
         return Results.Created($"/api/v1/tenant/members/{user.Id}", new {
