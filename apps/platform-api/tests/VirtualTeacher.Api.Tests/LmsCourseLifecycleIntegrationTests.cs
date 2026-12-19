@@ -128,9 +128,9 @@ public sealed class LmsCourseLifecycleIntegrationTests : IClassFixture<TestWebAp
         var archiveAdmin = await SendWithCsrfAsync(adminClient, HttpMethod.Post, adminCoursePath + "/archive", tenantId);
         Assert.Equal(HttpStatusCode.OK, archiveAdmin.StatusCode);
 
-        var archiveDraft = await SendWithCsrfAsync(ownerClient, HttpMethod.Post,
+        var archiveMissingCourse = await SendWithCsrfAsync(ownerClient, HttpMethod.Post,
             $"/api/v1/tenant/owner/courses/{Guid.NewGuid()}/archive", tenantId);
-        Assert.Equal(HttpStatusCode.NotFound, archiveDraft.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, archiveMissingCourse.StatusCode);
 
         var teacherPublish = await SendWithCsrfAsync(teacherClient, HttpMethod.Post, ownerCoursePath + "/publish", tenantId);
         Assert.Equal(HttpStatusCode.Forbidden, teacherPublish.StatusCode);
