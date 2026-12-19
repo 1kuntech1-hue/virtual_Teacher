@@ -42,13 +42,13 @@ export default function RoleWorkspace({role}:{role:Role}){
  async function signOut(){try{await request("/api/v1/auth/logout","","POST",{});}finally{setLogged(false);setTenants([]);setCourses([]);setTenant("");setActualRole("");}}
  const title={Owner:"Institution Owner",Admin:"Institution Admin",Teacher:"Teacher",Student:"Student"}[role];
  return <main className="role-shell"><header className="role-header"><Link href="/" className="institution-brand">VT</Link><div><p className="eyebrow">VIRTUAL TEACHER · ROLE WORKSPACE</p><h1>{title}</h1></div><nav><Link href="/owner">Owner</Link><Link href="/admin">Admin</Link><Link href="/teacher">Teacher</Link><Link href="/student">Student</Link><Link href="/institution">Members</Link></nav></header>
- {!logged?<section className="auth-experience auth-image-match">
+ {!logged?<section className="auth-experience">
  <header className="auth-site-header"><Link href="/" className="auth-site-brand"><span className="auth-brand-mark">VT</span><span><strong>Virtual Teacher</strong><small>Learn · Practice · Grow</small></span></Link><nav aria-label="Main navigation"><span>Courses</span><span>Features</span><span>Support</span><span>About</span></nav></header>
  <aside className="auth-visual">
   <div className="auth-visual-top"><span className="auth-brand-mark">VT</span><span className="auth-brand-name">VIRTUAL TEACHER</span><span className="auth-live"><i/> LEARNING, REIMAGINED</span></div>
   <div className="teacher-stage" aria-hidden="true">
    <div className="teacher-glow"/>
-   <img className="teacher-portrait" src="/images/virtual-teacher-portrait.webp" alt="Teacher welcoming learners in a classroom" />
+   <img className="teacher-portrait" src="/images/virtual-teacher-left-panel.png" alt="Teacher welcoming learners in a classroom" />
    <div className="teacher-caption"><span className="teacher-caption-kicker">MEET YOUR LEARNING COMPANION</span><strong>A teacher who makes<br/>every lesson feel human.</strong><span>Personal guidance. Clear explanations. Learning at your pace.</span></div>
   </div>
   <div className="auth-visual-footer"><span>Human-led learning, AI-powered support</span><span>01 / 04</span></div>
@@ -68,7 +68,7 @@ export default function RoleWorkspace({role}:{role:Role}){
     <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@institution.com" required autoComplete="username"/></label>
     <label>Password<div className="password-control"><input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required autoComplete="current-password"/><button type="button" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
     <div className="auth-options"><label className="remember-option"><input type="checkbox" checked={rememberMe} onChange={e=>setRememberMe(e.target.checked)}/> Remember me</label><span className="auth-muted-link">Password recovery via your institution</span></div>
-    <button className="auth-primary" disabled={busy}>{busy?"Signing in…":"Sign in to workspace"} <span>→</span></button>
+    <button type="submit" className="auth-primary" disabled={busy}>{busy?"Signing in…":"Sign in to workspace"} <span>→</span></button>
    </form>:<form className="auth-fields" onSubmit={signUp}>
     <label>Your full name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="e.g. Aditi Sharma" required minLength={2} maxLength={120} autoComplete="name"/></label>
     <label>Work email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@institution.com" required maxLength={256} autoComplete="email"/></label>
@@ -78,6 +78,8 @@ export default function RoleWorkspace({role}:{role:Role}){
     <p className="auth-signup-note">This creates an <strong>Institution Owner</strong> account. Student, Teacher and Admin accounts join through institution membership; users cannot select privileged roles during sign-up.</p>
     <button className="auth-primary" disabled={busy}>{busy?"Creating account…":"Create institution account"} <span>→</span></button>
    </form>}
+   {error&&<p className="auth-feedback error" role="alert">{error}</p>}
+   {notice&&<p className="auth-feedback success" role="status">{notice}</p>}
    <p className="auth-terms">By continuing, you agree to use Virtual Teacher responsibly and protect your institution's learning data.</p>
   </div>
  </section>
