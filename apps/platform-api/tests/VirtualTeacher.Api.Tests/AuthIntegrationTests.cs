@@ -54,7 +54,12 @@ public sealed class AuthIntegrationTests : IClassFixture<TestWebApplicationFacto
             tenantSlug = $"test-{unique}"
         });
 
-        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+        var registrationBodyText =
+            await registration.Content.ReadAsStringAsync();
+
+        Assert.True(
+            registration.StatusCode == HttpStatusCode.Created,
+            $"Registration returned HTTP {(int)registration.StatusCode}: {registrationBodyText}");
 
         var registrationBody = await registration.Content.ReadFromJsonAsync<JsonElement>();
 
@@ -85,7 +90,12 @@ public sealed class AuthIntegrationTests : IClassFixture<TestWebApplicationFacto
             tenantSlug = $"weak-{unique}"
         });
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var responseBodyText =
+            await response.Content.ReadAsStringAsync();
+
+        Assert.True(
+            response.StatusCode == HttpStatusCode.BadRequest,
+            $"Weak-password registration returned HTTP {(int)response.StatusCode}: {responseBodyText}");
     }
 
     public void Dispose()
