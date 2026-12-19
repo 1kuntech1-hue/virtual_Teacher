@@ -172,6 +172,27 @@ studentCourses.MapGet("", LmsCourseEndpoints.ListCourses)
     .RequireTenant().RequireTenantRole(TenantRoles.Student);
 studentCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
     .RequireTenant().RequireTenantRole(TenantRoles.Student);
+// Institution batch management is restricted to Owner and Admin.
+var ownerBatches = api.MapGroup("/tenant/owner/batches");
+ownerBatches.MapGet("", LmsBatchEndpoints.ListBatches)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerBatches.MapPost("", LmsBatchEndpoints.CreateBatch)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerBatches.MapGet("/{batchId:guid}", LmsBatchEndpoints.GetBatch)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerBatches.MapPut("/{batchId:guid}", LmsBatchEndpoints.UpdateBatch)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+
+var adminBatches = api.MapGroup("/tenant/admin/batches");
+adminBatches.MapGet("", LmsBatchEndpoints.ListBatches)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminBatches.MapPost("", LmsBatchEndpoints.CreateBatch)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminBatches.MapGet("/{batchId:guid}", LmsBatchEndpoints.GetBatch)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminBatches.MapPut("/{batchId:guid}", LmsBatchEndpoints.UpdateBatch)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+
 api.MapGet("/tenant/resources", TenantEndpoints.ListResources).RequireTenant();
 api.MapPost("/tenant/resources", TenantEndpoints.CreateResource)
     .RequireTenant()
