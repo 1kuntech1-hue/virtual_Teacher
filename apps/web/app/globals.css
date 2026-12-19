@@ -96,3 +96,9 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .material-form button { height:41px; }
 @media(max-width:800px) { .role-header { align-items:flex-start; flex-wrap:wrap; } .role-header nav { width:100%; margin-left:0; } .role-grid { grid-template-columns:1fr; } .material-form { grid-template-columns:1fr; } .role-welcome { align-items:flex-start; flex-direction:column; } }
 @media(max-width:600px) { .role-shell { width:min(100% - 22px,1180px); padding-top:16px; } .role-toolbar { align-items:flex-start; flex-direction:column; } .role-toolbar label { width:100%; } }
+
+.role-assignment { display:grid; grid-template-columns:minmax(0,1fr) minmax(130px,.65fr) auto; align-items:end; gap:10px; padding:14px 0; border-top:1px solid rgba(160,185,220,.1); }
+.role-assignment .role-field { min-width:0; margin:0; }
+.role-assignment button { min-height:39px; padding:9px 13px; border:0; border-radius:9px; background:#83b8ff; color:#071321; font-weight:800; cursor:pointer; }
+.role-assignment button:disabled { opacity:.5; cursor:not-allowed; }
+@media(max-width:700px) { .role-assignment { grid-template-columns:1fr; } }
