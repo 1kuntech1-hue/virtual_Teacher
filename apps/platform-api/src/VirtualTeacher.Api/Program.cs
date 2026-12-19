@@ -183,6 +183,8 @@ ownerBatches.MapGet("/{batchId:guid}", LmsBatchEndpoints.GetBatch)
     .RequireTenant().RequireTenantRole(TenantRoles.Owner);
 ownerBatches.MapPut("/{batchId:guid}", LmsBatchEndpoints.UpdateBatch)
     .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerBatches.MapPut("/{batchId:guid}/status", LmsBatchEndpoints.UpdateBatchStatus)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
 
 var adminBatches = api.MapGroup("/tenant/admin/batches");
 adminBatches.MapGet("", LmsBatchEndpoints.ListBatches)
@@ -192,6 +194,8 @@ adminBatches.MapPost("", LmsBatchEndpoints.CreateBatch)
 adminBatches.MapGet("/{batchId:guid}", LmsBatchEndpoints.GetBatch)
     .RequireTenant().RequireTenantRole(TenantRoles.Admin);
 adminBatches.MapPut("/{batchId:guid}", LmsBatchEndpoints.UpdateBatch)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminBatches.MapPut("/{batchId:guid}/status", LmsBatchEndpoints.UpdateBatchStatus)
     .RequireTenant().RequireTenantRole(TenantRoles.Admin);
 
 // Role-specific content API namespaces. Handler-level checks additionally verify
