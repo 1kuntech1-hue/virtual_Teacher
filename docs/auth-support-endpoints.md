@@ -4,6 +4,8 @@
 
 - `POST /api/v1/auth/forgot-password` — accepts `{ "email": "..." }`.
 - `POST /api/v1/auth/reset-password` — accepts `{ "email": "...", "token": "...", "newPassword": "..." }`.
+- `POST /api/v1/auth/register` — public institution-owner account creation; creates the first Owner membership.
+- `POST /api/v1/tenant/members/accounts` — Owner/Admin creates a new Identity account and institution membership in one operation. Accepts `{ "email": "...", "displayName": "...", "password": "...", "role": "Teacher" }`; roles are constrained by the caller's institution role. Requires authentication, tenant header and CSRF token.
 - `POST /api/v1/support/requests` — accepts `{ "name": "...", "email": "...", "subject": "...", "message": "..." }`.
 
 All POST requests under `/api/v1` require the existing antiforgery cookie and `X-CSRF-TOKEN` request header. Fetch `GET /api/v1/auth/csrf` first and include credentials.
