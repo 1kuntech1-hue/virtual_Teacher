@@ -768,3 +768,7 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .public-links{display:flex;flex-wrap:wrap;gap:18px}
 .public-links a{color:#79d5ff;font-weight:700}
 @media(max-width:600px){.public-page{padding:18px 10px;align-items:flex-start}.public-card{padding:22px 17px}.public-links{flex-direction:column;gap:12px}}
+
+/* Change this single value to recolour/transparently tune the login panel. */
+:root{--auth-panel-background:rgba(7,28,70,.77)}
+.auth-experience .auth-form-side{background:var(--auth-panel-background)!important}
