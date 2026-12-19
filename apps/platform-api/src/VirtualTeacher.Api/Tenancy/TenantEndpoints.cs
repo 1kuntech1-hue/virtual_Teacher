@@ -155,6 +155,53 @@ public static class TenantEndpoints
         });
     }
 
+    public static async Task<IResult> CreateMemberAccount(
+        CreateTenantMemberAccountRequest request, ApplicationDbContext db,
+        UserManager<ApplicationUser> userManager, ITenantContext tenant, CancellationToken ct)
+    {
+        var email = request.Email?.Trim();
+        var displayName = request.DisplayName?.Trim();
+        var role = request.Role?.Trim();
+        if (string.IsNullOrWhiteSpace(email) || email.Length > 256 ||
+            !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["email"] = ["A valid email address is required."] });
+        if (string.IsNullOrWhiteSpace(displayName) || displayName.Length is < 2 or > 120)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["displayName"] = ["Name must be between 2 and 120 characters."] });
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length is < 10 or > 128)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["password"] = ["Password must be between 10 and 128 characters."] });
+        if (!TenantRoles.IsValid(role) || role == TenantRoles.Owner)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["role"] = ["Role must be Admin, Teacher, Student or Reviewer."] });
+        if (!TenantRoles.CanAssign(tenant.Role, role!))
+            return Results.Json(new { error = "Your institution role cannot assign the requested role." }, statusCode: StatusCodes.Status403Forbidden);
+        if (await userManager.FindByEmailAsync(email) is not null)
+            return Results.Conflict(new { error = "An account with this email already exists." });
+
+        var tenantId = tenant.TenantId!.Value;
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var user = new ApplicationUser { Id = Guid.NewGuid(), UserName = email, Email = email,
+            DisplayName = displayName, CreatedAtUtc = DateTimeOffset.UtcNow };
+        var created = await userManager.CreateAsync(user, request.Password);
+        if (!created.Succeeded)
+        {
+            await transaction.RollbackAsync(ct);
+            return Results.ValidationProblem(created.Errors.GroupBy(x => x.Code)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Description).ToArray()));
+        }
+        var membership = new TenantMembership { Id = Guid.NewGuid(), TenantId = tenantId,
+            UserId = user.Id, Role = role!, JoinedAtUtc = DateTimeOffset.UtcNow };
+        db.TenantMemberships.Add(membership);
+        try { await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); }
+        catch (DbUpdateException)
+        {
+            await transaction.RollbackAsync(ct);
+            await userManager.DeleteAsync(user);
+            return Results.Conflict(new { error = "The account could not be added. Check whether the email is already in use." });
+        }
+        return Results.Created($"/api/v1/tenant/members/{user.Id}", new {
+            userId = user.Id, user.Email, user.DisplayName, membership.Role, membership.JoinedAtUtc
+        });
+    }
+
     public static async Task<IResult> UpdateMemberRole(
         Guid userId,
         UpdateTenantMemberRoleRequest request,
@@ -201,4 +248,5 @@ public static class TenantEndpoints
 
 public sealed record CreateTenantResourceRequest(string Name);
 public sealed record AddTenantMemberRequest(string Email, string Role);
+public sealed record CreateTenantMemberAccountRequest(string Email, string DisplayName, string Password, string Role);
 public sealed record UpdateTenantMemberRoleRequest(string Role);
