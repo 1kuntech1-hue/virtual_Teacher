@@ -136,6 +136,16 @@ public sealed class LmsContentAndBatchMembershipIntegrationTests : IClassFixture
         var removeMember = await SendWithCsrfAsync(owner, HttpMethod.Delete,
             $"/api/v1/tenant/owner/batches/{batchId}/members/{studentId}", tenantId);
         Assert.Equal(HttpStatusCode.NoContent, removeMember.StatusCode);
+
+        var activateBatch = await SendJsonAsync(owner, HttpMethod.Put,
+            $"/api/v1/tenant/owner/batches/{batchId}/status", tenantId, new { status = LmsStatuses.Active });
+        Assert.Equal(HttpStatusCode.OK, activateBatch.StatusCode);
+        var completeBatch = await SendJsonAsync(owner, HttpMethod.Put,
+            $"/api/v1/tenant/owner/batches/{batchId}/status", tenantId, new { status = LmsStatuses.Completed });
+        Assert.Equal(HttpStatusCode.OK, completeBatch.StatusCode);
+        var reopenCompletedBatch = await SendJsonAsync(owner, HttpMethod.Put,
+            $"/api/v1/tenant/owner/batches/{batchId}/status", tenantId, new { status = LmsStatuses.Planned });
+        Assert.Equal(HttpStatusCode.Conflict, reopenCompletedBatch.StatusCode);
         var studentCannotManageBatch = await SendJsonAsync(student, HttpMethod.Post,
             $"/api/v1/tenant/owner/batches/{batchId}/members", tenantId,
             new { userId = studentId, role = TenantRoles.Student });
