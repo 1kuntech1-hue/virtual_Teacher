@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import type { FormEvent } from "react";
 type Message = { role: "student" | "teacher"; content: string };
 
@@ -33,7 +34,7 @@ export default function HomePage() {
   return <main className="shell">
     <header className="topbar"><div className="brand-mark">VT</div>
       <div><p className="eyebrow">LEARNING PLATFORM</p><h1>Virtual Teacher</h1></div>
-      <span className="phase-pill">Foundation · 0.1</span>
+      <nav className="phase-pill workspace-nav"><Link href="/owner">Owner</Link> · <Link href="/admin">Admin</Link> · <Link href="/teacher">Teacher</Link> · <Link href="/student">Student</Link></nav>
     </header>
     <section className="hero"><p className="eyebrow">YOUR PERSONAL LEARNING SPACE</p>
       <h2>Learn by asking.<br/><span>Understand by doing.</span></h2>
