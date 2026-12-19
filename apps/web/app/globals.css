@@ -65,3 +65,34 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .error-banner { border:1px solid #71404a; background:#301b25; color:#ffb4bd; }
 .institution-footer { padding:20px 2px; text-align:center; color:var(--muted); font-size:11px; }
 @media (max-width:700px) { .institution-shell { width:min(100% - 22px,1080px); padding-top:16px; } .workspace-intro,.tenant-panel { align-items:flex-start; flex-direction:column; } .add-member-form { grid-template-columns:1fr; } .add-member-form button { width:100%; } .role-summary { flex-wrap:wrap; } .institution-topbar h1 { font-size:15px; } }
+
+
+/* Phase 3 role workspaces */
+.role-shell { width:min(100% - 36px,1180px); margin:0 auto; padding:26px 0 30px; }
+.role-header { display:flex; align-items:center; gap:13px; padding-bottom:18px; border-bottom:1px solid var(--line); }
+.role-header h1 { margin:3px 0 0; font-size:19px; }
+.role-header nav { display:flex; gap:13px; margin-left:auto; flex-wrap:wrap; }
+.role-header nav a { color:#b8c9e2; font-size:11px; text-decoration:none; }
+.role-header nav a:hover,.back-link:hover { color:var(--accent); }
+.role-welcome { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:35px 0 20px; }
+.role-welcome h2 { margin:7px 0; font-size:clamp(25px,4vw,36px); letter-spacing:-.04em; }
+.role-toolbar { display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
+.role-toolbar label,.role-field { display:grid; gap:7px; color:#cbd8eb; font-size:12px; font-weight:700; min-width:min(100%,280px); }
+.role-toolbar select,.role-field select { padding:10px 12px; border:1px solid #2a3b56; border-radius:9px; background:#0b1423; color:var(--text); }
+.role-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.role-grid > .panel { min-width:0; }
+.role-grid h3,.role-shell > .panel h3 { margin:7px 0 14px; font-size:19px; }
+.role-list { display:grid; gap:7px; max-height:320px; overflow:auto; }
+.role-list-item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 12px; border:1px solid var(--line); border-radius:9px; background:#0b1423; color:var(--text); text-align:left; cursor:pointer; }
+.role-list-item span { color:#9aa9c0; font-size:10px; }
+.role-list-item.active { border-color:#6da9f5; background:#172b45; }
+.role-content-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-bottom:1px solid rgba(160,185,220,.1); color:#dce7f8; font-size:12px; }
+.role-content-row p { margin:5px 0 0; }
+.role-content-row button { flex-shrink:0; }
+.role-field { margin:16px 0; }
+.role-shell .member-form { margin-top:17px; }
+.role-shell textarea { width:100%; resize:vertical; padding:11px 12px; border:1px solid #2a3b56; border-radius:9px; background:#0b1423; color:var(--text); font:inherit; }
+.material-form { grid-template-columns:1fr 1fr auto; align-items:end; }
+.material-form button { height:41px; }
+@media(max-width:800px) { .role-header { align-items:flex-start; flex-wrap:wrap; } .role-header nav { width:100%; margin-left:0; } .role-grid { grid-template-columns:1fr; } .material-form { grid-template-columns:1fr; } .role-welcome { align-items:flex-start; flex-direction:column; } }
+@media(max-width:600px) { .role-shell { width:min(100% - 22px,1180px); padding-top:16px; } .role-toolbar { align-items:flex-start; flex-direction:column; } .role-toolbar label { width:100%; } }
