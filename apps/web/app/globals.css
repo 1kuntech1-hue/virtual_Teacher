@@ -258,3 +258,116 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 @media(max-width:420px){
   .auth-form-wrap{padding:20px 15px}
 }
+
+
+/* Exact-artwork login: the supplied 1672x941 composition is the page canvas.
+   The original artwork remains untouched; only the authentication card is live HTML. */
+.role-shell:has(.auth-image-match){
+  width:100%;max-width:none;margin:0;padding:0;min-height:100vh;
+}
+.role-shell:has(.auth-image-match)>.role-header{display:none}
+.auth-image-match{
+  position:relative;display:block!important;width:100%;min-height:100vh;height:100vh;
+  margin:0!important;border:0!important;border-radius:0!important;overflow:hidden;
+  background:#07183d url("/images/virtual-teacher-login.webp") center center / 100% 100% no-repeat!important;
+  box-shadow:none!important;
+}
+.auth-image-match>.auth-site-header,
+.auth-image-match>.auth-visual{display:none!important}
+.auth-image-match>.auth-form-side{
+  position:absolute;top:9%;right:3.7%;bottom:9%;width:45.2%;min-height:0;
+  display:flex;align-items:center;justify-content:center;
+  padding:clamp(20px,2.4vw,40px);
+  overflow-y:auto;border:1px solid rgba(110,164,255,.42);border-radius:28px;
+  background:linear-gradient(145deg,rgba(12,32,78,.985),rgba(7,23,59,.985));
+  box-shadow:0 20px 65px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.06);
+  color:#f5f8ff;
+}
+.auth-image-match .auth-form-wrap{
+  width:100%;max-width:680px;padding:0;border:0;border-radius:0;background:transparent;
+  box-shadow:none;backdrop-filter:none;
+}
+.auth-image-match .auth-mobile-brand{display:none!important}
+.auth-image-match .auth-form-wrap>.eyebrow{color:#b9cef7;font-size:12px}
+.auth-image-match .auth-form-wrap h2{
+  margin:0 0 8px;color:#fff;font-size:clamp(27px,2.65vw,43px);
+  line-height:1.12;letter-spacing:-.035em
+}
+.auth-image-match .auth-subtitle{color:#d0dcf6;font-size:clamp(12px,1.05vw,16px)}
+.auth-image-match .auth-tabs{
+  margin:24px 0 20px;padding:3px;border:1px solid rgba(151,183,241,.24);
+  border-radius:999px;background:rgba(18,40,89,.8)
+}
+.auth-image-match .auth-tabs button{padding:13px 10px;color:#dce7ff;font-size:clamp(11px,.95vw,15px)}
+.auth-image-match .auth-tabs button.selected{
+  background:linear-gradient(100deg,#278cf6,#6249f4);color:#fff;
+  box-shadow:0 5px 17px rgba(44,113,245,.3)
+}
+.auth-image-match .workspace-picker{gap:9px;margin-bottom:19px}
+.auth-image-match .workspace-picker>span{color:#dce7ff;font-size:clamp(10px,.9vw,14px);letter-spacing:0}
+.auth-image-match .workspace-picker>div{gap:8px}
+.auth-image-match .workspace-picker a{
+  min-height:51px;flex-direction:row;gap:7px;justify-content:center;
+  border:1px solid rgba(148,179,236,.28);border-radius:12px;
+  background:rgba(14,34,78,.78);color:#e9f0ff;font-size:17px
+}
+.auth-image-match .workspace-picker a span{font-size:clamp(9px,.85vw,13px)}
+.auth-image-match .workspace-picker a.current{
+  border-color:#278cff;background:rgba(24,87,183,.62);
+  box-shadow:0 0 0 2px rgba(39,140,255,.2),0 0 18px rgba(39,140,255,.3)
+}
+.auth-image-match .auth-fields{gap:13px}
+.auth-image-match .auth-fields>label,.auth-image-match .auth-field-row label{
+  color:#eef3ff;font-size:clamp(10px,.85vw,13px);gap:6px
+}
+.auth-image-match .auth-fields input{
+  min-height:48px;padding:13px 15px;border:1px solid rgba(145,177,234,.3);
+  border-radius:11px;background:rgba(8,27,69,.86);color:#fff;font-size:13px
+}
+.auth-image-match .auth-fields input::placeholder{color:#9aafd5}
+.auth-image-match .auth-fields input:focus{
+  border-color:#398ff5;box-shadow:0 0 0 3px rgba(49,139,247,.16)
+}
+.auth-image-match .password-control button{color:#8bc2ff}
+.auth-image-match .auth-options .remember-option{color:#edf3ff;font-size:12px}
+.auth-image-match .auth-options .remember-option input{accent-color:#2389f5}
+.auth-image-match .auth-muted-link{color:#73baff;font-size:12px}
+.auth-image-match .auth-primary{
+  min-height:52px;border-radius:12px;
+  background:linear-gradient(100deg,#238ff5,#6946f3);
+  color:#fff;font-size:15px;box-shadow:0 8px 24px rgba(50,111,242,.24)
+}
+.auth-image-match .auth-terms{margin-top:13px;color:#9db2da;font-size:9px}
+.auth-image-match .auth-signup-note{
+  border-color:rgba(139,175,235,.24);background:rgba(20,43,91,.9);
+  color:#cbdaf6;font-size:10px
+}
+@media(max-width:1050px) and (min-width:761px){
+ .auth-image-match{background-size:auto 100%!important;background-position:left center!important}
+ .auth-image-match>.auth-form-side{right:2%;width:48%;padding:22px}
+ .auth-image-match .auth-tabs{margin:16px 0}
+ .auth-image-match .workspace-picker{margin-bottom:14px}
+}
+@media(max-width:760px){
+ .auth-image-match{
+  height:auto;min-height:100vh;overflow:visible;padding:26px 14px;
+  background-size:auto 390px!important;background-position:top left!important;
+  background-color:#07183d!important;
+ }
+ .auth-image-match>.auth-form-side{
+  position:relative;inset:auto;width:100%;min-height:0;margin-top:280px;
+  padding:23px 18px;border-radius:22px
+ }
+ .auth-image-match .auth-form-wrap{max-width:560px}
+ .auth-image-match .auth-form-wrap h2{font-size:29px}
+ .auth-image-match .workspace-picker a{min-height:48px}
+ .auth-image-match .auth-fields input{min-height:46px}
+}
+@media(max-width:430px){
+ .auth-image-match{padding:18px 10px;background-size:auto 320px!important}
+ .auth-image-match>.auth-form-side{margin-top:230px;padding:20px 14px}
+ .auth-image-match .workspace-picker>div{gap:5px}
+ .auth-image-match .workspace-picker a{flex-direction:column;min-height:53px;gap:2px}
+ .auth-image-match .workspace-picker a span{font-size:9px}
+ .auth-image-match .auth-options{align-items:flex-start;flex-direction:column}
+}
