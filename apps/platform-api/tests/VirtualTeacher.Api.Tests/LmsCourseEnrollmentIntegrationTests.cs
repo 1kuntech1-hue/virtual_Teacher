@@ -115,7 +115,7 @@ public sealed class LmsCourseEnrollmentIntegrationTests : IClassFixture<TestWebA
         var nonStudentAttempt = await SendWithCsrfAsync(
             ownerClient, HttpMethod.Post, enrollmentPath, tenantId,
             new { studentUserId = teacherId, batchId = (Guid?)null });
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, nonStudentAttempt.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, nonStudentAttempt.StatusCode);
 
         var studentAdminAttempt = await SendWithCsrfAsync(
             studentClient, HttpMethod.Post, enrollmentPath, tenantId,
