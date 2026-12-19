@@ -116,6 +116,10 @@ ownerCourses.MapPost("", LmsCourseEndpoints.CreateCourse)
     .RequireTenant().RequireTenantRole(TenantRoles.Owner);
 ownerCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
     .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerCourses.MapPost("/{courseId:guid}/publish", LmsCourseLifecycleEndpoints.PublishCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
+ownerCourses.MapPost("/{courseId:guid}/archive", LmsCourseLifecycleEndpoints.ArchiveCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Owner);
 
 ownerCourses.MapGet("/{courseId:guid}/teachers", LmsCourseTeacherEndpoints.ListTeachers)
     .RequireTenant().RequireTenantRole(TenantRoles.Owner);
@@ -137,6 +141,10 @@ adminCourses.MapGet("", LmsCourseEndpoints.ListCourses)
 adminCourses.MapPost("", LmsCourseEndpoints.CreateCourse)
     .RequireTenant().RequireTenantRole(TenantRoles.Admin);
 adminCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminCourses.MapPost("/{courseId:guid}/publish", LmsCourseLifecycleEndpoints.PublishCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Admin);
+adminCourses.MapPost("/{courseId:guid}/archive", LmsCourseLifecycleEndpoints.ArchiveCourse)
     .RequireTenant().RequireTenantRole(TenantRoles.Admin);
 
 adminCourses.MapGet("/{courseId:guid}/teachers", LmsCourseTeacherEndpoints.ListTeachers)
