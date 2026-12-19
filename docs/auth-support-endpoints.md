@@ -48,3 +48,7 @@ Development startup creates the additive `SupportTickets` table if it is missing
 - `/courses`
 
 The login panel colour is controlled in `apps/web/app/globals.css` by `--auth-panel-background`. Change its RGBA value; the final number controls opacity (0 is transparent, 1 is opaque).
+
+
+## Local password-reset testing
+When the API runs in the Development environment and SMTP is not configured, the forgot-password endpoint returns a one-time `developmentResetUrl` for an existing local account. The Forgot Password page displays this link so the reset flow can be tested without pretending an email was delivered. This token-returning development behaviour must never be enabled in a publicly accessible environment. In non-Development environments, configure SMTP before enabling password recovery.
