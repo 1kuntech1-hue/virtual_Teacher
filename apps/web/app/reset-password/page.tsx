@@ -1,12 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 const API=(process.env.NEXT_PUBLIC_PLATFORM_API_URL??"http://localhost:8080").replace(/\/$/,"");
 export default function ResetPasswordPage(){
- const [email,setEmail]=useState("");const [password,setPassword]=useState("");const [confirm,setConfirm]=useState("");
+ const [email,setEmail]=useState(()=>typeof window!=="undefined"?(new URLSearchParams(window.location.search).get("email")??""):"");const [password,setPassword]=useState("");const [confirm,setConfirm]=useState("");
  const [showPassword,setShowPassword]=useState(false);const [message,setMessage]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);
- useEffect(()=>{const params=new URLSearchParams(window.location.search);setEmail(params.get("email")??"");},[]);
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();setError("");setMessage("");
   if(password!==confirm){setError("Passwords do not match.");return;}
