@@ -57,7 +57,14 @@ public static class SupportEndpoints
             var origin = (configuration["WebClient:Origin"] ?? "http://localhost:3000").TrimEnd('/');
             var link = $"{origin}/reset-password?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(encoded)}";
             var html = $"<p>We received a request to reset your Virtual Teacher password.</p><p><a href=\"{link}\">Reset your password</a></p><p>If you did not request this, you can ignore this email.</p>";
-            _ = await emailSender.SendAsync(user.Email!, "Reset your Virtual Teacher password", html, ct);
+            var sent = await emailSender.SendAsync(user.Email!, "Reset your Virtual Teacher password", html, ct);
+            if (!sent && environment.IsDevelopment())
+            {
+                return Results.Accepted(value: new {
+                    message = "The SMTP server did not deliver the email. Use this one-time link for local development testing.",
+                    developmentResetUrl = link
+                });
+            }
         }
         return Results.Accepted(value: new { message = "If an account exists for that email, password reset instructions will be sent." });
     }
