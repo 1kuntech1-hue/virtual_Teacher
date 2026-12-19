@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import type { FormEvent } from "react";
 
@@ -72,11 +72,14 @@ export default function InstitutionMembersPage() {
     finally { setBusy(false); }
   }
 
-  useEffect(() => {
-    if (!loggedIn || !tenantId) return;
-    loadMembers(tenantId).catch(e => setError(e instanceof Error ? e.message : "Could not load members."))
-      .finally(() => setBusy(false));
-  }, [loggedIn, tenantId, loadMembers]);
+  async function selectTenant(id: string) {
+    setTenantId(id);
+    if (!id) return;
+    setBusy(true); setError("");
+    try { await loadMembers(id); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not load members."); }
+    finally { setBusy(false); }
+  }
 
   async function addMember(event: FormEvent) {
     event.preventDefault(); if (!tenantId) return;
@@ -126,7 +129,7 @@ export default function InstitutionMembersPage() {
       </section>
       <section className="panel tenant-panel">
         <label>Active institution
-          <select value={tenantId} onChange={e => setTenantId(e.target.value)}>
+          <select value={tenantId} onChange={e => void selectTenant(e.target.value)}>
             {tenants.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
