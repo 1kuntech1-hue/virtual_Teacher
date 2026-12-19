@@ -101,7 +101,7 @@ public static class LmsCourseEndpoints
         }
         else if (tenant.Role == TenantRoles.Student)
         {
-            var userId = GetUserId();
+            var userId = GetUserId(http);
             var enrolled = await db.CourseEnrollments.AnyAsync(x =>
                 x.CourseId == courseId && x.StudentUserId == userId && x.Status == LmsStatuses.Active, ct);
             if (!enrolled || course.Status != LmsStatuses.Published)
