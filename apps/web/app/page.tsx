@@ -33,7 +33,7 @@ export default function HomePage() {
   return <main className="shell">
     <header className="topbar"><div className="brand-mark">VT</div>
       <div><p className="eyebrow">LEARNING PLATFORM</p><h1>Virtual Teacher</h1></div>
-      <span className="phase-pill">Foundation · 0.1</span>
+      <nav className="phase-pill workspace-nav"><a href="/owner">Owner</a> · <a href="/admin">Admin</a> · <a href="/teacher">Teacher</a> · <a href="/student">Student</a></nav>
     </header>
     <section className="hero"><p className="eyebrow">YOUR PERSONAL LEARNING SPACE</p>
       <h2>Learn by asking.<br/><span>Understand by doing.</span></h2>
