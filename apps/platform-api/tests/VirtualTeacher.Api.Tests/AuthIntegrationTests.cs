@@ -98,6 +98,47 @@ public sealed class AuthIntegrationTests : IClassFixture<TestWebApplicationFacto
             $"Weak-password registration returned HTTP {(int)response.StatusCode}: {responseBodyText}");
     }
 
+    [Fact]
+    public async Task OwnerCanCreateTeacherStudentOrAdminAccountInsideOwnTenant()
+    {
+        var unique = Guid.NewGuid().ToString("N");
+        var ownerEmail = $"owner-{unique}@example.com";
+        var registration = await PostWithCsrfAsync("/api/v1/auth/register", new
+        {
+            email = ownerEmail,
+            password = "Test!Pass12345",
+            displayName = "Account Owner",
+            tenantName = "Account Creation Academy",
+            tenantSlug = $"accounts-{unique}"
+        });
+        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
+        var registrationBody = await registration.Content.ReadFromJsonAsync<JsonElement>();
+        var tenantId = registrationBody.GetProperty("tenant").GetProperty("id").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(tenantId));
+
+        var csrfResponse = await _client.GetAsync("/api/v1/auth/csrf");
+        using var csrf = JsonDocument.Parse(await csrfResponse.Content.ReadAsStringAsync());
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/tenant/members/accounts")
+        {
+            Content = JsonContent.Create(new
+            {
+                email = $"teacher-{unique}@example.com",
+                displayName = "New Teacher",
+                password = "Teacher!Pass12345",
+                role = "Teacher"
+            })
+        };
+        request.Headers.Add("X-CSRF-TOKEN", csrf.RootElement.GetProperty("requestToken").GetString());
+        request.Headers.Add("X-Tenant-Id", tenantId);
+        var created = await _client.SendAsync(request);
+        var responseText = await created.Content.ReadAsStringAsync();
+        Assert.True(created.StatusCode == HttpStatusCode.Created,
+            $"Create-member-account returned HTTP {(int)created.StatusCode}: {responseText}");
+        using var createdJson = JsonDocument.Parse(responseText);
+        Assert.Equal("Teacher", createdJson.RootElement.GetProperty("role").GetString());
+        Assert.Equal($"teacher-{unique}@example.com", createdJson.RootElement.GetProperty("email").GetString());
+    }
+
     public void Dispose()
     {
         _client.Dispose();
