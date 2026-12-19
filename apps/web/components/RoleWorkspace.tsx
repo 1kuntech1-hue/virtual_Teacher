@@ -68,7 +68,7 @@ export default function RoleWorkspace({role}:{role:Role}){
     <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@institution.com" required autoComplete="username"/></label>
     <label>Password<div className="password-control"><input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required autoComplete="current-password"/><button type="button" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
     <div className="auth-options"><label className="remember-option"><input type="checkbox" checked={rememberMe} onChange={e=>setRememberMe(e.target.checked)}/> Remember me</label><span className="auth-muted-link">Password recovery via your institution</span></div>
-    <button type="submit" className="auth-primary" disabled={busy}>{busy?"Signing in…":"Sign in to workspace"} <span>→</span></button>
+    <button type="submit" className="auth-primary" disabled={busy} aria-busy={busy}>{busy?"Signing in…":"Sign in to workspace"} <span>→</span></button>
    </form>:<form className="auth-fields" onSubmit={signUp}>
     <label>Your full name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="e.g. Aditi Sharma" required minLength={2} maxLength={120} autoComplete="name"/></label>
     <label>Work email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@institution.com" required maxLength={256} autoComplete="email"/></label>
@@ -76,7 +76,7 @@ export default function RoleWorkspace({role}:{role:Role}){
     <label>Confirm password<input type={showPassword?"text":"password"} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Re-enter your password" required minLength={10} maxLength={128} autoComplete="new-password"/></label>
     <div className="auth-field-row"><label>Institution name<input value={tenantName} onChange={e=>{setTenantName(e.target.value);if(!tenantSlug||tenantSlug===tenantName.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""))setTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""));}} placeholder="Bright Future Academy" required minLength={2} maxLength={120}/></label><label>Institution URL<input value={tenantSlug} onChange={e=>setTenantSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,""))} placeholder="bright-future" required pattern="[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])"/></label></div>
     <p className="auth-signup-note">This creates an <strong>Institution Owner</strong> account. Student, Teacher and Admin accounts join through institution membership; users cannot select privileged roles during sign-up.</p>
-    <button className="auth-primary" disabled={busy}>{busy?"Creating account…":"Create institution account"} <span>→</span></button>
+    <button type="submit" className="auth-primary" disabled={busy} aria-busy={busy}>{busy?"Creating account…":"Create institution account"} <span>→</span></button>
    </form>}
    {error&&<p className="auth-feedback error" role="alert">{error}</p>}
    {notice&&<p className="auth-feedback success" role="status">{notice}</p>}
