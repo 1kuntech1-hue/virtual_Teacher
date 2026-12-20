@@ -1,5 +1,3 @@
-using System.Data;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using VirtualTeacher.Api.Data;
@@ -10,57 +8,32 @@ public static class AuthEndpoints
         SignInManager<ApplicationUser> signIn, ApplicationDbContext db, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password) ||
-            string.IsNullOrWhiteSpace(request.DisplayName) || string.IsNullOrWhiteSpace(request.TenantName) ||
-            string.IsNullOrWhiteSpace(request.TenantSlug))
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["registration"] = ["All registration fields are required."] });
+            string.IsNullOrWhiteSpace(request.DisplayName))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["registration"] = ["Name, email and password are required."] });
 
         var email = request.Email.Trim();
-        var slug = request.TenantSlug.Trim().ToLowerInvariant();
-        if (!Regex.IsMatch(slug, "^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])$") ||
-            request.DisplayName.Trim().Length < 2 || request.DisplayName.Trim().Length > 120 ||
-            request.TenantName.Trim().Length < 2 || request.TenantName.Trim().Length > 120 ||
-            request.Password.Length > 128)
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["registration"] = ["Enter valid account and institution details."] });
-
+        var displayName = request.DisplayName.Trim();
+        if (displayName.Length < 2 || displayName.Length > 120 || request.Password.Length > 128)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["registration"] = ["Enter valid account details."] });
         if (await users.FindByEmailAsync(email) is not null)
             return Results.Conflict(new { error = "An account with this email already exists." });
-        if (await db.Tenants.AnyAsync(x => x.Slug == slug, ct))
-            return Results.Conflict(new { error = "This institution URL is already taken." });
 
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         var user = new ApplicationUser { Id = Guid.NewGuid(), UserName = email, Email = email,
-            DisplayName = request.DisplayName.Trim(), CreatedAtUtc = DateTimeOffset.UtcNow };
+            DisplayName = displayName, CreatedAtUtc = DateTimeOffset.UtcNow };
         var created = await users.CreateAsync(user, request.Password);
         if (!created.Succeeded)
-        {
-            await transaction.RollbackAsync(ct);
             return Results.ValidationProblem(created.Errors.GroupBy(x => x.Code)
                 .ToDictionary(g => g.Key, g => g.Select(x => x.Description).ToArray()));
-        }
 
-        var tenant = new Tenant { Id = Guid.NewGuid(), Name = request.TenantName.Trim(), Slug = slug, CreatedAtUtc = DateTimeOffset.UtcNow };
-        db.Tenants.Add(tenant);
-        db.TenantMemberships.Add(new TenantMembership { Id = Guid.NewGuid(), TenantId = tenant.Id,
-            UserId = user.Id, Role = TenantRoles.Owner, JoinedAtUtc = DateTimeOffset.UtcNow });
-        try
-        {
-            await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
-        }
-        catch (DbUpdateException)
-        {
-            await transaction.RollbackAsync(ct);
-            return Results.Conflict(new { error = "The institution URL or account is already in use." });
-        }
+        // Public self-registration is deliberately Student-only. Teacher/Admin roles
+        // are granted through trusted administrative membership workflows.
         await signIn.SignInAsync(user, isPersistent: false);
-        return Results.Created("/api/v1/tenants", new {
-            user = new AuthUserResponse(user.Id, user.Email!, user.DisplayName),
-            tenant = new TenantSummaryResponse(tenant.Id, tenant.Name, tenant.Slug, TenantRoles.Owner)
-        });
+        var response = await BuildUserResponse(user, db, ct);
+        return Results.Created("/api/v1/me", response);
     }
 
     public static async Task<IResult> Login(LoginRequest request, SignInManager<ApplicationUser> signIn,
-        UserManager<ApplicationUser> users)
+        UserManager<ApplicationUser> users, ApplicationDbContext db, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
             return Results.Problem("Email and password are required.", statusCode: 400);
@@ -69,15 +42,29 @@ public static class AuthEndpoints
         var result = await signIn.PasswordSignInAsync(user, request.Password, request.RememberMe, lockoutOnFailure: true);
         if (result.IsLockedOut) return Results.Problem("Account temporarily locked. Try again later.", statusCode: 423);
         if (!result.Succeeded) return Results.Problem("Invalid email or password.", statusCode: 401);
-        return Results.Ok(new AuthUserResponse(user.Id, user.Email!, user.DisplayName));
+        return Results.Ok(await BuildUserResponse(user, db, ct));
     }
 
     public static async Task<IResult> Logout(SignInManager<ApplicationUser> signIn)
     { await signIn.SignOutAsync(); return Results.NoContent(); }
 
-    public static async Task<IResult> Me(UserManager<ApplicationUser> users, System.Security.Claims.ClaimsPrincipal principal)
+    public static async Task<IResult> Me(UserManager<ApplicationUser> users,
+        System.Security.Claims.ClaimsPrincipal principal, ApplicationDbContext db, CancellationToken ct)
     {
         var user = await users.GetUserAsync(principal);
-        return user is null ? Results.Unauthorized() : Results.Ok(new AuthUserResponse(user.Id, user.Email!, user.DisplayName));
+        return user is null ? Results.Unauthorized() : Results.Ok(await BuildUserResponse(user, db, ct));
+    }
+
+    private static async Task<AuthUserResponse> BuildUserResponse(ApplicationUser user,
+        ApplicationDbContext db, CancellationToken ct)
+    {
+        var memberships = await db.TenantMemberships.AsNoTracking()
+            .Where(x => x.UserId == user.Id)
+            .Select(x => new AuthMembershipResponse(x.TenantId, x.Tenant.Name, x.Role))
+            .ToListAsync(ct);
+        var role = memberships.Any(x => x.Role == "Admin" || x.Role == "Owner") ? "Admin"
+            : memberships.Any(x => x.Role == "Teacher") ? "Teacher"
+            : "Student";
+        return new AuthUserResponse(user.Id, user.Email!, user.DisplayName, role, memberships);
     }
 }
