@@ -22,6 +22,24 @@ export default function RoleWorkspace({role}:{role:Role}){
  const base=`/api/v1/tenant/${routes[role]}`;const contentBase=courseId?`${base}/courses/${courseId}/content`:"";
  const canManage=role==="Owner"||role==="Admin";
  const selectedCourse=useMemo(()=>courses.find(c=>c.id===courseId),[courses,courseId]);
+ // Reuse the session created by the unified sign-in page. Role pages must not ask
+ // an already authenticated user to sign in a second time.
+ useEffect(()=>{let cancelled=false;(async()=>{try{
+  const meResponse=await fetch(API+"/api/v1/me",{credentials:"include",cache:"no-store"});
+  if(!meResponse.ok)return;
+  const me=await meResponse.json() as {role?:string};
+  if(cancelled)return;
+  if(me.role&&me.role!==role){setError(`This account belongs in the ${me.role} workspace.`);return;}
+  const tenantResponse=await fetch(API+"/api/v1/tenants",{credentials:"include",cache:"no-store"});
+  const tenantData=await tenantResponse.json().catch(()=>[]);
+  if(!tenantResponse.ok)throw new Error("Could not load your institution workspace.");
+  if(cancelled)return;
+  const available=tenantData as Tenant[];
+  setTenants(available);setLogged(true);
+  const selected=available.find(item=>item.role===role)??available[0];
+  if(selected)await loadTenant(selected.id);
+  else setError("Your account is signed in, but it has no institution membership for this workspace.");
+ }catch(e){if(!cancelled)setError(e instanceof Error?e.message:"Could not restore your sign-in session.");}})();return()=>{cancelled=true;};},[role]);
  async function loadTenant(id:string){setTenant(id);setError("");const context=await request<{role:string}>("/api/v1/tenant/context",id);setActualRole(context.role);if(context.role!==role){setError(`This account has the ${context.role} role, not the ${role} role. Open the matching workspace.`);setCourses([]);return;}const c=await request<Course[]>(base+"/courses",id);setCourses(c);setCourseId(c[0]?.id??"");if(canManage){const [b,m]=await Promise.all([request<Batch[]>(base+"/batches",id),request<Member[]>("/api/v1/tenant/members",id)]);setBatches(b);setActiveBatchId(b[0]?.id??"");setMembers(m);} }
  async function signIn(e:FormEvent){e.preventDefault();setBusy(true);setError("");try{await request("/api/v1/auth/login","", "POST",{email,password,rememberMe});const ts=await fetch(API+"/api/v1/tenants",{credentials:"include",cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error??"Could not load institutions.");return d as Tenant[]});setTenants(ts);setLogged(true);const t=ts.find(x=>x.role===role)??ts[0];if(t)await loadTenant(t.id);else setError("No institution membership was found for this account.");}catch(e){setError(e instanceof Error?e.message:"Sign-in failed.");}finally{setBusy(false);}}
 
