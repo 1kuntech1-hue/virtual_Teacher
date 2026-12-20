@@ -62,7 +62,8 @@ public static class AuthEndpoints
             .Where(x => x.UserId == user.Id)
             .Select(x => new AuthMembershipResponse(x.TenantId, x.Tenant.Name, x.Role))
             .ToListAsync(ct);
-        var role = memberships.Any(x => x.Role == "Admin" || x.Role == "Owner") ? "Admin"
+        var role = memberships.Any(x => x.Role == "Owner") ? "Owner"
+            : memberships.Any(x => x.Role == "Admin") ? "Admin"
             : memberships.Any(x => x.Role == "Teacher") ? "Teacher"
             : "Student";
         return new AuthUserResponse(user.Id, user.Email!, user.DisplayName, role, memberships);
