@@ -137,6 +137,18 @@ export default function TeacherDashboard() {
     finally { setBusy(false); }
   }
 
+  async function removeCourseFromMyTeaching(courseId: string) {
+    if (!tenant) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api(TEACHER_COURSES_API + "/" + courseId + "/self-assign", tenant.id, "DELETE");
+      const [mine, available] = await Promise.all([api<Course[]>(TEACHER_COURSES_API, tenant.id), api<Course[]>(TEACHER_COURSES_API + "/available", tenant.id)]);
+      setCourses(mine); setAvailableCourses(available); setSelectedCourseId(""); setChapters([]); setLessons([]); setSelectedChapterId("");
+      setNotice("Course removed from your teaching list. Its content remains in the institution.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not remove this course."); }
+    finally { setBusy(false); }
+  }
+
   async function createChapter() {
     if (!tenant || !selectedCourseId || !chapterTitle.trim()) return;
     setBusy(true); setError(""); setNotice("");
@@ -295,7 +307,7 @@ export default function TeacherDashboard() {
 
       <article className="panel teacher-course-detail">
         <p className="eyebrow">COURSE CONTENT</p>
-        <h2>{selectedCourse?.title || "Select an assigned course"}</h2>
+        <div className="teacher-course-title-row"><h2>{selectedCourse?.title || "Select an assigned course"}</h2>{selectedCourse && <button className="teacher-remove-course" disabled={busy} onClick={() => void removeCourseFromMyTeaching(selectedCourse.id)}>Remove from my courses</button>}</div>
         <p className="teacher-muted">{selectedCourse?.description || "Choose a course to view and prepare its chapters and lessons."}</p>
         {selectedCourse && <div className="teacher-content-editor">
           <div className="teacher-section-heading"><h3>Course structure</h3><span className="teacher-count">{chapters.length} chapters</span></div>
