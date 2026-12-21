@@ -112,6 +112,17 @@ public sealed class CourseEnrollment : ITenantOwned
     public DateTimeOffset? CompletedAtUtc { get; set; }
 }
 
+// Platform-level enrolment connects public students to institution-owned published courses.
+public sealed class OnlineCourseEnrollment
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid CourseId { get; set; }
+    public Guid StudentUserId { get; set; }
+    public string Status { get; set; } = LmsStatuses.Active;
+    public DateTimeOffset EnrolledAtUtc { get; set; }
+}
+
 public sealed class CourseMaterial : ITenantOwned
 {
     public Guid Id { get; set; }
