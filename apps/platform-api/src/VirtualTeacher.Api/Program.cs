@@ -289,6 +289,12 @@ adminCourses.MapDelete("/{courseId:guid}/students/{studentUserId:guid}", LmsCour
 var teacherCourses = api.MapGroup("/tenant/teacher/courses");
 teacherCourses.MapGet("", LmsCourseEndpoints.ListCourses)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapPost("", LmsCourseEndpoints.CreateCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapPost("/{courseId:guid}/publish", LmsCourseLifecycleEndpoints.PublishCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapPost("/{courseId:guid}/archive", LmsCourseLifecycleEndpoints.ArchiveCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapGet("/available", LmsCourseTeacherEndpoints.ListAvailableCourses)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPost("/{courseId:guid}/self-assign", LmsCourseTeacherEndpoints.SelfAssign)
