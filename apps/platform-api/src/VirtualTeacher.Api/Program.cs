@@ -132,6 +132,7 @@ if (app.Environment.IsDevelopment())
         if (!await roleManager.RoleExistsAsync(roleName))
             await roleManager.CreateAsync(new IdentityRole<Guid>(roleName)
             {
+                Name = roleName,
                 NormalizedName = roleName.ToUpperInvariant()
             });
     }
