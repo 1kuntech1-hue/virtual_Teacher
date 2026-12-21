@@ -70,5 +70,61 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
                     FOREIGN KEY (StudentUserId) REFERENCES AspNetUsers (Id)
             ) CHARACTER SET utf8mb4;
             """);
+
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS TeacherAvatarProfiles (
+                Id CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL PRIMARY KEY,
+                UserId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+                DisplayName VARCHAR(120) NOT NULL,
+                TeachingLanguage VARCHAR(40) NOT NULL,
+                Status VARCHAR(32) NOT NULL,
+                ConsentVersion VARCHAR(80) NULL,
+                ConsentGrantedAtUtc DATETIME(6) NULL,
+                ConsentRevokedAtUtc DATETIME(6) NULL,
+                CreatedAtUtc DATETIME(6) NOT NULL,
+                UpdatedAtUtc DATETIME(6) NOT NULL,
+                UNIQUE INDEX IX_TeacherAvatarProfiles_UserId (UserId)
+            ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+            CREATE TABLE IF NOT EXISTS TeacherAvatarConsentEvents (
+                Id CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL PRIMARY KEY,
+                ProfileId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+                UserId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+                ConsentVersion VARCHAR(80) NOT NULL,
+                Action VARCHAR(20) NOT NULL,
+                Statement VARCHAR(2000) NOT NULL,
+                CreatedAtUtc DATETIME(6) NOT NULL,
+                INDEX IX_TeacherAvatarConsentEvents_ProfileId_CreatedAtUtc (ProfileId, CreatedAtUtc)
+            ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+            CREATE TABLE IF NOT EXISTS TeacherAvatarMedia (
+                Id CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL PRIMARY KEY,
+                ProfileId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+                UserId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+                OriginalFileName VARCHAR(255) NOT NULL,
+                StorageKey VARCHAR(512) NOT NULL,
+                MediaType VARCHAR(20) NOT NULL,
+                ContentType VARCHAR(120) NOT NULL,
+                SizeBytes BIGINT NOT NULL,
+                Sha256 VARCHAR(64) NOT NULL,
+                Status VARCHAR(32) NOT NULL,
+                UploadedAtUtc DATETIME(6) NOT NULL,
+                INDEX IX_TeacherAvatarMedia_UserId_UploadedAtUtc (UserId, UploadedAtUtc)
+            ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+            CREATE TABLE IF NOT EXISTS TeacherAvatarProcessingJobs (
+                Id CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL PRIMARY KEY,
+                ProfileId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+                UserId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+                MediaId CHAR(36) COLLATE utf8mb4_0900_ai_ci NULL,
+                JobType VARCHAR(40) NOT NULL,
+                Provider VARCHAR(80) NOT NULL,
+                Status VARCHAR(40) NOT NULL,
+                Message VARCHAR(1000) NOT NULL,
+                CreatedAtUtc DATETIME(6) NOT NULL,
+                UpdatedAtUtc DATETIME(6) NOT NULL,
+                INDEX IX_TeacherAvatarProcessingJobs_UserId_CreatedAtUtc (UserId, CreatedAtUtc)
+            ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+            """);
     }
 }
