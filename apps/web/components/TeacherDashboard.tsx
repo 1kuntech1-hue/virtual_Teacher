@@ -9,6 +9,7 @@ type Chapter = { id: string; title: string; description: string; sequence: numbe
 type Lesson = { id: string; title: string; description: string; content: string; contentType: string; sequence: number; durationMinutes: number | null; isPublished: boolean };
 type Me = { email?: string; displayName?: string; role?: string };
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
+const TEACHER_COURSES_API = "/api/v1/tenant/teacher/courses";
 
 async function getCsrfToken(): Promise<string> {
   const response = await fetch(API + "/api/v1/auth/csrf", { credentials: "include", cache: "no-store" });
@@ -49,8 +50,7 @@ export default function TeacherDashboard() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const base = "/api/v1/tenant/teacher/courses";
-  const contentBase = selectedCourseId ? `${base}/${selectedCourseId}/content` : "";
+  const contentBase = selectedCourseId ? `${TEACHER_COURSES_API}/${selectedCourseId}/content` : "";
   const selectedCourse = useMemo(() => courses.find(course => course.id === selectedCourseId) ?? null, [courses, selectedCourseId]);
   const filteredCourses = useMemo(() => courses.filter(course =>
     `${course.title} ${course.description}`.toLowerCase().includes(courseSearch.toLowerCase())
@@ -92,7 +92,7 @@ export default function TeacherDashboard() {
       const context = await api<{ role: string }>("/api/v1/tenant/context", teacherTenant.id);
       if (context.role !== "Teacher") throw new Error("The selected institution does not grant Teacher access.");
       setTenant(teacherTenant);
-      const courseData = await api<Course[]>(base, teacherTenant.id);
+      const courseData = await api<Course[]>(TEACHER_COURSES_API, teacherTenant.id);
       setCourses(courseData);
       const firstCourseId = courseData[0]?.id ?? "";
       setSelectedCourseId(firstCourseId);
@@ -141,7 +141,7 @@ export default function TeacherDashboard() {
         isAiGenerated: boolean;
         requiresTeacherReview: boolean;
         chapters: { title: string; description: string; sequence: number; lessons: { title: string; description: string; content: string; contentType: string; sequence: number; durationMinutes: number }[] }[];
-      }>(`${base}/${selectedCourseId}/outline-preview`, tenant.id, "POST", {
+      }>(`${TEACHER_COURSES_API}/${selectedCourseId}/outline-preview`, tenant.id, "POST", {
         syllabusText: syllabus,
         targetAudience: "Learners enrolled in this course"
       });
