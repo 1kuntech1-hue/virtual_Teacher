@@ -40,7 +40,7 @@ public sealed class AuthIntegrationTests : IClassFixture<TestWebApplicationFacto
     }
 
     [Fact]
-    public async Task Registration_CreatesOwnerAndLogoutInvalidatesSession()
+    public async Task Registration_CreatesStudentAndLogoutInvalidatesSession()
     {
         var unique = Guid.NewGuid().ToString("N");
         var email = $"integration-{unique}@example.com";
@@ -49,22 +49,18 @@ public sealed class AuthIntegrationTests : IClassFixture<TestWebApplicationFacto
         {
             email,
             password = "Test!Pass12345",
-            displayName = "Integration Owner",
-            tenantName = "Integration Institution",
-            tenantSlug = $"test-{unique}"
+            displayName = "Integration Student"
         });
 
-        var registrationBodyText =
-            await registration.Content.ReadAsStringAsync();
-
+        var registrationBodyText = await registration.Content.ReadAsStringAsync();
         Assert.True(
             registration.StatusCode == HttpStatusCode.Created,
             $"Registration returned HTTP {(int)registration.StatusCode}: {registrationBodyText}");
 
-        var registrationBody = await registration.Content.ReadFromJsonAsync<JsonElement>();
-
-        Assert.Equal(email, registrationBody.GetProperty("user").GetProperty("email").GetString());
-        Assert.Equal("Owner", registrationBody.GetProperty("tenant").GetProperty("role").GetString());
+        using var registrationBody = JsonDocument.Parse(registrationBodyText);
+        Assert.Equal(email, registrationBody.RootElement.GetProperty("email").GetString());
+        Assert.Equal("Student", registrationBody.RootElement.GetProperty("role").GetString());
+        Assert.Empty(registrationBody.RootElement.GetProperty("memberships").EnumerateArray());
 
         var me = await _client.GetAsync("/api/v1/me");
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);
@@ -85,58 +81,37 @@ public sealed class AuthIntegrationTests : IClassFixture<TestWebApplicationFacto
         {
             email = $"weak-{unique}@example.com",
             password = "123",
-            displayName = "Weak Password User",
-            tenantName = "Weak Password Institution",
-            tenantSlug = $"weak-{unique}"
+            displayName = "Weak Password User"
         });
 
-        var responseBodyText =
-            await response.Content.ReadAsStringAsync();
-
+        var responseBodyText = await response.Content.ReadAsStringAsync();
         Assert.True(
             response.StatusCode == HttpStatusCode.BadRequest,
             $"Weak-password registration returned HTTP {(int)response.StatusCode}: {responseBodyText}");
     }
 
     [Fact]
-    public async Task OwnerCanCreateTeacherStudentOrAdminAccountInsideOwnTenant()
+    public async Task PublicRegistration_DoesNotCreateTenantOrGrantOwnerRole()
     {
         var unique = Guid.NewGuid().ToString("N");
-        var ownerEmail = $"owner-{unique}@example.com";
+        var email = $"public-student-{unique}@example.com";
+
         var registration = await PostWithCsrfAsync("/api/v1/auth/register", new
         {
-            email = ownerEmail,
+            email,
             password = "Test!Pass12345",
-            displayName = "Account Owner",
-            tenantName = "Account Creation Academy",
-            tenantSlug = $"accounts-{unique}"
+            displayName = "Public Student"
         });
-        Assert.Equal(HttpStatusCode.Created, registration.StatusCode);
-        var registrationBody = await registration.Content.ReadFromJsonAsync<JsonElement>();
-        var tenantId = registrationBody.GetProperty("tenant").GetProperty("id").GetString();
-        Assert.False(string.IsNullOrWhiteSpace(tenantId));
 
-        var csrfResponse = await _client.GetAsync("/api/v1/auth/csrf");
-        using var csrf = JsonDocument.Parse(await csrfResponse.Content.ReadAsStringAsync());
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/tenant/members/accounts")
-        {
-            Content = JsonContent.Create(new
-            {
-                email = $"teacher-{unique}@example.com",
-                displayName = "New Teacher",
-                password = "Teacher!Pass12345",
-                role = "Teacher"
-            })
-        };
-        request.Headers.Add("X-CSRF-TOKEN", csrf.RootElement.GetProperty("requestToken").GetString());
-        request.Headers.Add("X-Tenant-Id", tenantId);
-        var created = await _client.SendAsync(request);
-        var responseText = await created.Content.ReadAsStringAsync();
-        Assert.True(created.StatusCode == HttpStatusCode.Created,
-            $"Create-member-account returned HTTP {(int)created.StatusCode}: {responseText}");
-        using var createdJson = JsonDocument.Parse(responseText);
-        Assert.Equal("Teacher", createdJson.RootElement.GetProperty("role").GetString());
-        Assert.Equal($"teacher-{unique}@example.com", createdJson.RootElement.GetProperty("email").GetString());
+        var responseText = await registration.Content.ReadAsStringAsync();
+        Assert.True(
+            registration.StatusCode == HttpStatusCode.Created,
+            $"Registration returned HTTP {(int)registration.StatusCode}: {responseText}");
+
+        using var response = JsonDocument.Parse(responseText);
+        Assert.Equal("Student", response.RootElement.GetProperty("role").GetString());
+        Assert.Empty(response.RootElement.GetProperty("memberships").EnumerateArray());
+        Assert.False(response.RootElement.TryGetProperty("tenant", out _));
     }
 
     public void Dispose()
