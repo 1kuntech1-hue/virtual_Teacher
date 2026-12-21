@@ -148,10 +148,10 @@ if (app.Environment.IsDevelopment())
     if (!string.IsNullOrWhiteSpace(platformAdminEmail) && !string.IsNullOrWhiteSpace(platformAdminPassword))
     {
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var platformAdmin = await userManager.FindByEmailAsync(platformAdminEmail);
-        if (platformAdmin is null)
+        var seededPlatformAdmin = await userManager.FindByEmailAsync(platformAdminEmail);
+        if (seededPlatformAdmin is null)
         {
-            platformAdmin = new ApplicationUser
+            seededPlatformAdmin = new ApplicationUser
             {
                 Id = Guid.NewGuid(),
                 UserName = platformAdminEmail,
@@ -160,7 +160,7 @@ if (app.Environment.IsDevelopment())
                 DisplayName = builder.Configuration["PlatformAdmin:DisplayName"] ?? "Platform Super Admin",
                 CreatedAtUtc = DateTimeOffset.UtcNow
             };
-            var createResult = await userManager.CreateAsync(platformAdmin, platformAdminPassword);
+            var createResult = await userManager.CreateAsync(seededPlatformAdmin, platformAdminPassword);
             if (!createResult.Succeeded)
                 throw new InvalidOperationException("Could not create the development Super Admin account: " +
                     string.Join("; ", createResult.Errors.Select(x => x.Description)));
@@ -169,18 +169,18 @@ if (app.Environment.IsDevelopment())
         {
             // In Development, synchronize the configured temporary password so an
             // existing ordinary account cannot remain locked out of the admin setup.
-            var resetToken = await userManager.GeneratePasswordResetTokenAsync(platformAdmin);
-            var resetResult = await userManager.ResetPasswordAsync(platformAdmin, resetToken, platformAdminPassword);
+            var resetToken = await userManager.GeneratePasswordResetTokenAsync(seededPlatformAdmin);
+            var resetResult = await userManager.ResetPasswordAsync(seededPlatformAdmin, resetToken, platformAdminPassword);
             if (!resetResult.Succeeded)
                 throw new InvalidOperationException("Could not set the development Super Admin password: " +
                     string.Join("; ", resetResult.Errors.Select(x => x.Description)));
-            await userManager.ResetAccessFailedCountAsync(platformAdmin);
-            await userManager.SetLockoutEndDateAsync(platformAdmin, null);
+            await userManager.ResetAccessFailedCountAsync(seededPlatformAdmin);
+            await userManager.SetLockoutEndDateAsync(seededPlatformAdmin, null);
         }
 
-        if (!await userManager.IsInRoleAsync(platformAdmin, PlatformRoles.Administrator))
+        if (!await userManager.IsInRoleAsync(seededPlatformAdmin, PlatformRoles.Administrator))
         {
-            var addRoleResult = await userManager.AddToRoleAsync(platformAdmin, PlatformRoles.Administrator);
+            var addRoleResult = await userManager.AddToRoleAsync(seededPlatformAdmin, PlatformRoles.Administrator);
             if (!addRoleResult.Succeeded)
                 throw new InvalidOperationException("Could not grant development Super Admin access: " +
                     string.Join("; ", addRoleResult.Errors.Select(x => x.Description)));
