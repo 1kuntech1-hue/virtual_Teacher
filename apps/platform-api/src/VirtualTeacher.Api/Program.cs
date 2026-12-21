@@ -9,6 +9,7 @@ using VirtualTeacher.Api.Middleware;
 using VirtualTeacher.Api.Tenancy;
 using VirtualTeacher.Api.Support;
 using VirtualTeacher.Api.Lms;
+using VirtualTeacher.Api.Platform;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
@@ -124,6 +125,16 @@ if (app.Environment.IsDevelopment())
                 FOREIGN KEY (StudentUserId) REFERENCES AspNetUsers (Id)
         ) CHARACTER SET utf8mb4;
         """);
+
+    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+    foreach (var roleName in new[] { PlatformRoles.Administrator, PlatformRoles.Support })
+    {
+        if (!await roleManager.RoleExistsAsync(roleName))
+            await roleManager.CreateAsync(new IdentityRole<Guid>(roleName)
+            {
+                NormalizedName = roleName.ToUpperInvariant()
+            });
+    }
 }
 
 app.MapHealthChecks("/health/live");
@@ -154,6 +165,16 @@ publicCourses.MapGet("/{courseId:guid}", OnlineCourseEndpoints.GetPublished);
 var onlineStudentCourses = app.MapGroup("/api/v1").RequireAuthorization();
 onlineStudentCourses.MapGet("/student/courses", OnlineCourseEndpoints.ListMine);
 onlineStudentCourses.MapPost("/courses/{courseId:guid}/enrol", OnlineCourseEndpoints.Enrol);
+
+// Platform Super Admin endpoints are global and intentionally independent of tenant context.
+var platformAdmin = app.MapGroup("/api/v1/platform")
+    .RequireAuthorization(policy => policy.RequireRole(PlatformRoles.Administrator));
+platformAdmin.MapGet("/overview", PlatformAdminEndpoints.Overview);
+platformAdmin.MapGet("/institutions", PlatformAdminEndpoints.ListInstitutions);
+platformAdmin.MapGet("/teachers", PlatformAdminEndpoints.ListTeachers);
+platformAdmin.MapGet("/online-learners", PlatformAdminEndpoints.ListOnlineLearners);
+platformAdmin.MapPost("/teachers", PlatformAdminEndpoints.AddTeacher);
+platformAdmin.MapDelete("/teachers/{tenantId:guid}/{userId:guid}", PlatformAdminEndpoints.RemoveTeacher);
 
 var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapGet("/me", AuthEndpoints.Me);
