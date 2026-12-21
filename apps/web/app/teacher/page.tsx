@@ -1,2 +1,5 @@
-import RoleWorkspace from "@/components/RoleWorkspace";
-export default function TeacherPage(){return <RoleWorkspace role="Teacher"/>;}
+import TeacherDashboard from "@/components/TeacherDashboard";
+
+export default function TeacherPage() {
+  return <TeacherDashboard />;
+}
