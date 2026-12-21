@@ -8,6 +8,7 @@ using VirtualTeacher.Api.Data;
 using VirtualTeacher.Api.Middleware;
 using VirtualTeacher.Api.Tenancy;
 using VirtualTeacher.Api.Support;
+using VirtualTeacher.Api.Lms;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
@@ -105,6 +106,23 @@ if (app.Environment.IsDevelopment())
             INDEX IX_SupportTickets_Status_CreatedAtUtc (Status, CreatedAtUtc)
         ) CHARACTER SET utf8mb4;
         """);
+    // Platform-level enrolments intentionally have no tenant query filter.
+    await database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS OnlineCourseEnrollments (
+            Id CHAR(36) NOT NULL PRIMARY KEY,
+            TenantId CHAR(36) NOT NULL,
+            CourseId CHAR(36) NOT NULL,
+            StudentUserId CHAR(36) NOT NULL,
+            Status VARCHAR(20) NOT NULL,
+            EnrolledAtUtc DATETIME(6) NOT NULL,
+            UNIQUE INDEX IX_OnlineCourseEnrollments_TenantId_CourseId_StudentUserId (TenantId, CourseId, StudentUserId),
+            INDEX IX_OnlineCourseEnrollments_StudentUserId_Status_EnrolledAtUtc (StudentUserId, Status, EnrolledAtUtc),
+            CONSTRAINT FK_OnlineCourseEnrollments_Courses_TenantId_CourseId
+                FOREIGN KEY (TenantId, CourseId) REFERENCES Courses (TenantId, Id),
+            CONSTRAINT FK_OnlineCourseEnrollments_AspNetUsers_StudentUserId
+                FOREIGN KEY (StudentUserId) REFERENCES AspNetUsers (Id)
+        ) CHARACTER SET utf8mb4;
+        """);
 }
 
 app.MapHealthChecks("/health/live");
@@ -127,6 +145,14 @@ auth.MapPost("/reset-password", SupportEndpoints.ResetPassword).AllowAnonymous()
 
 var publicSupport = app.MapGroup("/api/v1/support").AllowAnonymous().RequireRateLimiting("public-support");
 publicSupport.MapPost("/requests", SupportEndpoints.CreateSupportRequest);
+
+// Public course catalogue is readable without tenant context. Enrolment requires authentication.
+var publicCourses = app.MapGroup("/api/v1/courses").AllowAnonymous();
+publicCourses.MapGet("", OnlineCourseEndpoints.ListPublished);
+publicCourses.MapGet("/{courseId:guid}", OnlineCourseEndpoints.GetPublished);
+var onlineStudentCourses = app.MapGroup("/api/v1").RequireAuthorization();
+onlineStudentCourses.MapGet("/student/courses", OnlineCourseEndpoints.ListMine);
+onlineStudentCourses.MapPost("/courses/{courseId:guid}/enrol", OnlineCourseEndpoints.Enrol);
 
 var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapGet("/me", AuthEndpoints.Me);
