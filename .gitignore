@@ -19,3 +19,6 @@ _data/
 secrets/
 .DS_Store
 Thumbs.db
+
+# Teacher likeness uploads are private runtime data, never source-controlled.
+**/App_Data/avatar-media/
