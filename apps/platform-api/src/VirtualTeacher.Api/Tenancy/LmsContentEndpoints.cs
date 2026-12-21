@@ -13,16 +13,17 @@ public static class LmsContentEndpoints
 
     private static async Task<bool> CanManageCourse(Guid courseId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await db.Courses.AnyAsync(x => x.Id == courseId, ct)) return false;
+        var course = await db.Courses.AsNoTracking().SingleOrDefaultAsync(x => x.Id == courseId, ct);
+        if (course is null) return false;
         return tenant.Role is TenantRoles.Owner or TenantRoles.Admin ||
-            (tenant.Role == TenantRoles.Teacher && await db.CourseTeachers.AnyAsync(
-                x => x.CourseId == courseId && x.TeacherUserId == UserId(http), ct));
+            (tenant.Role == TenantRoles.Teacher && (course.CreatedByUserId == UserId(http) || await db.CourseTeachers.AnyAsync(
+                x => x.CourseId == courseId && x.TeacherUserId == UserId(http), ct)));
     }
 
     private static async Task<bool> CanReadCourse(Guid courseId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
         if (tenant.Role is TenantRoles.Owner or TenantRoles.Admin) return await db.Courses.AnyAsync(x => x.Id == courseId, ct);
-        if (tenant.Role == TenantRoles.Teacher) return await db.CourseTeachers.AnyAsync(
+        if (tenant.Role == TenantRoles.Teacher) return await db.Courses.AnyAsync(c => c.Id == courseId && c.CreatedByUserId == UserId(http), ct) || await db.CourseTeachers.AnyAsync(
             x => x.CourseId == courseId && x.TeacherUserId == UserId(http), ct);
         return tenant.Role == TenantRoles.Student && await db.Courses.AnyAsync(c =>
             c.Id == courseId && c.Status == LmsStatuses.Published &&
