@@ -6,6 +6,7 @@ using VirtualTeacher.Api.Auth;
 using VirtualTeacher.Api.Lms;
 using VirtualTeacher.Api.Tenancy;
 using VirtualTeacher.Api.Support;
+using VirtualTeacher.Api.Avatar;
 
 namespace VirtualTeacher.Api.Data;
 
@@ -27,6 +28,10 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<OnlineCourseEnrollment> OnlineCourseEnrollments => Set<OnlineCourseEnrollment>();
     public DbSet<CourseMaterial> CourseMaterials => Set<CourseMaterial>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<TeacherAvatarProfile> TeacherAvatarProfiles => Set<TeacherAvatarProfile>();
+    public DbSet<TeacherAvatarConsentEvent> TeacherAvatarConsentEvents => Set<TeacherAvatarConsentEvent>();
+    public DbSet<TeacherAvatarMedia> TeacherAvatarMedia => Set<TeacherAvatarMedia>();
+    public DbSet<TeacherAvatarProcessingJob> TeacherAvatarProcessingJobs => Set<TeacherAvatarProcessingJob>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -172,6 +177,48 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.Property(x => x.Status).HasMaxLength(20).IsRequired();
             e.HasIndex(x => new { x.Email, x.CreatedAtUtc });
             e.HasIndex(x => new { x.Status, x.CreatedAtUtc });
+        });
+
+
+        builder.Entity<TeacherAvatarProfile>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.DisplayName).HasMaxLength(120).IsRequired();
+            e.Property(x => x.TeachingLanguage).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            e.Property(x => x.ConsentVersion).HasMaxLength(80);
+            e.HasIndex(x => x.UserId).IsUnique();
+        });
+
+        builder.Entity<TeacherAvatarConsentEvent>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ConsentVersion).HasMaxLength(80).IsRequired();
+            e.Property(x => x.Action).HasMaxLength(20).IsRequired();
+            e.Property(x => x.Statement).HasMaxLength(2000).IsRequired();
+            e.HasIndex(x => new { x.ProfileId, x.CreatedAtUtc });
+        });
+
+        builder.Entity<TeacherAvatarMedia>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.OriginalFileName).HasMaxLength(255).IsRequired();
+            e.Property(x => x.StorageKey).HasMaxLength(512).IsRequired();
+            e.Property(x => x.MediaType).HasMaxLength(20).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Sha256).HasMaxLength(64).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            e.HasIndex(x => new { x.UserId, x.UploadedAtUtc });
+        });
+
+        builder.Entity<TeacherAvatarProcessingJob>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.JobType).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Provider).HasMaxLength(80).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(40).IsRequired();
+            e.Property(x => x.Message).HasMaxLength(1000).IsRequired();
+            e.HasIndex(x => new { x.UserId, x.CreatedAtUtc });
         });
 
         ConfigureTenantEntity<CourseMaterial>(builder);
