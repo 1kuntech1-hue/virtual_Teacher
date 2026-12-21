@@ -8,7 +8,7 @@ type Course = {
   id: string; title: string; description: string; institution: string; teacher: string;
   chapterCount: number; lessonCount: number;
 };
-type CourseDetail = Course & { chapters: { id: string; title: string; description: string; lessons: { id: string; title: string; durationMinutes: number | null }[] }[] };
+type CourseDetail = Course & { chapters: { id: string; title: string; description: string; sequence: number; lessons: { id: string; title: string; durationMinutes: number | null }[] }[] };
 
 export default function CourseCatalogue() {
   const [courses, setCourses] = useState<Course[]>([]);
