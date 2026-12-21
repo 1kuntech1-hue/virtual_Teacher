@@ -133,28 +133,39 @@ export default function TeacherDashboard() {
 
   async function buildOutline() {
     if (!tenant || !selectedCourseId) return;
-    const topics = syllabus.split(/\r?\n/).map(line => line.replace(/^\s*(?:chapter\s*)?\d+[.)\-:]?\s*/i, "").trim()).filter(Boolean);
-    if (topics.length === 0) { setError("Enter at least one topic, with one chapter or topic per line."); return; }
-    if (topics.length > 30) { setError("Please keep each outline to 30 chapters or fewer."); return; }
+    if (!syllabus.trim()) { setError("Enter at least one topic, with one chapter or topic per line."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
+      const preview = await api<{
+        provider: string;
+        isAiGenerated: boolean;
+        requiresTeacherReview: boolean;
+        chapters: { title: string; description: string; sequence: number; lessons: { title: string; description: string; content: string; contentType: string; sequence: number; durationMinutes: number }[] }[];
+      }>(`${base}/${selectedCourseId}/outline-preview`, tenant.id, "POST", {
+        syllabusText: syllabus,
+        targetAudience: "Learners enrolled in this course"
+      });
       const existing = await api<Chapter[]>(contentBase + "/chapters", tenant.id);
       let sequence = existing.reduce((max, chapter) => Math.max(max, chapter.sequence), 0);
-      for (const topic of topics) {
+      for (const draftChapter of preview.chapters) {
         sequence += 1;
         const chapter = await api<Chapter>(contentBase + "/chapters", tenant.id, "POST", {
-          title: topic, description: "Teacher-reviewable chapter outline.", sequence
+          title: draftChapter.title, description: draftChapter.description, sequence
         });
-        await api<Lesson>(contentBase + `/chapters/${chapter.id}/lessons`, tenant.id, "POST", {
-          title: `Introduction: ${topic}`,
-          description: "Draft lesson generated from the teacher's outline.",
-          content: `# ${topic}\n\n## Learning objectives\n- Add the key learning outcome for this topic.\n- Explain the core concepts in your own teaching sequence.\n\n## Lesson explanation\nAdd or generate the lesson explanation here, then review it before publishing.\n\n## Examples and practice\nAdd examples, activities, and practice questions.\n\n## Summary\nAdd a short recap of the important ideas.`,
-          contentType: "Text", sequence: 1, durationMinutes: 10
-        });
+        for (const draftLesson of draftChapter.lessons) {
+          await api<Lesson>(contentBase + `/chapters/${chapter.id}/lessons`, tenant.id, "POST", {
+            title: draftLesson.title,
+            description: draftLesson.description,
+            content: draftLesson.content,
+            contentType: draftLesson.contentType,
+            sequence: draftLesson.sequence,
+            durationMinutes: draftLesson.durationMinutes
+          });
+        }
       }
       setSyllabus("");
       await loadCourseContent(selectedCourseId, tenant.id);
-      setNotice(`Created ${topics.length} chapter(s) and draft lesson(s). Review and edit every lesson before publishing. This first outline builder uses a local template; AI content generation is a later integration.`);
+      setNotice(`Created ${preview.chapters.length} chapter(s) and editable lesson drafts using the ${preview.provider} outline provider. AI generation is not enabled yet; teacher review is required before publication.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create the course outline. Check the course and try again.");
       await loadCourseContent(selectedCourseId, tenant.id).catch(() => undefined);
