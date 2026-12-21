@@ -895,3 +895,57 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 @media(max-width:640px){.teacher-available-course{align-items:flex-start;flex-direction:column}.teacher-available-course button{width:100%}}
 
 .teacher-course-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.teacher-remove-course{border:1px solid rgba(248,113,113,.35);border-radius:10px;padding:8px 12px;background:rgba(127,29,29,.18);color:#fecaca;cursor:pointer}.teacher-remove-course:disabled{opacity:.5;cursor:not-allowed}
+
+
+/* Dedicated Super Admin platform workspace */
+.superadmin-shell{width:min(100% - 36px,1440px);margin:0 auto;padding:24px 0 30px}
+.superadmin-header{display:flex;align-items:center;gap:13px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.superadmin-header h1{margin:3px 0 0;font-size:20px}
+.superadmin-brand{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:linear-gradient(145deg,#6aaeff,#5a65d9);color:#07101e;font-weight:950;text-decoration:none}
+.superadmin-signout,.superadmin-refresh{margin-left:auto;padding:10px 14px;border:1px solid #30435f;border-radius:9px;background:#17263b;color:#dceaff;font-weight:750;cursor:pointer}
+.superadmin-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:22px;padding-top:24px}
+.superadmin-sidebar{align-self:start;display:grid;gap:7px;padding:16px;border:1px solid var(--line);border-radius:15px;background:rgba(12,20,34,.9)}
+.superadmin-sidebar .eyebrow{padding:2px 8px 8px}
+.superadmin-sidebar button{padding:12px 11px;border:0;border-radius:9px;background:transparent;color:#b9c8dd;text-align:left;font-size:13px;font-weight:700;cursor:pointer}
+.superadmin-sidebar button:hover,.superadmin-sidebar button.active{background:#1b304c;color:#eaf3ff}
+.superadmin-main{min-width:0}
+.superadmin-page-title{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.superadmin-page-title h2{margin:5px 0 0;font-size:clamp(25px,3vw,34px);letter-spacing:-.04em}
+.superadmin-refresh{margin-left:auto}
+.superadmin-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.superadmin-metrics article{display:grid;gap:14px;min-height:105px;padding:17px;border:1px solid var(--line);border-radius:13px;background:rgba(12,20,34,.92)}
+.superadmin-metrics span{color:#9eafc8;font-size:11px}
+.superadmin-metrics strong{font-size:27px;letter-spacing:-.04em}
+.superadmin-panel{margin-bottom:16px;padding:20px;border:1px solid var(--line);border-radius:15px;background:rgba(12,20,34,.92);min-width:0}
+.superadmin-panel h3{margin:0 0 8px;font-size:17px}
+.superadmin-panel>p{color:var(--muted);font-size:12px;line-height:1.65}
+.superadmin-quicklinks{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px}
+.superadmin-quicklinks button,.superadmin-add-form button{padding:10px 14px;border:0;border-radius:9px;background:#83b8ff;color:#071321;font-weight:800;cursor:pointer}
+.superadmin-add-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,.8fr) auto;align-items:end;gap:12px;margin-top:16px}
+.superadmin-add-form label,.superadmin-login label{display:grid;gap:7px;color:#cbd8eb;font-size:12px;font-weight:700}
+.superadmin-add-form input,.superadmin-add-form select,.superadmin-login input{width:100%;min-width:0;padding:11px 12px;border:1px solid #2a3b56;border-radius:9px;outline:none;background:#0b1423;color:var(--text)}
+.superadmin-add-form input:focus,.superadmin-add-form select:focus,.superadmin-login input:focus{border-color:#6da9f5}
+.superadmin-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.superadmin-panel-heading h3{margin:0}
+.superadmin-panel-heading span{color:#9eafc8;font-size:11px}
+.superadmin-table-wrap{width:100%;overflow-x:auto}
+.superadmin-table{width:100%;border-collapse:collapse;text-align:left;font-size:12px}
+.superadmin-table th{padding:12px 10px;border-bottom:1px solid var(--line);color:#91a7c4;font-size:10px;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.superadmin-table td{padding:13px 10px;border-bottom:1px solid rgba(160,185,220,.1);color:#d2deef;white-space:nowrap}
+.superadmin-table td strong,.superadmin-table td small{display:block}
+.superadmin-table td small{margin-top:4px;color:#8fa2bd;font-size:10px}
+.superadmin-danger{padding:7px 10px;border:1px solid #75414a;border-radius:8px;background:#301b25;color:#ffbdc4;font-size:11px;font-weight:750;cursor:pointer}
+.superadmin-empty{padding:22px 0}
+.superadmin-notice,.superadmin-error{padding:12px 14px;border-radius:10px;font-size:12px}
+.superadmin-notice{border:1px solid #245e4b;background:#102a25;color:#9ce2c2}
+.superadmin-error{border:1px solid #71404a;background:#301b25;color:#ffb4bd}
+.superadmin-footer{padding:22px 2px;text-align:center;color:var(--muted);font-size:11px}
+.superadmin-login{max-width:480px;margin:65px auto;padding:28px;border:1px solid var(--line);border-radius:17px;background:rgba(12,20,34,.94)}
+.superadmin-login h2{margin:8px 0;font-size:28px;letter-spacing:-.04em}
+.superadmin-login>p:not(.eyebrow){color:var(--muted);font-size:13px;line-height:1.6}
+.superadmin-login form{display:grid;gap:15px;margin-top:22px}
+.superadmin-login form button{padding:13px;border:0;border-radius:9px;background:#83b8ff;color:#071321;font-weight:850;cursor:pointer}
+.superadmin-login form button:disabled,.superadmin-add-form button:disabled{opacity:.55;cursor:not-allowed}
+.superadmin-hint{margin-top:18px;font-size:11px!important}
+@media(max-width:1000px){.superadmin-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.superadmin-add-form{grid-template-columns:1fr 1fr}.superadmin-add-form button{grid-column:1/-1}}
+@media(max-width:700px){.superadmin-shell{width:min(100% - 22px,1440px);padding-top:15px}.superadmin-layout{grid-template-columns:1fr;gap:14px}.superadmin-sidebar{grid-template-columns:repeat(2,minmax(0,1fr))}.superadmin-sidebar .eyebrow{grid-column:1/-1}.superadmin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.superadmin-add-form{grid-template-columns:1fr}.superadmin-add-form button{grid-column:auto}.superadmin-header h1{font-size:17px}}
