@@ -31,7 +31,7 @@ async function api<T>(path: string, tenantId?: string, method = "GET", body?: un
   const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     const validation = data?.errors ? Object.values(data.errors).flat().join(" ") : "";
-    throw new Error(data?.error ?? data?.detail ?? validation ?? data?.title ?? `Request failed (${response.status})`);
+    throw new Error(data?.error || data?.detail || validation || data?.title || `Request failed (${response.status})`);
   }
   return data as T;
 }
