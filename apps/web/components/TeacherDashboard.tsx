@@ -42,6 +42,13 @@ export default function TeacherDashboard() {
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
+  const [chapterTitle, setChapterTitle] = useState("");
+  const [chapterDescription, setChapterDescription] = useState("");
+  const [lessonTitle, setLessonTitle] = useState("");
+  const [lessonDescription, setLessonDescription] = useState("");
+  const [lessonContent, setLessonContent] = useState("");
+  const [lessonDuration, setLessonDuration] = useState("10");
+  const [editingLessonId, setEditingLessonId] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [selectedChapterId, setSelectedChapterId] = useState("");
@@ -127,6 +134,38 @@ export default function TeacherDashboard() {
       await selectCourse(courseId);
       setNotice("Course added to your teaching list.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not add this course."); }
+    finally { setBusy(false); }
+  }
+
+  async function createChapter() {
+    if (!tenant || !selectedCourseId || !chapterTitle.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api(contentBase + "/chapters", tenant.id, "POST", { title: chapterTitle, description: chapterDescription, sequence: chapters.reduce((m, x) => Math.max(m, x.sequence), 0) + 1 });
+      setChapterTitle(""); setChapterDescription("");
+      await loadCourseContent(selectedCourseId, tenant.id); setNotice("Chapter created.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not create chapter."); }
+    finally { setBusy(false); }
+  }
+
+  function editLesson(lesson: Lesson) {
+    setEditingLessonId(lesson.id); setLessonTitle(lesson.title); setLessonDescription(lesson.description || "");
+    setLessonContent(lesson.content || ""); setLessonDuration(String(lesson.durationMinutes ?? 10));
+  }
+
+  async function saveLesson() {
+    if (!tenant || !selectedCourseId || !selectedChapterId || !lessonTitle.trim()) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const sequence = editingLessonId ? (lessons.find(x => x.id === editingLessonId)?.sequence ?? lessons.length + 1) : lessons.reduce((m, x) => Math.max(m, x.sequence), 0) + 1;
+      const payload = { title: lessonTitle, description: lessonDescription, content: lessonContent, contentType: "Text", sequence, durationMinutes: Number(lessonDuration) || 0 };
+      const path = contentBase + "/chapters/" + selectedChapterId + "/lessons";
+      const wasEditing = Boolean(editingLessonId);
+      if (wasEditing) await api(path + "/" + editingLessonId, tenant.id, "PUT", payload);
+      else await api(path, tenant.id, "POST", payload);
+      setEditingLessonId(""); setLessonTitle(""); setLessonDescription(""); setLessonContent(""); setLessonDuration("10");
+      setLessons(await api<Lesson[]>(path, tenant.id)); setNotice(wasEditing ? "Lesson updated." : "Lesson draft created.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save lesson."); }
     finally { setBusy(false); }
   }
 
@@ -251,7 +290,7 @@ export default function TeacherDashboard() {
           <button key={course.id} className={course.id === selectedCourseId ? "teacher-course-item active" : "teacher-course-item"} onClick={() => void selectCourse(course.id)}>
             <span className="teacher-course-icon">▤</span><span><strong>{course.title}</strong><small>{course.description || "No course description yet"}</small></span><em>{course.status}</em>
           </button>
-        )}</div> : <p className="teacher-muted">No assigned courses found. Ask your institution Owner or Admin to assign a course to you.</p>}
+        )}</div> : <p className="teacher-muted">No courses in your teaching list yet. Browse the institution courses above and add the ones you want to teach.</p>}
       </article>
 
       <article className="panel teacher-course-detail">
@@ -260,10 +299,13 @@ export default function TeacherDashboard() {
         <p className="teacher-muted">{selectedCourse?.description || "Choose a course to view and prepare its chapters and lessons."}</p>
         {selectedCourse && <div className="teacher-content-editor">
           <div className="teacher-section-heading"><h3>Course structure</h3><span className="teacher-count">{chapters.length} chapters</span></div>
-          {chapters.length ? <label className="teacher-search">Choose a chapter<select value={selectedChapterId} onChange={event => void selectChapter(event.target.value)}><option value="">Select chapter</option>{chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.sequence}. {chapter.title}</option>)}</select></label> : <p className="teacher-muted">This course has no chapters yet. Start with the outline builder below.</p>}
+          {chapters.length ? <label className="teacher-search">Choose a chapter<select value={selectedChapterId} onChange={event => void selectChapter(event.target.value)}><option value="">Select chapter</option>{chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.sequence}. {chapter.title}</option>)}</select></label> : <p className="teacher-muted">This course has no chapters yet. Create one below or use the outline builder.</p>}
+          <div className="teacher-inline-form"><h3>Create chapter</h3><input value={chapterTitle} onChange={event => setChapterTitle(event.target.value)} placeholder="Chapter title" /><input value={chapterDescription} onChange={event => setChapterDescription(event.target.value)} placeholder="Chapter description (optional)" /><button disabled={busy || !chapterTitle.trim()} onClick={() => void createChapter()}>Add chapter</button></div>
           {selectedChapterId && <div className="teacher-lesson-list">{lessons.map(lesson =>
-            <article className="teacher-lesson-item" key={lesson.id}><div><strong>{lesson.title}</strong><p>{lesson.description || "No description"} · {lesson.durationMinutes ?? 10} min</p><span className={lesson.isPublished ? "teacher-status published" : "teacher-status"}>{lesson.isPublished ? "Published" : "Draft · not visible to students"}</span></div><button disabled={busy} onClick={() => void toggleLessonPublication(lesson)}>{lesson.isPublished ? "Unpublish" : "Publish lesson"}</button></article>
-          )}{lessons.length === 0 && <p className="teacher-muted">No lessons in this chapter yet.</p>}</div>}
+            <article className="teacher-lesson-item" key={lesson.id}><div><strong>{lesson.title}</strong><p>{lesson.description || "No description"} · {lesson.durationMinutes ?? 10} min</p><span className={lesson.isPublished ? "teacher-status published" : "teacher-status"}>{lesson.isPublished ? "Published" : "Draft · not visible to students"}</span></div><div className="teacher-lesson-actions"><button disabled={busy} onClick={() => editLesson(lesson)}>Edit</button><button disabled={busy} onClick={() => void toggleLessonPublication(lesson)}>{lesson.isPublished ? "Unpublish" : "Publish lesson"}</button></div></article>
+          )}{lessons.length === 0 && <p className="teacher-muted">No lessons in this chapter yet.</p>}
+            <div className="teacher-inline-form"><h3>{editingLessonId ? "Edit lesson" : "Create lesson draft"}</h3><input value={lessonTitle} onChange={event => setLessonTitle(event.target.value)} placeholder="Lesson title" /><input value={lessonDescription} onChange={event => setLessonDescription(event.target.value)} placeholder="Learning objective / description" /><textarea rows={6} value={lessonContent} onChange={event => setLessonContent(event.target.value)} placeholder="Write lesson explanation, notes, examples and activities…" /><input type="number" min="0" max="1440" value={lessonDuration} onChange={event => setLessonDuration(event.target.value)} aria-label="Duration in minutes" /><div className="teacher-lesson-actions"><button disabled={busy || !lessonTitle.trim()} onClick={() => void saveLesson()}>{editingLessonId ? "Save changes" : "Create lesson"}</button>{editingLessonId && <button disabled={busy} onClick={() => { setEditingLessonId(""); setLessonTitle(""); setLessonDescription(""); setLessonContent(""); }}>Cancel</button>}</div></div>
+          </div>}
         </div>}
       </article>
     </section>
