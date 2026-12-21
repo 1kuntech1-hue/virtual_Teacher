@@ -893,3 +893,5 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .teacher-lesson-actions{display:flex;flex-wrap:wrap;gap:8px}
 .teacher-lesson-actions button:disabled,.teacher-inline-form button:disabled,.teacher-available-course button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:640px){.teacher-available-course{align-items:flex-start;flex-direction:column}.teacher-available-course button{width:100%}}
+
+.teacher-course-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.teacher-remove-course{border:1px solid rgba(248,113,113,.35);border-radius:10px;padding:8px 12px;background:rgba(127,29,29,.18);color:#fecaca;cursor:pointer}.teacher-remove-course:disabled{opacity:.5;cursor:not-allowed}
