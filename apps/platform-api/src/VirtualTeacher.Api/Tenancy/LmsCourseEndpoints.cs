@@ -24,7 +24,7 @@ public static class LmsCourseEndpoints
             query = query.Where(course => db.CourseTeachers.Any(assignment =>
                 assignment.TenantId == tenantId &&
                 assignment.CourseId == course.Id &&
-                assignment.TeacherUserId == userId));
+                assignment.TeacherUserId == userId) || course.CreatedByUserId == userId);
         }
         else if (tenant.Role == TenantRoles.Student)
         {
@@ -73,6 +73,18 @@ public static class LmsCourseEndpoints
         };
 
         db.Courses.Add(course);
+        if (tenant.Role == TenantRoles.Teacher)
+        {
+            var teacherId = GetUserId(http);
+            db.CourseTeachers.Add(new CourseTeacher
+            {
+                Id = Guid.NewGuid(),
+                CourseId = course.Id,
+                TeacherUserId = teacherId,
+                AssignedByUserId = teacherId,
+                AssignedAtUtc = DateTimeOffset.UtcNow
+            });
+        }
         await db.SaveChangesAsync(ct);
 
         return Results.Created($"/api/v1/tenant/courses/{course.Id}",
@@ -98,7 +110,7 @@ public static class LmsCourseEndpoints
         {
             var userId = GetUserId(http);
             var assigned = await db.CourseTeachers.AnyAsync(x =>
-                x.CourseId == courseId && x.TeacherUserId == userId, ct);
+                x.CourseId == courseId && x.TeacherUserId == userId, ct) || course.CreatedByUserId == userId;
             if (!assigned)
                 return Results.NotFound();
         }
