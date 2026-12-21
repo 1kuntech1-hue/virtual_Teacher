@@ -221,6 +221,8 @@ teacherCourses.MapGet("/available", LmsCourseTeacherEndpoints.ListAvailableCours
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPost("/{courseId:guid}/self-assign", LmsCourseTeacherEndpoints.SelfAssign)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapDelete("/{courseId:guid}/self-assign", LmsCourseTeacherEndpoints.SelfUnassign)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPost("/{courseId:guid}/outline-preview", CourseOutlineGenerationEndpoints.Preview)
