@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
+import TeacherAvatarStudio from "@/components/TeacherAvatarStudio";
 
 type Tenant = { id: string; name: string; role: string };
 type Course = { id: string; title: string; description: string; status: string };
@@ -255,7 +256,7 @@ export default function TeacherDashboard() {
       </>}
     </section>}
 
-    {tab === "virtual-teacher" && <section className="ts-page"><div className="ts-section-heading"><div><p className="ts-kicker">YOUR DIGITAL PRESENCE</p><h2>Virtual teacher</h2><p>This is where your personalised teaching avatar will be configured.</p></div></div><div className="ts-avatar-panel"><div className="ts-avatar-placeholder">VT</div><div><span className="ts-status">AVATAR PIPELINE NOT CONNECTED</span><h3>Build your virtual teacher identity</h3><p>The planned workflow supports a teacher-approved photo/video likeness, voice and teaching style. The secure media upload, consent, avatar training and rendering services are not connected yet, so this page does not pretend to create an avatar.</p><ul><li>Teacher profile and display name</li><li>Consent and identity verification before likeness processing</li><li>Photo/video upload and secure storage</li><li>Avatar generation and lesson video rendering</li></ul><p className="ts-muted">You can already create and publish course text and lesson drafts in Course Builder.</p></div></div></section>}
+    {tab === "virtual-teacher" && <section className="ts-page"><div className="ts-section-heading"><div><p className="ts-kicker">YOUR DIGITAL PRESENCE</p><h2>Virtual teacher</h2><p>This is where your personalised teaching avatar will be configured.</p></div></div><TeacherAvatarStudio defaultName={me?.displayName || ""} /></section>}
     <footer className="ts-footer">Virtual Teacher · Your courses remain under your control. Review lesson content before publishing.</footer>
   </main>;
 }
