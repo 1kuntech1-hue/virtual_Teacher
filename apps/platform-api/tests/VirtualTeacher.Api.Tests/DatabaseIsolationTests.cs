@@ -18,7 +18,7 @@ public sealed class DatabaseIsolationTests(
 
         var databaseName = db.Database.GetDbConnection().Database;
 
-        Assert.Equal("virtual_teacher_phase2_test", databaseName);
+        Assert.Equal("virtual_teacher_rebuild_test", databaseName);
         Assert.True(await db.Database.CanConnectAsync());
     }
 }
