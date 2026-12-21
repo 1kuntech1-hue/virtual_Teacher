@@ -10,7 +10,7 @@ namespace VirtualTeacher.Api.Avatar;
 public static class TeacherAvatarEndpoints
 {
     private const string ConsentStatement =
-        "I confirm that I own this photo/video or have permission to use it. I explicitly consent to Virtual Teacher securely storing this media and using it to create a synthetic teaching avatar and lesson videos after an avatar-generation provider is configured. I understand that I can revoke this consent and delete my uploaded media.";
+        "I confirm that I own this photo/video or have permission to use it. I explicitly consent to Virtual Teacher storing this media in private application storage and using it to create a synthetic teaching avatar and lesson videos after an avatar-generation provider is configured. I understand that I can revoke this consent and delete my uploaded media.";
 
     public static async Task<IResult> GetProfile(HttpContext http, ApplicationDbContext db, CancellationToken ct)
     {
@@ -207,7 +207,7 @@ public static class TeacherAvatarEndpoints
             {
                 Id = Guid.NewGuid(), ProfileId = profile.Id, UserId = userId, MediaId = mediaId,
                 JobType = "AvatarPreparation", Provider = "NotConfigured", Status = "ProviderNotConfigured",
-                Message = "Media is safely stored. No model has processed it because an avatar-generation provider is not configured yet.",
+                Message = "Media is stored outside the public web root. No model has processed it because an avatar-generation provider is not configured yet.",
                 CreatedAtUtc = now, UpdatedAtUtc = now
             });
             profile.Status = TeacherAvatarStatuses.MediaUploaded;
