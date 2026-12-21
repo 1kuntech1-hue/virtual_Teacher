@@ -24,6 +24,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Batch> Batches => Set<Batch>();
     public DbSet<BatchMembership> BatchMemberships => Set<BatchMembership>();
     public DbSet<CourseEnrollment> CourseEnrollments => Set<CourseEnrollment>();
+    public DbSet<OnlineCourseEnrollment> OnlineCourseEnrollments => Set<OnlineCourseEnrollment>();
     public DbSet<CourseMaterial> CourseMaterials => Set<CourseMaterial>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
 
@@ -148,6 +149,17 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.StudentUserId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Batch>().WithMany().HasForeignKey(x => new { x.TenantId, x.BatchId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<OnlineCourseEnrollment>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Status).HasMaxLength(20).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.CourseId, x.StudentUserId }).IsUnique();
+            e.HasIndex(x => new { x.StudentUserId, x.Status, x.EnrolledAtUtc });
+            e.HasOne<Course>().WithMany().HasForeignKey(x => new { x.TenantId, x.CourseId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.StudentUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<SupportTicket>(e =>
