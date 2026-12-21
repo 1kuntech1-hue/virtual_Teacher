@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 
 const API=(process.env.NEXT_PUBLIC_PLATFORM_API_URL??"http://localhost:8080").replace(/\/$/,"");
 type StudentProfile={id:string;email:string;displayName:string;role:string};
+type EnrolledCourse={courseId:string;title:string;description:string;institution:string;teacher:string;enrolledAtUtc:string};
 
 export default function StudentDashboard(){
  const router=useRouter();
  const [profile,setProfile]=useState<StudentProfile|null>(null);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
+ const [enrolled,setEnrolled]=useState<EnrolledCourse[]>([]);
  useEffect(()=>{let cancelled=false;(async()=>{try{
   const response=await fetch(API+"/api/v1/me",{credentials:"include",cache:"no-store"});
   if(response.status===401){router.replace("/");return;}
@@ -19,6 +21,8 @@ export default function StudentDashboard(){
   if(!response.ok)throw new Error(data?.detail??"Could not load your student account.");
   if(data.role!=="Student"){router.replace(data.role==="Owner"?"/owner":data.role==="Admin"?"/admin":data.role==="Teacher"?"/teacher":"/");return;}
   if(!cancelled)setProfile(data as StudentProfile);
+  const coursesResponse=await fetch(API+"/api/v1/student/courses",{credentials:"include",cache:"no-store"});
+  if(coursesResponse.ok){const rows=await coursesResponse.json();if(!cancelled)setEnrolled(rows as EnrolledCourse[]);}
  }catch(e){if(!cancelled)setError(e instanceof Error?e.message:"Unable to load your dashboard.");}
  finally{if(!cancelled)setLoading(false);}
  })();return()=>{cancelled=true;};},[router]);
@@ -35,7 +39,7 @@ export default function StudentDashboard(){
   {error&&<p className="auth-feedback error" role="alert">{error}</p>}
   <section className="role-grid">
    <article className="panel"><p className="eyebrow">COURSE DISCOVERY</p><h3>Find your next course</h3><p className="panel-muted">Explore available learning content and choose what you want to study.</p><Link className="auth-primary" href="/courses">Browse courses <span>→</span></Link></article>
-   <article className="panel"><p className="eyebrow">MY LEARNING</p><h3>Your learning space is ready</h3><p className="panel-muted">Courses you enrol in will appear here. Your student account has been created successfully.</p><p className="role-chip">No courses enrolled yet</p></article>
+   <article className="panel"><p className="eyebrow">MY LEARNING</p><h3>Your learning space is ready</h3><p className="panel-muted">Your enrolled courses and instructors appear below.</p><p className="role-chip">{enrolled.length} active course{enrolled.length===1?"":"s"}</p></article>
    <article className="panel"><p className="eyebrow">LEARN WITH A VIRTUAL TEACHER</p><h3>Learn at your own pace</h3><p className="panel-muted">The student workspace is the home for avatar-led lessons, study notes, assessments and real-time AI teaching as those learning services are connected.</p></article>
    <article className="panel"><p className="eyebrow">ACCOUNT</p><h3>{profile.displayName}</h3><p className="panel-muted">{profile.email}</p><p className="role-chip">Student account</p></article>
   </section>
