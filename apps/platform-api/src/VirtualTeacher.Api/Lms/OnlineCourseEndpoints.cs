@@ -111,8 +111,8 @@ public static class OnlineCourseEndpoints
                 c => new { c.TenantId, CourseId = c.Id },
                 (e, c) => new
                 {
-                    enrollmentId = e.Id, e.EnrolledAtUtc, e.Status,
-                    courseId = c.Id, c.Title, c.Description, c.Status,
+                    enrollmentId = e.Id, e.EnrolledAtUtc, enrollmentStatus = e.Status,
+                    courseId = c.Id, c.Title, c.Description, courseStatus = c.Status,
                     institution = db.Tenants.Where(t => t.Id == c.TenantId).Select(t => t.Name).FirstOrDefault() ?? "Virtual Teacher",
                     teacher = db.CourseTeachers.IgnoreQueryFilters().Where(a => a.TenantId == c.TenantId && a.CourseId == c.Id)
                         .Join(db.Users, a => a.TeacherUserId, u => u.Id, (a, u) => u.DisplayName).FirstOrDefault()
