@@ -197,7 +197,7 @@ export default function TeacherDashboard() {
 
   if (!tenant) return <main className="teacher-dashboard">
     <header className="teacher-topbar"><Link href="/" className="teacher-brand">VT</Link><div><span>VIRTUAL TEACHER</span><strong>Teacher workspace</strong></div></header>
-    <section className="teacher-empty panel"><p className="eyebrow">ACCOUNT ACCESS</p><h1>Teacher workspace unavailable</h1><p>{error || "Sign in with your Teacher account."}</p><div className="teacher-actions"><Link href="/" className="teacher-primary-link">Go to sign in</Link><button onClick={() => void loadWorkspace()} className="teacher-secondary-button">Try again</button></div></section>
+    <section className="teacher-empty panel"><p className="eyebrow">ACCOUNT ACCESS</p><h1>Teacher workspace unavailable</h1><p>{error || "Sign in with your Teacher account."}</p><div className="teacher-actions"><Link href="/teacher/login" className="teacher-primary-link">Teacher sign in / register</Link><button onClick={() => void loadWorkspace()} className="teacher-secondary-button">Try again</button></div></section>
   </main>;
 
   return <main className="teacher-dashboard">
