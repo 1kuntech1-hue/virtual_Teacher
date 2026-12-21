@@ -41,6 +41,7 @@ export default function TeacherDashboard() {
   const [me, setMe] = useState<Me | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [selectedChapterId, setSelectedChapterId] = useState("");
@@ -94,8 +95,12 @@ export default function TeacherDashboard() {
       const context = await api<{ role: string }>("/api/v1/tenant/context", teacherTenant.id);
       if (context.role !== "Teacher") throw new Error("The selected institution does not grant Teacher access.");
       setTenant(teacherTenant);
-      const courseData = await api<Course[]>(TEACHER_COURSES_API, teacherTenant.id);
+      const [courseData, availableData] = await Promise.all([
+        api<Course[]>(TEACHER_COURSES_API, teacherTenant.id),
+        api<Course[]>(TEACHER_COURSES_API + "/available", teacherTenant.id)
+      ]);
       setCourses(courseData);
+      setAvailableCourses(availableData);
       const firstCourseId = courseData[0]?.id ?? "";
       setSelectedCourseId(firstCourseId);
       if (firstCourseId) await loadCourseContent(firstCourseId, teacherTenant.id);
@@ -108,6 +113,22 @@ export default function TeacherDashboard() {
   }, [loadCourseContent]);
 
   useEffect(() => { void Promise.resolve().then(() => loadWorkspace()); }, [loadWorkspace]);
+
+  async function addCourseToMyTeaching(courseId: string) {
+    if (!tenant) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api(TEACHER_COURSES_API + "/" + courseId + "/self-assign", tenant.id, "POST", {});
+      const [mine, available] = await Promise.all([
+        api<Course[]>(TEACHER_COURSES_API, tenant.id),
+        api<Course[]>(TEACHER_COURSES_API + "/available", tenant.id)
+      ]);
+      setCourses(mine); setAvailableCourses(available);
+      await selectCourse(courseId);
+      setNotice("Course added to your teaching list.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not add this course."); }
+    finally { setBusy(false); }
+  }
 
   async function selectCourse(courseId: string) {
     if (!tenant) return;
@@ -225,6 +246,7 @@ export default function TeacherDashboard() {
       <article className="panel teacher-course-panel">
         <div className="teacher-section-heading"><div><p className="eyebrow">MY CLASSROOM</p><h2>Assigned courses</h2></div><span className="teacher-count">{courses.length}</span></div>
         <label className="teacher-search">Search your courses<input value={courseSearch} onChange={event => setCourseSearch(event.target.value)} placeholder="Search by course title…" /></label>
+        {availableCourses.length > 0 && <div className="teacher-discover"><h3>Find an institution course</h3><p className="teacher-muted">Choose which course you want to teach. Owner/Admin grants your Teacher access; you select the courses you work on.</p>{availableCourses.filter(course => (course.title + " " + course.description).toLowerCase().includes(courseSearch.toLowerCase())).map(course => <div className="teacher-available-course" key={course.id}><div><strong>{course.title}</strong><small>{course.description || "No description"} · {course.status}</small></div><button disabled={busy} onClick={() => void addCourseToMyTeaching(course.id)}>Add to my courses</button></div>)}</div>}
         {filteredCourses.length ? <div className="teacher-course-list">{filteredCourses.map(course =>
           <button key={course.id} className={course.id === selectedCourseId ? "teacher-course-item active" : "teacher-course-item"} onClick={() => void selectCourse(course.id)}>
             <span className="teacher-course-icon">▤</span><span><strong>{course.title}</strong><small>{course.description || "No course description yet"}</small></span><em>{course.status}</em>
