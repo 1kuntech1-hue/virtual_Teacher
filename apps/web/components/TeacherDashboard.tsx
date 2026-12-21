@@ -9,10 +9,11 @@ type Course = { id: string; title: string; description: string; status: string }
 type Chapter = { id: string; title: string; description: string; sequence: number };
 type Lesson = { id: string; title: string; description: string; content: string; contentType: string; sequence: number; durationMinutes: number | null; isPublished: boolean };
 type Me = { email?: string; displayName?: string; role?: string };
+type Tab = "overview" | "courses" | "builder" | "virtual-teacher";
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
-const TEACHER_COURSES_API = "/api/v1/tenant/teacher/courses";
+const COURSES = "/api/v1/tenant/teacher/courses";
 
-async function getCsrfToken(): Promise<string> {
+async function csrf(): Promise<string> {
   const response = await fetch(API + "/api/v1/auth/csrf", { credentials: "include", cache: "no-store" });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data?.requestToken) throw new Error("Could not obtain the security token. Refresh and try again.");
@@ -23,7 +24,7 @@ async function api<T>(path: string, tenantId?: string, method = "GET", body?: un
   const headers = new Headers();
   if (tenantId) headers.set("X-Tenant-Id", tenantId);
   if (body !== undefined) headers.set("Content-Type", "application/json");
-  if (method !== "GET" && method !== "HEAD") headers.set("X-CSRF-TOKEN", await getCsrfToken());
+  if (method !== "GET" && method !== "HEAD") headers.set("X-CSRF-TOKEN", await csrf());
   const response = await fetch(API + path, {
     method, headers, body: body === undefined ? undefined : JSON.stringify(body),
     credentials: "include", cache: "no-store"
@@ -41,7 +42,14 @@ export default function TeacherDashboard() {
   const [me, setMe] = useState<Me | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
+  const [selectedCourseId, setSelectedCourseId] = useState("");
+  const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [selectedChapterId, setSelectedChapterId] = useState("");
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [search, setSearch] = useState("");
+  const [courseTitle, setCourseTitle] = useState("");
+  const [courseDescription, setCourseDescription] = useState("");
   const [chapterTitle, setChapterTitle] = useState("");
   const [chapterDescription, setChapterDescription] = useState("");
   const [lessonTitle, setLessonTitle] = useState("");
@@ -49,287 +57,209 @@ export default function TeacherDashboard() {
   const [lessonContent, setLessonContent] = useState("");
   const [lessonDuration, setLessonDuration] = useState("10");
   const [editingLessonId, setEditingLessonId] = useState("");
-  const [selectedCourseId, setSelectedCourseId] = useState("");
-  const [chapters, setChapters] = useState<Chapter[]>([]);
-  const [selectedChapterId, setSelectedChapterId] = useState("");
-  const [lessons, setLessons] = useState<Lesson[]>([]);
   const [syllabus, setSyllabus] = useState("");
-  const [courseSearch, setCourseSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const contentBase = selectedCourseId ? `${TEACHER_COURSES_API}/${selectedCourseId}/content` : "";
-  const selectedCourse = useMemo(() => courses.find(course => course.id === selectedCourseId) ?? null, [courses, selectedCourseId]);
-  const filteredCourses = useMemo(() => courses.filter(course =>
-    `${course.title} ${course.description}`.toLowerCase().includes(courseSearch.toLowerCase())
-  ), [courses, courseSearch]);
+  const selectedCourse = useMemo(() => courses.find(x => x.id === selectedCourseId) ?? null, [courses, selectedCourseId]);
+  const selectedChapter = useMemo(() => chapters.find(x => x.id === selectedChapterId) ?? null, [chapters, selectedChapterId]);
+  const filteredCourses = useMemo(() => courses.filter(x => (x.title + " " + x.description).toLowerCase().includes(search.toLowerCase())), [courses, search]);
+  const contentBase = selectedCourseId ? `${COURSES}/${selectedCourseId}/content` : "";
 
-  const loadCourseContent = useCallback(async (courseId: string, tenantId: string) => {
-    const content = `/api/v1/tenant/teacher/courses/${courseId}/content`;
-    const chapterData = await api<Chapter[]>(content + "/chapters", tenantId);
-    setChapters(chapterData);
-    const firstChapterId = chapterData[0]?.id ?? "";
-    setSelectedChapterId(firstChapterId);
-    if (firstChapterId) {
-      setLessons(await api<Lesson[]>(content + `/chapters/${firstChapterId}/lessons`, tenantId));
-    } else {
-      setLessons([]);
-    }
+  const loadContent = useCallback(async (courseId: string, tenantId: string) => {
+    const base = `${COURSES}/${courseId}/content`;
+    const rows = await api<Chapter[]>(base + "/chapters", tenantId);
+    setChapters(rows);
+    const first = rows[0]?.id ?? "";
+    setSelectedChapterId(first);
+    setLessons(first ? await api<Lesson[]>(base + `/chapters/${first}/lessons`, tenantId) : []);
   }, []);
 
   const loadWorkspace = useCallback(async () => {
-    setLoading(true);
-    setError("");
+    setLoading(true); setError("");
     try {
-      const currentUser = await api<Me>("/api/v1/me");
-      setMe(currentUser);
-      if (currentUser.role !== "Teacher") {
-        setTenant(null);
-        setError(currentUser.role
-          ? `This account has the ${currentUser.role} role. Sign in with a Teacher account to open this workspace.`
-          : "Your account does not have a Teacher role.");
-        return;
-      }
+      const current = await api<Me>("/api/v1/me");
+      setMe(current);
+      if (current.role !== "Teacher") throw new Error(`This account has the ${current.role || "unknown"} role. Sign in with a Teacher account.`);
       const memberships = await api<Tenant[]>("/api/v1/tenants");
-      const teacherTenant = memberships.find(item => item.role === "Teacher");
-      if (!teacherTenant) {
-        setTenant(null);
-        setError("Your Teacher account is not connected to an institution yet. Ask the institution Owner or Admin to add you as a Teacher.");
-        return;
-      }
+      const teacherTenant = memberships.find(x => x.role === "Teacher");
+      if (!teacherTenant) throw new Error("Your account is not linked to an institution as a Teacher. Ask Super Admin to add you.");
       const context = await api<{ role: string }>("/api/v1/tenant/context", teacherTenant.id);
-      if (context.role !== "Teacher") throw new Error("The selected institution does not grant Teacher access.");
+      if (context.role !== "Teacher") throw new Error("Teacher access is not available in the selected institution.");
       setTenant(teacherTenant);
-      const [courseData, availableData] = await Promise.all([
-        api<Course[]>(TEACHER_COURSES_API, teacherTenant.id),
-        api<Course[]>(TEACHER_COURSES_API + "/available", teacherTenant.id)
-      ]);
-      setCourses(courseData);
-      setAvailableCourses(availableData);
-      const firstCourseId = courseData[0]?.id ?? "";
-      setSelectedCourseId(firstCourseId);
-      if (firstCourseId) await loadCourseContent(firstCourseId, teacherTenant.id);
+      const rows = await api<Course[]>(COURSES, teacherTenant.id);
+      setCourses(rows);
+      const first = rows[0]?.id ?? "";
+      setSelectedCourseId(first);
+      if (first) await loadContent(first, teacherTenant.id);
       else { setChapters([]); setLessons([]); setSelectedChapterId(""); }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load the Teacher workspace.");
-    } finally {
-      setLoading(false);
-    }
-  }, [loadCourseContent]);
+      setTenant(null);
+      setError(cause instanceof Error ? cause.message : "Could not load your Teacher Studio.");
+    } finally { setLoading(false); }
+  }, [loadContent]);
 
   useEffect(() => { void Promise.resolve().then(() => loadWorkspace()); }, [loadWorkspace]);
 
-  async function addCourseToMyTeaching(courseId: string) {
+  async function chooseCourse(id: string) {
+    if (!tenant) return;
+    setSelectedCourseId(id); setSelectedChapterId(""); setChapters([]); setLessons([]); setError("");
+    if (id) {
+      try { await loadContent(id, tenant.id); }
+      catch (e) { setError(e instanceof Error ? e.message : "Could not load course content."); }
+    }
+  }
+
+  async function createCourse(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (!tenant) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await api(TEACHER_COURSES_API + "/" + courseId + "/self-assign", tenant.id, "POST", {});
-      const [mine, available] = await Promise.all([
-        api<Course[]>(TEACHER_COURSES_API, tenant.id),
-        api<Course[]>(TEACHER_COURSES_API + "/available", tenant.id)
-      ]);
-      setCourses(mine); setAvailableCourses(available);
-      await selectCourse(courseId);
-      setNotice("Course added to your teaching list.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not add this course."); }
+      const created = await api<Course>(COURSES, tenant.id, "POST", { title: courseTitle, description: courseDescription });
+      const rows = await api<Course[]>(COURSES, tenant.id);
+      setCourses(rows); setCourseTitle(""); setCourseDescription("");
+      await chooseCourse(created.id); setTab("builder");
+      setNotice("Your course has been created. You own its structure, lessons and publishing decisions.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not create course."); }
     finally { setBusy(false); }
   }
 
-  async function removeCourseFromMyTeaching(courseId: string) {
-    if (!tenant) return;
+  async function saveCourseDetails(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tenant || !selectedCourse) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      await api(TEACHER_COURSES_API + "/" + courseId + "/self-assign", tenant.id, "DELETE");
-      const [mine, available] = await Promise.all([api<Course[]>(TEACHER_COURSES_API, tenant.id), api<Course[]>(TEACHER_COURSES_API + "/available", tenant.id)]);
-      setCourses(mine); setAvailableCourses(available); setSelectedCourseId(""); setChapters([]); setLessons([]); setSelectedChapterId("");
-      setNotice("Course removed from your teaching list. Its content remains in the institution.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not remove this course."); }
+      await api(contentBase, tenant.id, "PUT", { title: selectedCourse.title, description: selectedCourse.description });
+      setNotice("Course details saved.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not save course."); }
     finally { setBusy(false); }
   }
 
-  async function createChapter() {
+  async function updateCourseField(field: "title" | "description", value: string) {
+    if (!selectedCourse) return;
+    setCourses(rows => rows.map(x => x.id === selectedCourse.id ? { ...x, [field]: value } : x));
+  }
+
+  async function createChapter(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (!tenant || !selectedCourseId || !chapterTitle.trim()) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await api(contentBase + "/chapters", tenant.id, "POST", { title: chapterTitle, description: chapterDescription, sequence: chapters.reduce((m, x) => Math.max(m, x.sequence), 0) + 1 });
-      setChapterTitle(""); setChapterDescription("");
-      await loadCourseContent(selectedCourseId, tenant.id); setNotice("Chapter created.");
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not create chapter."); }
+      setChapterTitle(""); setChapterDescription(""); await loadContent(selectedCourseId, tenant.id);
+      setNotice("Chapter added to your course.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not add chapter."); }
     finally { setBusy(false); }
   }
 
-  function editLesson(lesson: Lesson) {
+  function startEditLesson(lesson: Lesson) {
     setEditingLessonId(lesson.id); setLessonTitle(lesson.title); setLessonDescription(lesson.description || "");
     setLessonContent(lesson.content || ""); setLessonDuration(String(lesson.durationMinutes ?? 10));
   }
 
-  async function saveLesson() {
-    if (!tenant || !selectedCourseId || !selectedChapterId || !lessonTitle.trim()) return;
+  async function saveLesson(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tenant || !selectedCourseId || !selectedChapterId) return;
     setBusy(true); setError(""); setNotice("");
     try {
       const sequence = editingLessonId ? (lessons.find(x => x.id === editingLessonId)?.sequence ?? lessons.length + 1) : lessons.reduce((m, x) => Math.max(m, x.sequence), 0) + 1;
       const payload = { title: lessonTitle, description: lessonDescription, content: lessonContent, contentType: "Text", sequence, durationMinutes: Number(lessonDuration) || 0 };
-      const path = contentBase + "/chapters/" + selectedChapterId + "/lessons";
-      const wasEditing = Boolean(editingLessonId);
-      if (wasEditing) await api(path + "/" + editingLessonId, tenant.id, "PUT", payload);
+      const path = contentBase + `/chapters/${selectedChapterId}/lessons`;
+      if (editingLessonId) await api(path + "/" + editingLessonId, tenant.id, "PUT", payload);
       else await api(path, tenant.id, "POST", payload);
       setEditingLessonId(""); setLessonTitle(""); setLessonDescription(""); setLessonContent(""); setLessonDuration("10");
-      setLessons(await api<Lesson[]>(path, tenant.id)); setNotice(wasEditing ? "Lesson updated." : "Lesson draft created.");
+      setLessons(await api<Lesson[]>(path, tenant.id));
+      setNotice(editingLessonId ? "Lesson changes saved." : "Lesson draft created.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save lesson."); }
     finally { setBusy(false); }
   }
 
-  async function selectCourse(courseId: string) {
-    if (!tenant) return;
-    setSelectedCourseId(courseId);
-    setSelectedChapterId("");
-    setChapters([]);
-    setLessons([]);
-    setError("");
-    if (courseId) {
-      try { await loadCourseContent(courseId, tenant.id); }
-      catch (cause) { setError(cause instanceof Error ? cause.message : "Could not load course content."); }
-    }
-  }
-
-  async function selectChapter(chapterId: string) {
-    setSelectedChapterId(chapterId);
-    setLessons([]);
-    if (!tenant || !selectedCourseId || !chapterId) return;
-    try {
-      setLessons(await api<Lesson[]>(contentBase + `/chapters/${chapterId}/lessons`, tenant.id));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load lessons.");
-    }
-  }
-
-  async function buildOutline() {
-    if (!tenant || !selectedCourseId) return;
-    if (!syllabus.trim()) { setError("Enter at least one topic, with one chapter or topic per line."); return; }
+  async function buildOutline(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!tenant || !selectedCourseId || !syllabus.trim()) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const preview = await api<{
-        provider: string;
-        isAiGenerated: boolean;
-        requiresTeacherReview: boolean;
-        chapters: { title: string; description: string; sequence: number; lessons: { title: string; description: string; content: string; contentType: string; sequence: number; durationMinutes: number }[] }[];
-      }>(`${TEACHER_COURSES_API}/${selectedCourseId}/outline-preview`, tenant.id, "POST", {
-        syllabusText: syllabus,
-        targetAudience: "Learners enrolled in this course"
-      });
-      const existing = await api<Chapter[]>(contentBase + "/chapters", tenant.id);
-      let sequence = existing.reduce((max, chapter) => Math.max(max, chapter.sequence), 0);
-      for (const draftChapter of preview.chapters) {
+      const preview = await api<{ provider: string; chapters: { title: string; description: string; lessons: { title: string; description: string; content: string; contentType: string; sequence: number; durationMinutes: number }[] }[] }>(`${COURSES}/${selectedCourseId}/outline-preview`, tenant.id, "POST", { syllabusText: syllabus, targetAudience: "Learners enrolled in this course" });
+      let sequence = chapters.reduce((m, x) => Math.max(m, x.sequence), 0);
+      for (const draft of preview.chapters) {
         sequence += 1;
-        const chapter = await api<Chapter>(contentBase + "/chapters", tenant.id, "POST", {
-          title: draftChapter.title, description: draftChapter.description, sequence
-        });
-        for (const draftLesson of draftChapter.lessons) {
-          await api<Lesson>(contentBase + `/chapters/${chapter.id}/lessons`, tenant.id, "POST", {
-            title: draftLesson.title,
-            description: draftLesson.description,
-            content: draftLesson.content,
-            contentType: draftLesson.contentType,
-            sequence: draftLesson.sequence,
-            durationMinutes: draftLesson.durationMinutes
-          });
-        }
+        const chapter = await api<Chapter>(contentBase + "/chapters", tenant.id, "POST", { title: draft.title, description: draft.description, sequence });
+        for (const lesson of draft.lessons) await api(contentBase + `/chapters/${chapter.id}/lessons`, tenant.id, "POST", lesson);
       }
-      setSyllabus("");
-      await loadCourseContent(selectedCourseId, tenant.id);
-      setNotice(`Created ${preview.chapters.length} chapter(s) and editable lesson drafts using the ${preview.provider} outline provider. AI generation is not enabled yet; teacher review is required before publication.`);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not create the course outline. Check the course and try again.");
-      await loadCourseContent(selectedCourseId, tenant.id).catch(() => undefined);
-    } finally {
-      setBusy(false);
-    }
+      setSyllabus(""); await loadContent(selectedCourseId, tenant.id);
+      setNotice(`Created ${preview.chapters.length} editable chapter draft(s). This is a local template outline, not AI-generated content.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not build the outline."); }
+    finally { setBusy(false); }
   }
 
-  async function toggleLessonPublication(lesson: Lesson) {
-    if (!tenant || !selectedChapterId) return;
+  async function publishCourse() {
+    if (!tenant || !selectedCourse) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api(`${COURSES}/${selectedCourse.id}/publish`, tenant.id, "POST", {});
+      setCourses(rows => rows.map(x => x.id === selectedCourse.id ? { ...x, status: "Published" } : x));
+      setNotice("Course published. It can now appear in the student catalogue.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not publish course."); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleLesson(lesson: Lesson) {
+    if (!tenant || !selectedChapterId || !selectedCourse) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await api(contentBase + `/chapters/${selectedChapterId}/lessons/${lesson.id}/publication`, tenant.id, "PUT", { isPublished: !lesson.isPublished });
-      setLessons(await api<Lesson[]>(contentBase + `/chapters/${selectedChapterId}/lessons`, tenant.id));
-      setNotice(lesson.isPublished ? "Lesson unpublished." : "Lesson published.");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update lesson publication.");
-    } finally { setBusy(false); }
+      setLessons(rows => rows.map(x => x.id === lesson.id ? { ...x, isPublished: !x.isPublished } : x));
+      setNotice(lesson.isPublished ? "Lesson hidden from students." : "Lesson published.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not update lesson."); }
+    finally { setBusy(false); }
   }
 
   async function signOut() {
     try { await api("/api/v1/auth/logout", undefined, "POST", {}); }
-    finally { router.push("/"); }
+    finally { router.push("/teacher/login"); }
   }
 
-  if (loading) return <main className="teacher-dashboard"><div className="teacher-loading">Loading your Teacher workspace…</div></main>;
+  if (loading) return <main className="teacher-studio"><div className="ts-loading">Opening your teaching studio…</div></main>;
+  if (!tenant) return <main className="teacher-studio"><header className="ts-header"><Link href="/" className="ts-brand">VT</Link><strong>Teacher Studio</strong></header><section className="ts-access"><p className="ts-kicker">ACCOUNT ACCESS</p><h1>Teacher workspace unavailable</h1><p>{error || "Sign in with your Teacher account."}</p><Link href="/teacher/login" className="ts-primary">Teacher sign in / register</Link><button className="ts-secondary" onClick={() => void loadWorkspace()}>Try again</button></section></main>;
 
-  if (!tenant) return <main className="teacher-dashboard">
-    <header className="teacher-topbar"><Link href="/" className="teacher-brand">VT</Link><div><span>VIRTUAL TEACHER</span><strong>Teacher workspace</strong></div></header>
-    <section className="teacher-empty panel"><p className="eyebrow">ACCOUNT ACCESS</p><h1>Teacher workspace unavailable</h1><p>{error || "Sign in with your Teacher account."}</p><div className="teacher-actions"><Link href="/teacher/login" className="teacher-primary-link">Teacher sign in / register</Link><button onClick={() => void loadWorkspace()} className="teacher-secondary-button">Try again</button></div></section>
-  </main>;
+  return <main className="teacher-studio">
+    <header className="ts-header"><Link href="/" className="ts-brand">VT</Link><div className="ts-brand-copy"><span>VIRTUAL TEACHER</span><strong>Teacher Studio</strong></div><div className="ts-header-right"><span>{me?.displayName || me?.email} · {tenant.name}</span><Link href="/courses">Student catalogue</Link><button onClick={() => void signOut()}>Sign out</button></div></header>
+    <nav className="ts-nav" aria-label="Teacher workspace">
+      {([["overview","Overview"],["courses","My courses"],["builder","Course builder"],["virtual-teacher","Virtual teacher"]] as [Tab,string][]).map(([id,label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}
+    </nav>
+    <section className="ts-welcome"><div><p className="ts-kicker">YOUR TEACHING STUDIO</p><h1>Your classroom.<br/><span>Your way of teaching.</span></h1><p>Create courses from scratch, organise lessons your way, and decide when students can see your work.</p></div><div className="ts-welcome-mark"><span>VT</span><small>CREATE · TEACH · INSPIRE</small></div></section>
+    {error && <p className="ts-alert error" role="alert">{error}</p>}{notice && <p className="ts-alert success" role="status">{notice}</p>}
 
-  return <main className="teacher-dashboard">
-    <header className="teacher-topbar">
-      <Link href="/" className="teacher-brand">VT</Link>
-      <div className="teacher-brand-copy"><span>VIRTUAL TEACHER · EDUCATOR STUDIO</span><strong>Teacher Workspace</strong></div>
-      <nav><Link href="/courses">Course catalogue</Link><Link href="/student">Student view</Link><button onClick={() => void signOut()}>Sign out</button></nav>
-    </header>
+    {tab === "overview" && <section className="ts-page">
+      <div className="ts-metrics"><article><span>MY COURSES</span><strong>{courses.length}</strong></article><article><span>CHAPTERS</span><strong>{chapters.length}</strong></article><article><span>LESSONS IN SELECTED CHAPTER</span><strong>{lessons.length}</strong></article><article><span>PUBLISHED COURSES</span><strong>{courses.filter(x => x.status === "Published").length}</strong></article></div>
+      <div className="ts-section-heading"><div><p className="ts-kicker">GET STARTED</p><h2>What would you like to do?</h2></div></div>
+      <div className="ts-action-grid"><button onClick={() => setTab("courses")}><b>＋</b><strong>Create a course</strong><span>Start with your own subject, title and description.</span></button><button onClick={() => setTab("builder")}><b>▤</b><strong>Design lessons</strong><span>Build chapters, write lesson content and publish.</span></button><button onClick={() => setTab("virtual-teacher")}><b>◉</b><strong>Virtual teacher setup</strong><span>Explore the avatar setup stage and what is available.</span></button></div>
+      <div className="ts-section-heading"><div><p className="ts-kicker">YOUR WORK</p><h2>Recently created courses</h2></div><button className="ts-text-button" onClick={() => setTab("courses")}>View all courses →</button></div>
+      {courses.length ? <div className="ts-course-grid">{courses.slice(0,3).map(course => <button className="ts-course-card" key={course.id} onClick={() => { void chooseCourse(course.id); setTab("builder"); }}><span className={course.status === "Published" ? "ts-status published" : "ts-status"}>{course.status}</span><strong>{course.title}</strong><small>{course.description || "Add a course description"}</small><em>Open course →</em></button>)}</div> : <div className="ts-empty"><h3>Your first course starts here</h3><p>You are free to create your own course. It does not need to be assigned by an Owner.</p><button className="ts-primary" onClick={() => setTab("courses")}>Create my first course</button></div>}
+    </section>}
 
-    <section className="teacher-hero">
-      <div><p className="eyebrow">YOUR TEACHING STUDIO</p><h1>Build lessons that feel <span>human.</span></h1><p>Organise your assigned courses, prepare lesson content, and review every draft before learners see it.</p><div className="teacher-welcome">{me?.displayName || me?.email || "Teacher"} · {tenant.name}</div></div>
-      <div className="teacher-hero-art" aria-hidden="true"><div className="teacher-orbit orbit-one"/><div className="teacher-orbit orbit-two"/><div className="teacher-avatar-mark">VT</div><span>TEACH · CREATE · INSPIRE</span></div>
-    </section>
+    {tab === "courses" && <section className="ts-page">
+      <div className="ts-section-heading"><div><p className="ts-kicker">INDEPENDENT COURSE CREATION</p><h2>My courses</h2><p>Create and manage courses that you own. Institution assignments are optional and do not limit your own work.</p></div></div>
+      <form className="ts-create-course" onSubmit={createCourse}><h3>Create a new course</h3><label>Course title<input value={courseTitle} onChange={e => setCourseTitle(e.target.value)} placeholder="e.g. Python Programming for Beginners" required maxLength={160}/></label><label>What will students learn?<textarea value={courseDescription} onChange={e => setCourseDescription(e.target.value)} placeholder="Write a short course description…" rows={3} maxLength={4000}/></label><button className="ts-primary" disabled={busy || !courseTitle.trim()}>{busy ? "Creating…" : "Create course →"}</button></form>
+      <div className="ts-section-heading"><div><p className="ts-kicker">COURSE LIBRARY</p><h2>All my courses ({courses.length})</h2></div><input className="ts-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search courses…"/></div>
+      {filteredCourses.length ? <div className="ts-course-grid">{filteredCourses.map(course => <button className="ts-course-card" key={course.id} onClick={() => { void chooseCourse(course.id); setTab("builder"); }}><span className={course.status === "Published" ? "ts-status published" : "ts-status"}>{course.status}</span><strong>{course.title}</strong><small>{course.description || "No description yet"}</small><em>Design course →</em></button>)}</div> : <div className="ts-empty"><p>No matching courses. Create a new course above.</p></div>}
+    </section>}
 
-    {error && <p className="teacher-alert error-banner" role="alert">{error}</p>}
-    {notice && <p className="teacher-alert notice-banner" role="status">{notice}</p>}
+    {tab === "builder" && <section className="ts-page">
+      <div className="ts-section-heading"><div><p className="ts-kicker">DESIGN YOUR LEARNING EXPERIENCE</p><h2>Course builder</h2><p>You control the title, structure, lesson content and publishing decisions.</p></div><select className="ts-course-select" value={selectedCourseId} onChange={e => void chooseCourse(e.target.value)}><option value="">Choose one of my courses</option>{courses.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></div>
+      {!selectedCourse ? <div className="ts-empty"><h3>Choose a course or create one</h3><p>There is no institution-assigned course requirement. Start your own course whenever you are ready.</p><button className="ts-primary" onClick={() => setTab("courses")}>Create course</button></div> : <>
+        <div className="ts-builder-head"><div><span className={selectedCourse.status === "Published" ? "ts-status published" : "ts-status"}>{selectedCourse.status}</span><h3>{selectedCourse.title}</h3><p>{selectedCourse.description}</p></div>{selectedCourse.status === "Draft" && <button className="ts-primary" disabled={busy} onClick={() => void publishCourse()}>Publish course</button>}</div>
+        <div className="ts-builder-grid">
+          <div className="ts-builder-panel"><div className="ts-section-heading"><h3>Course structure</h3><span>{chapters.length} chapters</span></div>{chapters.map(chapter => <button key={chapter.id} className={selectedChapterId === chapter.id ? "ts-chapter active" : "ts-chapter"} onClick={() => { setSelectedChapterId(chapter.id); if (tenant) void api<Lesson[]>(`${contentBase}/chapters/${chapter.id}/lessons`, tenant.id).then(setLessons).catch(e => setError(e.message)); }}><span>{chapter.sequence}</span><strong>{chapter.title}</strong></button>)}<form className="ts-inline-form" onSubmit={createChapter}><h4>Add a chapter</h4><input value={chapterTitle} onChange={e => setChapterTitle(e.target.value)} placeholder="Chapter name" required/><input value={chapterDescription} onChange={e => setChapterDescription(e.target.value)} placeholder="Short description (optional)"/><button disabled={busy}>＋ Add chapter</button></form></div>
+          <div className="ts-builder-panel"><div className="ts-section-heading"><div><h3>{selectedChapter?.title || "Choose a chapter"}</h3><span>{lessons.length} lessons</span></div></div>{selectedChapter && <><div className="ts-lesson-list">{lessons.map(lesson => <article className="ts-lesson" key={lesson.id}><div><strong>{lesson.title}</strong><p>{lesson.description || "No description"} · {lesson.durationMinutes ?? 10} min</p><span>{lesson.isPublished ? "Visible to students" : "Draft"}</span></div><button onClick={() => startEditLesson(lesson)}>Edit</button><button disabled={busy || selectedCourse.status !== "Published"} onClick={() => void toggleLesson(lesson)}>{lesson.isPublished ? "Hide" : "Publish"}</button></article>)}</div><form className="ts-inline-form ts-lesson-form" onSubmit={saveLesson}><h4>{editingLessonId ? "Edit lesson" : "Create a lesson"}</h4><input value={lessonTitle} onChange={e => setLessonTitle(e.target.value)} placeholder="Lesson title" required/><input value={lessonDescription} onChange={e => setLessonDescription(e.target.value)} placeholder="Short lesson summary"/><textarea value={lessonContent} onChange={e => setLessonContent(e.target.value)} rows={8} placeholder="Write the lesson explanation, examples, activities and recap…"/><label>Duration in minutes<input type="number" min="0" max="600" value={lessonDuration} onChange={e => setLessonDuration(e.target.value)}/></label><div><button disabled={busy}>{editingLessonId ? "Save lesson" : "Add lesson"}</button>{editingLessonId && <button type="button" className="ts-secondary" onClick={() => { setEditingLessonId(""); setLessonTitle(""); setLessonDescription(""); setLessonContent(""); }}>Cancel</button>}</div></form></>}</div>
+        </div>
+        <form className="ts-outline" onSubmit={buildOutline}><div><p className="ts-kicker">OPTIONAL STARTING POINT</p><h3>Generate a draft structure from your syllabus</h3><p>Enter one chapter/topic per line. You can edit every chapter and lesson afterwards.</p></div><textarea rows={5} value={syllabus} onChange={e => setSyllabus(e.target.value)} placeholder={"Introduction to Python\nVariables and data types\nConditions and loops\nFunctions and projects"}/><button disabled={busy || !syllabus.trim()}>Create editable outline →</button><small>Offline template only: this does not yet use an AI model.</small></form>
+      </>}
+    </section>}
 
-    <section className="teacher-stats">
-      <article><span>ASSIGNED COURSES</span><strong>{courses.length}</strong><small>Courses connected to your account</small></article>
-      <article><span>CHAPTERS</span><strong>{chapters.length}</strong><small>In the selected course</small></article>
-      <article><span>LESSONS</span><strong>{lessons.length}</strong><small>In the selected chapter</small></article>
-    </section>
-
-    <section className="teacher-work-grid">
-      <article className="panel teacher-course-panel">
-        <div className="teacher-section-heading"><div><p className="eyebrow">MY CLASSROOM</p><h2>Assigned courses</h2></div><span className="teacher-count">{courses.length}</span></div>
-        <label className="teacher-search">Search your courses<input value={courseSearch} onChange={event => setCourseSearch(event.target.value)} placeholder="Search by course title…" /></label>
-        {availableCourses.length > 0 && <div className="teacher-discover"><h3>Find an institution course</h3><p className="teacher-muted">Choose which course you want to teach. Owner/Admin grants your Teacher access; you select the courses you work on.</p>{availableCourses.filter(course => (course.title + " " + course.description).toLowerCase().includes(courseSearch.toLowerCase())).map(course => <div className="teacher-available-course" key={course.id}><div><strong>{course.title}</strong><small>{course.description || "No description"} · {course.status}</small></div><button disabled={busy} onClick={() => void addCourseToMyTeaching(course.id)}>Add to my courses</button></div>)}</div>}
-        {filteredCourses.length ? <div className="teacher-course-list">{filteredCourses.map(course =>
-          <button key={course.id} className={course.id === selectedCourseId ? "teacher-course-item active" : "teacher-course-item"} onClick={() => void selectCourse(course.id)}>
-            <span className="teacher-course-icon">▤</span><span><strong>{course.title}</strong><small>{course.description || "No course description yet"}</small></span><em>{course.status}</em>
-          </button>
-        )}</div> : <p className="teacher-muted">No courses in your teaching list yet. Browse the institution courses above and add the ones you want to teach.</p>}
-      </article>
-
-      <article className="panel teacher-course-detail">
-        <p className="eyebrow">COURSE CONTENT</p>
-        <div className="teacher-course-title-row"><h2>{selectedCourse?.title || "Select an assigned course"}</h2>{selectedCourse && <button className="teacher-remove-course" disabled={busy} onClick={() => void removeCourseFromMyTeaching(selectedCourse.id)}>Remove from my courses</button>}</div>
-        <p className="teacher-muted">{selectedCourse?.description || "Choose a course to view and prepare its chapters and lessons."}</p>
-        {selectedCourse && <div className="teacher-content-editor">
-          <div className="teacher-section-heading"><h3>Course structure</h3><span className="teacher-count">{chapters.length} chapters</span></div>
-          {chapters.length ? <label className="teacher-search">Choose a chapter<select value={selectedChapterId} onChange={event => void selectChapter(event.target.value)}><option value="">Select chapter</option>{chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.sequence}. {chapter.title}</option>)}</select></label> : <p className="teacher-muted">This course has no chapters yet. Create one below or use the outline builder.</p>}
-          <div className="teacher-inline-form"><h3>Create chapter</h3><input value={chapterTitle} onChange={event => setChapterTitle(event.target.value)} placeholder="Chapter title" /><input value={chapterDescription} onChange={event => setChapterDescription(event.target.value)} placeholder="Chapter description (optional)" /><button disabled={busy || !chapterTitle.trim()} onClick={() => void createChapter()}>Add chapter</button></div>
-          {selectedChapterId && <div className="teacher-lesson-list">{lessons.map(lesson =>
-            <article className="teacher-lesson-item" key={lesson.id}><div><strong>{lesson.title}</strong><p>{lesson.description || "No description"} · {lesson.durationMinutes ?? 10} min</p><span className={lesson.isPublished ? "teacher-status published" : "teacher-status"}>{lesson.isPublished ? "Published" : "Draft · not visible to students"}</span></div><div className="teacher-lesson-actions"><button disabled={busy} onClick={() => editLesson(lesson)}>Edit</button><button disabled={busy} onClick={() => void toggleLessonPublication(lesson)}>{lesson.isPublished ? "Unpublish" : "Publish lesson"}</button></div></article>
-          )}{lessons.length === 0 && <p className="teacher-muted">No lessons in this chapter yet.</p>}
-            <div className="teacher-inline-form"><h3>{editingLessonId ? "Edit lesson" : "Create lesson draft"}</h3><input value={lessonTitle} onChange={event => setLessonTitle(event.target.value)} placeholder="Lesson title" /><input value={lessonDescription} onChange={event => setLessonDescription(event.target.value)} placeholder="Learning objective / description" /><textarea rows={6} value={lessonContent} onChange={event => setLessonContent(event.target.value)} placeholder="Write lesson explanation, notes, examples and activities…" /><input type="number" min="0" max="1440" value={lessonDuration} onChange={event => setLessonDuration(event.target.value)} aria-label="Duration in minutes" /><div className="teacher-lesson-actions"><button disabled={busy || !lessonTitle.trim()} onClick={() => void saveLesson()}>{editingLessonId ? "Save changes" : "Create lesson"}</button>{editingLessonId && <button disabled={busy} onClick={() => { setEditingLessonId(""); setLessonTitle(""); setLessonDescription(""); setLessonContent(""); }}>Cancel</button>}</div></div>
-          </div>}
-        </div>}
-      </article>
-    </section>
-
-    <section className="panel teacher-generator">
-      <div className="teacher-generator-heading"><div><p className="eyebrow">COURSE DESIGN WORKBENCH</p><h2>Build a course outline</h2><p>Paste your syllabus or list chapter topics. The builder creates editable chapter and lesson drafts inside the selected course.</p></div><div className="teacher-generator-symbol">✦</div></div>
-      <label className="teacher-search">Chapter topics · one topic per line<textarea rows={7} value={syllabus} onChange={event => setSyllabus(event.target.value)} placeholder={"1. Introduction to the subject\n2. Core concepts and terminology\n3. Practical applications\n4. Review and assessment"} /></label>
-      <div className="teacher-generator-footer"><span>Creates unpublished lesson drafts. Teacher review is required before publication.</span><button disabled={busy || !selectedCourseId || !syllabus.trim()} onClick={() => void buildOutline()}>{busy ? "Building outline…" : "Create editable outline"} <span>→</span></button></div>
-      <p className="teacher-disclaimer">Current version: local template-based outline builder. It does not yet call an AI model or generate a teacher avatar. The AI course-generation provider will be connected in the next backend increment.</p>
-    </section>
-
-    <section className="teacher-next-steps"><div><p className="eyebrow">COMING INTO THE TEACHER STUDIO</p><h2>Your virtual teacher journey</h2></div><div className="teacher-roadmap"><article><span>01</span><strong>Teacher profile</strong><small>Profile and teaching preferences</small></article><article><span>02</span><strong>Media & avatar setup</strong><small>Consented photo and video upload</small></article><article><span>03</span><strong>AI course generation</strong><small>Syllabus, notes and assessments</small></article><article><span>04</span><strong>Review & publish</strong><small>Teacher approval and student release</small></article></div></section>
-    <footer className="teacher-footer">Virtual Teacher · Educator Studio · Course drafts remain under teacher control.</footer>
+    {tab === "virtual-teacher" && <section className="ts-page"><div className="ts-section-heading"><div><p className="ts-kicker">YOUR DIGITAL PRESENCE</p><h2>Virtual teacher</h2><p>This is where your personalised teaching avatar will be configured.</p></div></div><div className="ts-avatar-panel"><div className="ts-avatar-placeholder">VT</div><div><span className="ts-status">AVATAR PIPELINE NOT CONNECTED</span><h3>Build your virtual teacher identity</h3><p>The planned workflow supports a teacher-approved photo/video likeness, voice and teaching style. The secure media upload, consent, avatar training and rendering services are not connected yet, so this page does not pretend to create an avatar.</p><ul><li>Teacher profile and display name</li><li>Consent and identity verification before likeness processing</li><li>Photo/video upload and secure storage</li><li>Avatar generation and lesson video rendering</li></ul><p className="ts-muted">You can already create and publish course text and lesson drafts in Course Builder.</p></div></div></section>}
+    <footer className="ts-footer">Virtual Teacher · Your courses remain under your control. Review lesson content before publishing.</footer>
   </main>;
 }
