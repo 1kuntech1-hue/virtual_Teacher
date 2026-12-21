@@ -100,7 +100,7 @@ public static class LmsCourseEndpoints
     {
         var course = await db.Courses.AsNoTracking()
             .Where(x => x.Id == courseId)
-            .Select(x => new { x.Id, x.Title, x.Description, x.Status, x.CreatedAtUtc, x.UpdatedAtUtc })
+            .Select(x => new { x.Id, x.Title, x.Description, x.Status, x.CreatedAtUtc, x.UpdatedAtUtc, x.CreatedByUserId })
             .SingleOrDefaultAsync(ct);
 
         if (course is null)
