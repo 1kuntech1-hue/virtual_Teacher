@@ -13,6 +13,7 @@ using VirtualTeacher.Api.Lms;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
+builder.Services.AddSingleton<ICourseOutlineGenerator, TemplateCourseOutlineGenerator>();
 builder.Services.AddScoped<SmtpEmailSender>();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -217,6 +218,8 @@ var teacherCourses = api.MapGroup("/tenant/teacher/courses");
 teacherCourses.MapGet("", LmsCourseEndpoints.ListCourses)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapPost("/{courseId:guid}/outline-preview", CourseOutlineGenerationEndpoints.Preview)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 
 var studentCourses = api.MapGroup("/tenant/student/courses");
