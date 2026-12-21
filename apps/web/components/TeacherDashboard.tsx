@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 type Tenant = { id: string; name: string; role: string };
 type Course = { id: string; title: string; description: string; status: string };
@@ -36,6 +37,7 @@ async function api<T>(path: string, tenantId?: string, method = "GET", body?: un
 }
 
 export default function TeacherDashboard() {
+  const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -105,7 +107,7 @@ export default function TeacherDashboard() {
     }
   }, [loadCourseContent]);
 
-  useEffect(() => { void loadWorkspace(); }, [loadWorkspace]);
+  useEffect(() => { void Promise.resolve().then(() => loadWorkspace()); }, [loadWorkspace]);
 
   async function selectCourse(courseId: string) {
     if (!tenant) return;
@@ -188,7 +190,7 @@ export default function TeacherDashboard() {
 
   async function signOut() {
     try { await api("/api/v1/auth/logout", undefined, "POST", {}); }
-    finally { window.location.assign("/"); }
+    finally { router.push("/"); }
   }
 
   if (loading) return <main className="teacher-dashboard"><div className="teacher-loading">Loading your Teacher workspace…</div></main>;
