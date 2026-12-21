@@ -29,11 +29,14 @@ public static class OnlineCourseEndpoints
             {
                 x.Id, x.TenantId, x.Title, x.Description, x.CreatedAtUtc, x.UpdatedAtUtc,
                 institution = db.Tenants.Where(t => t.Id == x.TenantId).Select(t => t.Name).FirstOrDefault() ?? "Virtual Teacher",
-                teacher = db.Users.Where(u => u.Id == x.CreatedByUserId).Select(u => u.DisplayName).FirstOrDefault() ?? "Course instructor",
+                teacher = db.CourseTeachers.IgnoreQueryFilters().Where(a => a.TenantId == x.TenantId && a.CourseId == x.Id)
+                    .Join(db.Users, a => a.TeacherUserId, u => u.Id, (a, u) => u.DisplayName).FirstOrDefault()
+                    ?? db.Users.Where(u => u.Id == x.CreatedByUserId).Select(u => u.DisplayName).FirstOrDefault()
+                    ?? "Course instructor",
                 chapterCount = db.Chapters.IgnoreQueryFilters().Count(c => c.TenantId == x.TenantId && c.CourseId == x.Id),
                 lessonCount = db.Lessons.IgnoreQueryFilters().Count(l =>
-                    l.TenantId == x.TenantId &&
-                    db.Chapters.IgnoreQueryFilters().Any(c => c.Id == l.ChapterId && c.CourseId == x.Id))
+                    l.TenantId == x.TenantId && l.IsPublished &&
+                    db.Chapters.IgnoreQueryFilters().Any(c => c.Id == l.ChapterId && c.TenantId == x.TenantId && c.CourseId == x.Id))
             }).ToListAsync(ct);
         return Results.Ok(courses);
     }
@@ -111,7 +114,10 @@ public static class OnlineCourseEndpoints
                     enrollmentId = e.Id, e.EnrolledAtUtc, e.Status,
                     courseId = c.Id, c.Title, c.Description, c.Status,
                     institution = db.Tenants.Where(t => t.Id == c.TenantId).Select(t => t.Name).FirstOrDefault() ?? "Virtual Teacher",
-                    teacher = db.Users.Where(u => u.Id == c.CreatedByUserId).Select(u => u.DisplayName).FirstOrDefault() ?? "Course instructor"
+                    teacher = db.CourseTeachers.IgnoreQueryFilters().Where(a => a.TenantId == c.TenantId && a.CourseId == c.Id)
+                        .Join(db.Users, a => a.TeacherUserId, u => u.Id, (a, u) => u.DisplayName).FirstOrDefault()
+                        ?? db.Users.Where(u => u.Id == c.CreatedByUserId).Select(u => u.DisplayName).FirstOrDefault()
+                        ?? "Course instructor"
                 })
             .OrderByDescending(x => x.EnrolledAtUtc).ToListAsync(ct);
         return Results.Ok(courses);
