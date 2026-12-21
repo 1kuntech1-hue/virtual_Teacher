@@ -1,2 +1,2 @@
-import PublicInfoPage from "../../components/PublicInfoPage";
-export default function CoursesPage(){return <PublicInfoPage eyebrow="COURSE CATALOG" title="Build skills through structured courses." intro="Course availability depends on what your institution has created and published. Sign in to view courses assigned or enrolled to your account." sections={[{title:"Academic subjects",body:"The product roadmap includes mathematics, English, science, history and reasoning."},{title:"Technology skills",body:"Planned learning paths include programming, data analytics, machine learning and generative AI."},{title:"Institution courses",body:"Published course access is controlled by your institution membership and enrollment."}]}/>}
+import CourseCatalogue from "../../components/CourseCatalogue";
+export default function CoursesPage(){return <CourseCatalogue/>;}
