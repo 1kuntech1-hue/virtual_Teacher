@@ -186,6 +186,22 @@ public static class LmsCourseTeacherEndpoints
         return Results.Ok(new { courseId, addedToMyCourses = true });
     }
 
+    public static async Task<IResult> SelfUnassign(
+        Guid courseId,
+        ApplicationDbContext db,
+        ITenantContext tenant,
+        HttpContext http,
+        CancellationToken ct)
+    {
+        var teacherId = UserId(http);
+        var assignment = await db.CourseTeachers.SingleOrDefaultAsync(x =>
+            x.TenantId == tenant.TenantId && x.CourseId == courseId && x.TeacherUserId == teacherId, ct);
+        if (assignment is null) return Results.NotFound(new { error = "This course is not in your teaching list." });
+        db.CourseTeachers.Remove(assignment);
+        await db.SaveChangesAsync(ct);
+        return Results.NoContent();
+    }
+
     private static Guid UserId(HttpContext http)
     {
         var value = http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
