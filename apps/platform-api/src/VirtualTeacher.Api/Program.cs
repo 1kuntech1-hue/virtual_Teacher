@@ -10,10 +10,14 @@ using VirtualTeacher.Api.Tenancy;
 using VirtualTeacher.Api.Support;
 using VirtualTeacher.Api.Lms;
 using VirtualTeacher.Api.Platform;
+using VirtualTeacher.Api.Avatar;
+using Microsoft.AspNetCore.Http.Features;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
+builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = 105L * 1024 * 1024);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 110L * 1024 * 1024);
 builder.Services.AddSingleton<ICourseOutlineGenerator, TemplateCourseOutlineGenerator>();
 builder.Services.AddScoped<SmtpEmailSender>();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -108,6 +112,66 @@ if (app.Environment.IsDevelopment())
             INDEX IX_SupportTickets_Status_CreatedAtUtc (Status, CreatedAtUtc)
         ) CHARACTER SET utf8mb4;
         """);
+
+    // Teacher avatar data is additive. Keep it outside the public web root and
+    // use explicit CREATE TABLE statements for existing development databases,
+    // because EnsureCreated does not evolve an existing schema.
+    await database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS TeacherAvatarProfiles (
+            Id CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL PRIMARY KEY,
+            UserId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+            DisplayName VARCHAR(120) NOT NULL,
+            TeachingLanguage VARCHAR(40) NOT NULL,
+            Status VARCHAR(32) NOT NULL,
+            ConsentVersion VARCHAR(80) NULL,
+            ConsentGrantedAtUtc DATETIME(6) NULL,
+            ConsentRevokedAtUtc DATETIME(6) NULL,
+            CreatedAtUtc DATETIME(6) NOT NULL,
+            UpdatedAtUtc DATETIME(6) NOT NULL,
+            UNIQUE INDEX IX_TeacherAvatarProfiles_UserId (UserId)
+        ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+        CREATE TABLE IF NOT EXISTS TeacherAvatarConsentEvents (
+            Id CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL PRIMARY KEY,
+            ProfileId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+            UserId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+            ConsentVersion VARCHAR(80) NOT NULL,
+            Action VARCHAR(20) NOT NULL,
+            Statement VARCHAR(2000) NOT NULL,
+            CreatedAtUtc DATETIME(6) NOT NULL,
+            INDEX IX_TeacherAvatarConsentEvents_ProfileId_CreatedAtUtc (ProfileId, CreatedAtUtc)
+        ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+        CREATE TABLE IF NOT EXISTS TeacherAvatarMedia (
+            Id CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL PRIMARY KEY,
+            ProfileId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+            UserId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+            OriginalFileName VARCHAR(255) NOT NULL,
+            StorageKey VARCHAR(512) NOT NULL,
+            MediaType VARCHAR(20) NOT NULL,
+            ContentType VARCHAR(120) NOT NULL,
+            SizeBytes BIGINT NOT NULL,
+            Sha256 VARCHAR(64) NOT NULL,
+            Status VARCHAR(32) NOT NULL,
+            UploadedAtUtc DATETIME(6) NOT NULL,
+            INDEX IX_TeacherAvatarMedia_UserId_UploadedAtUtc (UserId, UploadedAtUtc)
+        ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+        CREATE TABLE IF NOT EXISTS TeacherAvatarProcessingJobs (
+            Id CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL PRIMARY KEY,
+            ProfileId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+            UserId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
+            MediaId CHAR(36) COLLATE utf8mb4_0900_ai_ci NULL,
+            JobType VARCHAR(40) NOT NULL,
+            Provider VARCHAR(80) NOT NULL,
+            Status VARCHAR(40) NOT NULL,
+            Message VARCHAR(1000) NOT NULL,
+            CreatedAtUtc DATETIME(6) NOT NULL,
+            UpdatedAtUtc DATETIME(6) NOT NULL,
+            INDEX IX_TeacherAvatarProcessingJobs_UserId_CreatedAtUtc (UserId, CreatedAtUtc)
+        ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+        """);
+
     // Platform-level enrolments intentionally have no tenant query filter.
     await database.ExecuteSqlRawAsync("""
         CREATE TABLE IF NOT EXISTS OnlineCourseEnrollments (
@@ -229,6 +293,16 @@ platformAdmin.MapDelete("/teachers/{tenantId:guid}/{userId:guid}", PlatformAdmin
 
 var api = app.MapGroup("/api/v1").RequireAuthorization();
 api.MapGet("/me", AuthEndpoints.Me);
+
+var teacherAvatar = api.MapGroup("/teacher/avatar");
+teacherAvatar.MapGet("", TeacherAvatarEndpoints.GetProfile);
+teacherAvatar.MapPut("/profile", TeacherAvatarEndpoints.SaveProfile);
+teacherAvatar.MapPost("/consent", TeacherAvatarEndpoints.GrantConsent);
+teacherAvatar.MapPost("/consent/revoke", TeacherAvatarEndpoints.RevokeConsent);
+teacherAvatar.MapPost("/media", TeacherAvatarEndpoints.UploadMedia);
+teacherAvatar.MapDelete("/media/{mediaId:guid}", TeacherAvatarEndpoints.DeleteMedia);
+
+
 api.MapGet("/tenants", TenantEndpoints.ListMine);
 api.MapGet("/tenant/context", TenantEndpoints.GetCurrent).RequireTenant();
 
