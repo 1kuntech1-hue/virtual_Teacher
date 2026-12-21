@@ -92,7 +92,8 @@ export default function TeacherAvatarStudio({ defaultName }: { defaultName: stri
   }, []);
 
   useEffect(() => {
-    void load().catch(e => setError(e instanceof Error ? e.message : "Could not load avatar profile."))
+    void Promise.resolve().then(() => load())
+      .catch(e => setError(e instanceof Error ? e.message : "Could not load avatar profile."))
       .finally(() => setLoading(false));
   }, [load]);
 
