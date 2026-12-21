@@ -113,7 +113,8 @@ public static class CourseOutlineGenerationEndpoints
         if (course is null)
             return Results.NotFound();
 
-        var assigned = await db.CourseTeachers.AnyAsync(
+        var ownsCourse = course.CreatedByUserId == userId;
+        var assigned = ownsCourse || await db.CourseTeachers.AnyAsync(
             x => x.CourseId == courseId && x.TeacherUserId == userId, ct);
         if (!assigned)
             return Results.NotFound();
