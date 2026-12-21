@@ -772,3 +772,27 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 /* Change this single value to recolour/transparently tune the login panel. */
 :root{--auth-panel-background:rgba(7,28,70,.77)}
 .auth-experience .auth-form-side{background:var(--auth-panel-background)!important}
+
+
+/* Live course catalogue and online student enrolment */
+.catalogue-card{max-width:1120px!important}
+.catalogue-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:26px 0}
+.catalogue-course{min-width:0;padding:22px;border:1px solid rgba(151,189,255,.28);border-radius:17px;background:rgba(5,24,64,.42);color:#f5f8ff}
+.catalogue-course h2{margin:7px 0 10px;color:#fff;font-size:22px;line-height:1.2}
+.catalogue-course>p:not(.eyebrow){color:#d4e2ff;line-height:1.55}
+.catalogue-meta{margin:8px 0;color:#a9c5ed!important;font-size:13px}
+.catalogue-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.catalogue-actions button{flex:1;min-width:115px}
+.catalogue-actions .auth-primary{margin:0;min-height:43px;font-size:14px}
+.catalogue-detail{margin-top:17px;padding-top:15px;border-top:1px solid rgba(151,189,255,.25);color:#d4e2ff}
+.catalogue-detail h3{color:#fff}
+.catalogue-detail>div{padding:10px 0;border-bottom:1px solid rgba(151,189,255,.15)}
+.catalogue-detail ul{margin:8px 0;padding-left:20px}
+.catalogue-empty{margin:26px 0;padding:25px;border:1px dashed rgba(151,189,255,.4);border-radius:16px}
+.catalogue-empty h2{color:#fff}
+.catalogue-empty p{color:#d4e2ff;line-height:1.6}
+.student-enrolled{margin-top:28px}
+.student-section-heading{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:15px}
+.student-section-heading h2{margin:4px 0;color:#fff}
+.student-section-heading a{color:#8bd8ff;font-weight:700}
+@media(max-width:600px){.catalogue-actions{flex-direction:column}.student-section-heading{align-items:flex-start;flex-direction:column}}
