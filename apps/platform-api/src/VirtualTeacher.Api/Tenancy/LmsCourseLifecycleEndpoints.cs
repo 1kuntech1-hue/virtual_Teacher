@@ -51,8 +51,7 @@ public static class LmsCourseLifecycleEndpoints
 
         return Results.Ok(new { course.Id, course.Status, course.UpdatedAtUtc });
     }
-}
-
     private static Guid GetUserId(HttpContext http) =>
         Guid.TryParse(http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id)
             ? id : throw new InvalidOperationException("Authenticated user id is unavailable.");
+}
