@@ -53,5 +53,22 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
             .GetRequiredService<ApplicationDbContext>();
 
         await db.Database.EnsureCreatedAsync();
+        // EnsureCreated does not add tables to an existing test database.
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS OnlineCourseEnrollments (
+                Id CHAR(36) NOT NULL PRIMARY KEY,
+                TenantId CHAR(36) NOT NULL,
+                CourseId CHAR(36) NOT NULL,
+                StudentUserId CHAR(36) NOT NULL,
+                Status VARCHAR(20) NOT NULL,
+                EnrolledAtUtc DATETIME(6) NOT NULL,
+                UNIQUE INDEX IX_OnlineCourseEnrollments_TenantId_CourseId_StudentUserId (TenantId, CourseId, StudentUserId),
+                INDEX IX_OnlineCourseEnrollments_StudentUserId_Status_EnrolledAtUtc (StudentUserId, Status, EnrolledAtUtc),
+                CONSTRAINT FK_OnlineCourseEnrollments_Courses_TenantId_CourseId
+                    FOREIGN KEY (TenantId, CourseId) REFERENCES Courses (TenantId, Id),
+                CONSTRAINT FK_OnlineCourseEnrollments_AspNetUsers_StudentUserId
+                    FOREIGN KEY (StudentUserId) REFERENCES AspNetUsers (Id)
+            ) CHARACTER SET utf8mb4;
+            """);
     }
 }
