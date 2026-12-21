@@ -40,7 +40,7 @@ type AvatarState = {
 
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
 const BASE = "/api/v1/teacher/avatar";
-const CONSENT_COPY = "I confirm that I own this photo/video or have permission to use it. I explicitly consent to Virtual Teacher securely storing this media and using it to create a synthetic teaching avatar and lesson videos after an avatar-generation provider is configured. I understand that I can revoke this consent and delete my uploaded media.";
+const CONSENT_COPY = "I confirm that I own this photo/video or have permission to use it. I explicitly consent to Virtual Teacher storing this media in private application storage and using it to create a synthetic teaching avatar and lesson videos after an avatar-generation provider is configured. I understand that I can revoke this consent and delete my uploaded media.";
 
 async function securityToken(): Promise<string> {
   const response = await fetch(API + "/api/v1/auth/csrf", { credentials: "include", cache: "no-store" });
@@ -151,7 +151,7 @@ export default function TeacherAvatarStudio({ defaultName }: { defaultName: stri
       const input = document.getElementById("teacher-avatar-file") as HTMLInputElement | null;
       if (input) input.value = "";
       await load();
-      setNotice("Media uploaded securely. It is stored, but has not been processed into an avatar.");
+      setNotice("Media uploaded to private application storage. It has not been processed into an avatar.");
     } catch (e) { setError(e instanceof Error ? e.message : "Upload failed."); }
     finally { setBusy(false); }
   }
@@ -173,7 +173,7 @@ export default function TeacherAvatarStudio({ defaultName }: { defaultName: stri
   return <section className="ts-avatar-studio">
     <div className="ts-avatar-intro">
       <div className="ts-avatar-symbol">VT</div>
-      <div><span className="ts-status">PHASE 1 · PROFILE & SOURCE MEDIA</span><h3>Create your virtual teacher identity</h3><p>Set up your teaching identity, confirm that you have rights to use the likeness media, and securely upload source files. Avatar model training and video rendering are the next integration stage.</p></div>
+      <div><span className="ts-status">PHASE 1 · PROFILE & SOURCE MEDIA</span><h3>Create your virtual teacher identity</h3><p>Set up your teaching identity, confirm that you have rights to use the likeness media, and upload source files to private application storage. Avatar model training and video rendering are the next integration stage.</p></div>
     </div>
 
     {error && <p className="ts-alert error" role="alert">{error}</p>}
@@ -198,13 +198,13 @@ export default function TeacherAvatarStudio({ defaultName }: { defaultName: stri
 
     <form className="ts-avatar-upload" onSubmit={uploadMedia}>
       <div className="ts-avatar-section-title"><div><span>03</span><h4>Upload source media</h4></div><small>{state?.media.length ?? 0} / 10 files</small></div>
-      <p>Upload only media you own or are authorised to use. Files are stored outside the public website folder. Photo limit: 15 MB. Video limit: 100 MB.</p>
+      <p>Upload only media you own or are authorised to use. Files are stored outside the public website folder and are not served as public URLs. Photo limit: 15 MB. Video limit: 100 MB.</p>
       <div className="ts-upload-controls">
         <label>Media type<select value={mediaType} onChange={e => { setMediaType(e.target.value as "photo" | "video"); setFile(null); }}><option value="photo">Photo</option><option value="video">Video</option></select></label>
         <label className="ts-file-picker">Choose {mediaType}<input id="teacher-avatar-file" type="file" accept={mediaType === "photo" ? "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" : "video/mp4,video/webm,.mp4,.webm"} onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
       </div>
       {file && <p className="ts-selected-file">{file.name} · {formatSize(file.size)}</p>}
-      <button className="ts-primary" disabled={busy || !file || !consentActive || (state?.media.length ?? 0) >= 10}>{busy ? "Uploading…" : "Upload securely"}</button>
+      <button className="ts-primary" disabled={busy || !file || !consentActive || (state?.media.length ?? 0) >= 10}>{busy ? "Uploading…" : "Upload source media"}</button>
       {!consentActive && <small>Save your profile and give consent before uploading.</small>}
     </form>
 
