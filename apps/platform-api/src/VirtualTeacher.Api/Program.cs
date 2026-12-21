@@ -174,6 +174,8 @@ if (app.Environment.IsDevelopment())
             if (!resetResult.Succeeded)
                 throw new InvalidOperationException("Could not set the development Super Admin password: " +
                     string.Join("; ", resetResult.Errors.Select(x => x.Description)));
+            await userManager.ResetAccessFailedCountAsync(platformAdmin);
+            await userManager.SetLockoutEndDateAsync(platformAdmin, null);
         }
 
         if (!await userManager.IsInRoleAsync(platformAdmin, PlatformRoles.Administrator))
