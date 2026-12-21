@@ -878,3 +878,18 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .teacher-footer{padding:25px 0 0;color:#8296b2;font-size:9px;text-align:center}
 @media(max-width:900px){.teacher-hero{grid-template-columns:1fr minmax(180px,.5fr);padding:28px}.teacher-work-grid{grid-template-columns:1fr}.teacher-roadmap{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.teacher-dashboard{width:min(100% - 22px,1280px);padding-top:14px}.teacher-topbar{flex-wrap:wrap}.teacher-topbar nav{width:100%;margin:4px 0 0;justify-content:space-between;gap:9px}.teacher-topbar nav a,.teacher-topbar nav button{font-size:9px}.teacher-hero{grid-template-columns:1fr;min-height:0;padding:25px 20px}.teacher-hero-art{min-height:145px}.teacher-avatar-mark{width:86px;height:86px;border-radius:28px;font-size:27px}.teacher-orbit{width:135px;height:135px}.teacher-orbit.orbit-two{width:170px;height:170px}.teacher-stats{gap:7px}.teacher-stats article{padding:12px 10px}.teacher-stats article strong{font-size:22px}.teacher-stats article small{font-size:8px}.teacher-dashboard .panel{padding:16px}.teacher-generator-footer{align-items:stretch;flex-direction:column}.teacher-generator-footer button{width:100%}.teacher-roadmap{grid-template-columns:1fr 1fr}.teacher-lesson-item{align-items:flex-start;flex-direction:column}.teacher-lesson-item button{width:100%}}
+
+
+/* Teacher course discovery and authoring controls */
+.teacher-discover,.teacher-inline-form{margin-top:18px;padding:18px;border:1px solid rgba(148,163,184,.2);border-radius:16px;background:rgba(15,23,42,.48)}
+.teacher-discover h3,.teacher-inline-form h3{margin:0 0 10px;font-size:1rem}
+.teacher-available-course{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid rgba(148,163,184,.16)}
+.teacher-available-course>div{display:grid;gap:4px}
+.teacher-available-course small{color:#94a3b8}
+.teacher-available-course button,.teacher-inline-form button,.teacher-lesson-actions button{border:1px solid rgba(125,211,252,.35);border-radius:10px;padding:9px 13px;background:rgba(14,165,233,.12);color:#e0f2fe;font-weight:650;cursor:pointer}
+.teacher-inline-form{display:grid;gap:10px}
+.teacher-inline-form input,.teacher-inline-form textarea{width:100%;border:1px solid rgba(148,163,184,.28);border-radius:10px;padding:11px 12px;background:rgba(2,6,23,.48);color:inherit;font:inherit}
+.teacher-inline-form textarea{resize:vertical}
+.teacher-lesson-actions{display:flex;flex-wrap:wrap;gap:8px}
+.teacher-lesson-actions button:disabled,.teacher-inline-form button:disabled,.teacher-available-course button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:640px){.teacher-available-course{align-items:flex-start;flex-direction:column}.teacher-available-course button{width:100%}}
