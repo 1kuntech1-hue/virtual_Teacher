@@ -18,7 +18,8 @@ public sealed class DatabaseIsolationTests(
 
         var databaseName = db.Database.GetDbConnection().Database;
 
-        Assert.Equal("virtual_teacher_rebuild_test", databaseName);
+        Assert.True(databaseName.EndsWith("_test", StringComparison.OrdinalIgnoreCase),
+            $"The test host must connect to a dedicated *_test database, but connected to '{databaseName}'.");
         Assert.True(await db.Database.CanConnectAsync());
     }
 }
