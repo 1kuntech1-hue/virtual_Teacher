@@ -127,7 +127,7 @@ public static class CourseOutlineGenerationEndpoints
                 ["syllabusText"] = ["Syllabus text is required and must not exceed 12,000 characters."]
             });
 
-        if (request.TargetAudience?.Length > 200)
+        if (request.TargetAudience is { Length: > 200 })
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
                 ["targetAudience"] = ["Target audience must not exceed 200 characters."]
