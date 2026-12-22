@@ -64,6 +64,8 @@ class ChatService:
         for row in rows:
             if not isinstance(row, dict) or not isinstance(row.get("name"), str):
                 continue
+            if "embedding" in row["name"].lower():
+                continue
             details = row.get("details") if isinstance(row.get("details"), dict) else {}
             models.append(AvailableModel(
                 name=row["name"],
