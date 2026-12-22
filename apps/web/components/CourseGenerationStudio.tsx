@@ -143,7 +143,15 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         subject, sourceMode, sourceText: combinedSource, targetAudience: audience, teachingLanguage: language, model,
       });
       setPlan(result); setSelectedChapter(0);
-      setNotice("Course index generated. Review and edit its chapters before generating lessons.");
+      try {
+        const saved = await request<{ updatedAtUtc: string }>(`${COURSE_API}/${courseId}/ai/plan-draft`, tenantId, "PUT", {
+          plan: result, sourceMode, subject, sourceText, outlineText, audience, language, model,
+        });
+        setPlanSavedAt(saved.updatedAtUtc);
+        setNotice("Course index generated and automatically saved. Review and edit it before generating lessons.");
+      } catch {
+        setNotice("Course index generated, but it is not saved yet. Use Save course index before leaving this page.");
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not generate the course index.");
     } finally { setBusy(false); setStage(""); }
