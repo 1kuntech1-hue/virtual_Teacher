@@ -389,6 +389,10 @@ teacherCourses.MapPost("/{courseId:guid}/publish", LmsCourseLifecycleEndpoints.P
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPost("/{courseId:guid}/archive", LmsCourseLifecycleEndpoints.ArchiveCourse)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapPost("/{courseId:guid}/unpublish", LmsCourseLifecycleEndpoints.UnpublishCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapDelete("/{courseId:guid}", LmsCourseLifecycleEndpoints.DeleteCourse)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapGet("/available", LmsCourseTeacherEndpoints.ListAvailableCourses)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPost("/{courseId:guid}/self-assign", LmsCourseTeacherEndpoints.SelfAssign)
