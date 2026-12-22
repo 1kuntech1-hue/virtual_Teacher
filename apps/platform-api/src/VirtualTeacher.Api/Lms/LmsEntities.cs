@@ -39,6 +39,16 @@ public sealed class Course : ITenantOwned
     public DateTimeOffset UpdatedAtUtc { get; set; }
 }
 
+
+public sealed class TeacherCoursePlan : ITenantOwned
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Guid CourseId { get; set; }
+    public string PlanJson { get; set; } = "{}";
+    public DateTimeOffset UpdatedAtUtc { get; set; }
+}
+
 public sealed class CourseTeacher : ITenantOwned
 {
     public Guid Id { get; set; }
