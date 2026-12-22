@@ -27,6 +27,8 @@ public sealed record TeacherChapterGenerationRequest(
     string TeachingLanguage,
     string Model);
 
+public sealed record SaveTeacherCoursePlanRequest(JsonElement Plan);
+
 public sealed record TeacherChapterReviewRequest(
     JsonElement Chapter,
     string TeachingLanguage,
@@ -43,6 +45,38 @@ public static class TeacherAiWorkflowEndpoints
             return Results.Forbid();
 
         return await GetAiResult(clients, "api/v1/models", ct);
+    }
+
+    public static async Task<IResult> GetSavedPlan(
+        Guid courseId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
+    {
+        var access = await ValidateDraftCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
+        var saved = await db.TeacherCoursePlans.AsNoTracking().SingleOrDefaultAsync(x => x.CourseId == courseId, ct);
+        return saved is null ? Results.NoContent() : Results.Content(saved.PlanJson, "application/json");
+    }
+
+    public static async Task<IResult> SavePlan(
+        Guid courseId, SaveTeacherCoursePlanRequest request, ApplicationDbContext db,
+        ITenantContext tenant, HttpContext http, CancellationToken ct)
+    {
+        var access = await ValidateDraftCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
+        if (request.Plan.ValueKind != JsonValueKind.Object)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["plan"] = ["A valid course plan is required."] });
+        var json = request.Plan.GetRawText();
+        if (json.Length > 200000)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["plan"] = ["The saved course plan is too large (maximum 200 KB)."] });
+        var saved = await db.TeacherCoursePlans.SingleOrDefaultAsync(x => x.CourseId == courseId, ct);
+        if (saved is null)
+        {
+            saved = new TeacherCoursePlan { Id = Guid.NewGuid(), TenantId = tenant.TenantId!.Value, CourseId = courseId };
+            db.TeacherCoursePlans.Add(saved);
+        }
+        saved.PlanJson = json;
+        saved.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { saved.CourseId, saved.UpdatedAtUtc });
     }
 
     public static async Task<IResult> PlanCourse(
