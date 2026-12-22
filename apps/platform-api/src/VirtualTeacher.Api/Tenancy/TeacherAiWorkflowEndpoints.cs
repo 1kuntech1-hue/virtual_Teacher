@@ -50,7 +50,7 @@ public static class TeacherAiWorkflowEndpoints
     public static async Task<IResult> GetSavedPlan(
         Guid courseId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        var access = await ValidateDraftCourse(courseId, db, tenant, http, ct);
+        var access = await ValidateDraftCourse(courseId, db, tenant, http, ct, requireDraft: false);
         if (access is not null) return access;
         var saved = await db.TeacherCoursePlans.AsNoTracking().SingleOrDefaultAsync(x => x.CourseId == courseId, ct);
         return saved is null ? Results.NoContent() : Results.Content(saved.PlanJson, "application/json");
@@ -187,7 +187,8 @@ public static class TeacherAiWorkflowEndpoints
         ApplicationDbContext db,
         ITenantContext tenant,
         HttpContext http,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool requireDraft = true)
     {
         if (tenant.Role != TenantRoles.Teacher || tenant.TenantId is null)
             return Results.Forbid();
@@ -204,8 +205,8 @@ public static class TeacherAiWorkflowEndpoints
         if (!canManage)
             return Results.NotFound();
 
-        if (course.Status != LmsStatuses.Draft)
-            return Results.Conflict(new { error = "AI generation is available only while the course is a draft." });
+        if (requireDraft && course.Status != LmsStatuses.Draft)
+            return Results.Conflict(new { error = "AI generation and index editing are available only while the course is a draft." });
 
         return null;
     }
