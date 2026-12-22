@@ -11,7 +11,8 @@ type Overview = {
   institutionStudents: number;
   onlineLearners: number;
   publishedCourses: number;
-  activeOnlineEnrollments: number;\n  studentsActivelyLearning: number;
+  activeOnlineEnrollments: number;
+  studentsActivelyLearning: number;
 };
 type Institution = {
   id: string; name: string; slug: string; createdAtUtc: string;
@@ -73,7 +74,9 @@ export default function SuperAdminDashboard() {
   const [teacherTenantId, setTeacherTenantId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");\n  const [detail, setDetail] = useState<{ title: string; rows: Record<string, unknown>[] } | null>(null);\n  const [detailBusy, setDetailBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [detail, setDetail] = useState<{ title: string; rows: Record<string, unknown>[] } | null>(null);
+  const [detailBusy, setDetailBusy] = useState(false);
 
   const refresh = useCallback(async () => {
     const [summary, institutionRows, teacherRows, learnerRows] = await Promise.all([
@@ -104,7 +107,29 @@ export default function SuperAdminDashboard() {
     return () => { active = false; };
   }, [refresh]);
 
-  async function openMetric(label: string) {\n    const destinations: Record<string, { title: string; path: string; tab?: Tab }> = {\n      "Total accounts": { title: "All platform accounts", path: "/api/v1/platform/accounts" },\n      "Institutions": { title: "Institutions", path: "/api/v1/platform/institutions", tab: "institutions" },\n      "Teachers": { title: "Teachers across institutions", path: "/api/v1/platform/teachers", tab: "teachers" },\n      "Online learners": { title: "Online learner accounts", path: "/api/v1/platform/online-learners", tab: "learners" },\n      "Institution students": { title: "Institution student accounts", path: "/api/v1/platform/institution-students" },\n      "Published courses": { title: "Published courses", path: "/api/v1/platform/published-courses" },\n      "Active online enrolments": { title: "All active course enrolments", path: "/api/v1/platform/active-enrollments" },\n      "Students actively learning": { title: "Distinct students with active course enrolments", path: "/api/v1/platform/active-students" }\n    };\n    const destination = destinations[label];\n    if (!destination) return;\n    if (destination.tab) { setTab(destination.tab); return; }\n    setDetailBusy(true); setDetail({ title: destination.title, rows: [] }); setError("");\n    try {\n      const rows = await request<Record<string, unknown>[]>(destination.path);\n      setDetail({ title: destination.title, rows });\n    } catch (e) { setDetail(null); setError(e instanceof Error ? e.message : "Could not load details."); }\n    finally { setDetailBusy(false); }\n  }\n\n  async function signIn(event: FormEvent) {
+  async function openMetric(label: string) {
+    const destinations: Record<string, { title: string; path: string; tab?: Tab }> = {
+      "Total accounts": { title: "All platform accounts", path: "/api/v1/platform/accounts" },
+      "Institutions": { title: "Institutions", path: "/api/v1/platform/institutions", tab: "institutions" },
+      "Teachers": { title: "Teachers across institutions", path: "/api/v1/platform/teachers", tab: "teachers" },
+      "Online learners": { title: "Online learner accounts", path: "/api/v1/platform/online-learners", tab: "learners" },
+      "Institution students": { title: "Institution student accounts", path: "/api/v1/platform/institution-students" },
+      "Published courses": { title: "Published courses", path: "/api/v1/platform/published-courses" },
+      "Active online enrolments": { title: "All active course enrolments", path: "/api/v1/platform/active-enrollments" },
+      "Students actively learning": { title: "Distinct students with active course enrolments", path: "/api/v1/platform/active-students" }
+    };
+    const destination = destinations[label];
+    if (!destination) return;
+    if (destination.tab) { setTab(destination.tab); return; }
+    setDetailBusy(true); setDetail({ title: destination.title, rows: [] }); setError("");
+    try {
+      const rows = await request<Record<string, unknown>[]>(destination.path);
+      setDetail({ title: destination.title, rows });
+    } catch (e) { setDetail(null); setError(e instanceof Error ? e.message : "Could not load details."); }
+    finally { setDetailBusy(false); }
+  }
+
+  async function signIn(event: FormEvent) {
     event.preventDefault();
     setBusy(true); setError(""); setNotice("");
     try {
@@ -159,7 +184,8 @@ export default function SuperAdminDashboard() {
     ["Online learners", overview.onlineLearners],
     ["Institution students", overview.institutionStudents],
     ["Published courses", overview.publishedCourses],
-    ["Active online enrolments", overview.activeOnlineEnrollments]
+    ["Active online enrolments", overview.activeOnlineEnrollments],
+    ["Students actively learning", overview.studentsActivelyLearning]
   ] as [string, number][] : [];
 
   if (!authenticated) return <main className="superadmin-shell">
@@ -218,10 +244,11 @@ export default function SuperAdminDashboard() {
           <div className="superadmin-table-wrap"><table className="superadmin-table"><thead><tr><th>Institution</th><th>Members</th><th>Teachers</th><th>Students</th><th>Courses</th></tr></thead><tbody>{institutions.map(item => <tr key={item.id}><td><strong>{item.name}</strong><small>/{item.slug}</small></td><td>{item.memberCount}</td><td>{item.teacherCount}</td><td>{item.studentCount}</td><td>{item.courseCount} <small>({item.publishedCourseCount} published)</small></td></tr>)}</tbody></table></div>
         </article>}
         {tab === "reports" && <>
-          <div className="superadmin-metrics">{cards.map(([label, value]) => <article key={label}><span>{label}</span><strong>{value.toLocaleString()}</strong></article>)}</div>
+          <div className="superadmin-metrics">{cards.map(([label, value]) => <button type="button" className="superadmin-metric-card" key={label} onClick={() => void openMetric(label)} aria-label={`View details for ${label}`}><span>{label}</span><strong>{value.toLocaleString()}</strong><small>View details →</small></button>)}</div>
           <article className="superadmin-panel"><h3>Institution performance summary</h3><div className="superadmin-table-wrap"><table className="superadmin-table"><thead><tr><th>Institution</th><th>Members</th><th>Teachers</th><th>Students</th><th>Published courses</th></tr></thead><tbody>{institutions.map(item => <tr key={item.id}><td>{item.name}</td><td>{item.memberCount}</td><td>{item.teacherCount}</td><td>{item.studentCount}</td><td>{item.publishedCourseCount}</td></tr>)}</tbody></table></div></article>
         </>}
-        {detail && <div className="superadmin-detail-backdrop" role="presentation" onClick={() => !detailBusy && setDetail(null)}><section className="superadmin-detail-modal" role="dialog" aria-modal="true" aria-labelledby="superadmin-detail-title" onClick={event => event.stopPropagation()}><div className="superadmin-panel-heading"><h3 id="superadmin-detail-title">{detail.title}</h3><button type="button" onClick={() => setDetail(null)} aria-label="Close details">Close</button></div>{detailBusy ? <p>Loading details…</p> : detail.rows.length ? <div className="superadmin-table-wrap"><table className="superadmin-table"><thead><tr>{Object.keys(detail.rows[0]).filter(key => key.toLowerCase() !== "id").map(key => <th key={key}>{key.replace(/([A-Z])/g, " $1").replace(/^./, x => x.toUpperCase())}</th>)}</tr></thead><tbody>{detail.rows.map((row, index) => <tr key={String(row.id ?? index)}>{Object.entries(row).filter(([key]) => key.toLowerCase() !== "id").map(([key, value]) => <td key={key}>{value == null ? "—" : typeof value === "string" && (key.toLowerCase().includes("utc") || key.toLowerCase().includes("date")) ? new Date(value).toLocaleString() : String(value)}</td>)}</tr>)}</tbody></table></div> : <p className="superadmin-empty">No records found for this metric.</p>}</section></div>}\n        {notice && <p className="superadmin-notice" role="status">
+        {detail && <div className="superadmin-detail-backdrop" role="presentation" onClick={() => !detailBusy && setDetail(null)}><section className="superadmin-detail-modal" role="dialog" aria-modal="true" aria-labelledby="superadmin-detail-title" onClick={event => event.stopPropagation()}><div className="superadmin-panel-heading"><h3 id="superadmin-detail-title">{detail.title}</h3><button type="button" onClick={() => setDetail(null)} aria-label="Close details">Close</button></div>{detailBusy ? <p>Loading details…</p> : detail.rows.length ? <div className="superadmin-table-wrap"><table className="superadmin-table"><thead><tr>{Object.keys(detail.rows[0]).filter(key => key.toLowerCase() !== "id").map(key => <th key={key}>{key.replace(/([A-Z])/g, " $1").replace(/^./, x => x.toUpperCase())}</th>)}</tr></thead><tbody>{detail.rows.map((row, index) => <tr key={String(row.id ?? index)}>{Object.entries(row).filter(([key]) => key.toLowerCase() !== "id").map(([key, value]) => <td key={key}>{value == null ? "—" : typeof value === "string" && (key.toLowerCase().includes("utc") || key.toLowerCase().includes("date")) ? new Date(value).toLocaleString() : String(value)}</td>)}</tr>)}</tbody></table></div> : <p className="superadmin-empty">No records found for this metric.</p>}</section></div>}
+        {notice && <p className="superadmin-notice" role="status">
         {error && <p className="superadmin-error" role="alert">{error}</p>}
       </section>
     </div>
