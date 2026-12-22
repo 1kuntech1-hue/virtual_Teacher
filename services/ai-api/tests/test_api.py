@@ -26,14 +26,15 @@ def test_message_over_limit_rejected() -> None:
     assert client.post("/api/v1/chat", json={"message": "x" * 8001}).status_code == 422
 
 
-def test_course_outline_request_validation() -> None:
+def test_course_outline_request_validation(monkeypatch) -> None:
+    monkeypatch.setattr(chat_service.settings, "ollama_enabled", False)
     response = client.post("/api/v1/course-outline", json={
         "courseTitle": "Python Basics",
         "syllabusText": "Variables and data types",
         "teachingLanguage": "English",
     })
-    # The route validates the request before attempting Ollama.
-    assert response.status_code in {200, 503}
+    # A valid request reaches the provider boundary; disabled Ollama is reported as unavailable.
+    assert response.status_code == 503
 
 
 def test_course_outline_requires_syllabus() -> None:
