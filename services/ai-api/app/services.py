@@ -125,7 +125,7 @@ Rules:
         data = await self._ollama_chat(
             [{"role": "system", "content": "You are a rigorous curriculum planning agent. Return valid JSON only."},
              {"role": "user", "content": prompt}],
-            timeout=max(self.settings.request_timeout_seconds, 180.0),
+            timeout=max(self.settings.request_timeout_seconds, 300.0),
             json_mode=True,
             model=model,
         )
@@ -188,7 +188,7 @@ Requirements:
         data = await self._ollama_chat(
             [{"role": "system", "content": "You are an experienced subject teacher. Produce accurate, structured lessons as JSON."},
              {"role": "user", "content": prompt}],
-            timeout=max(self.settings.request_timeout_seconds, 240.0),
+            timeout=max(self.settings.request_timeout_seconds, 600.0),
             json_mode=True,
             model=model,
         )
