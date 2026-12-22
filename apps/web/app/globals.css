@@ -1114,3 +1114,7 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .teacher-studio[data-theme="dark"] .ts-ai-source-options button span,.teacher-studio[data-theme="dark"] .ts-ai-outcomes ul,.teacher-studio[data-theme="dark"] .ts-ai-chapter-editor ul,.teacher-studio[data-theme="dark"] .ts-ai-review>p,.teacher-studio[data-theme="dark"] .ts-ai-review li p{color:#a9b8cc}
 .teacher-studio[data-theme="dark"] .ts-ai-outcomes{background:#0f172a}
 @media(max-width:760px){.ts-ai-config,.ts-ai-source-options{grid-template-columns:1fr}.ts-ai-chapter-layout{grid-template-columns:1fr}.ts-ai-heading,.ts-ai-plan-head{flex-direction:column}}
+
+
+.ts-ai-file input{padding:8px;border:1px dashed #94a3b8;border-radius:9px;background:#f8fafc;color:#475569}
+.teacher-studio[data-theme="dark"] .ts-ai-file input{background:#0f172a;color:#dbeafe;border-color:#64748b}
