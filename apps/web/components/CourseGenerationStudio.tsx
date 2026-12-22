@@ -1,0 +1,255 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Model = { name: string; size?: number; parameterSize?: string; quantizationLevel?: string };
+type PlannedChapter = { title: string; description: string; learningObjectives: string[]; sequence: number };
+type CoursePlan = {
+  provider: string; model: string; courseTitle: string; subject: string; overview: string;
+  prerequisites: string[]; learningOutcomes: string[]; chapters: PlannedChapter[];
+  requiresTeacherReview: boolean;
+};
+type GeneratedLesson = {
+  title: string; description: string; content: string; contentType: string;
+  sequence: number; durationMinutes: number;
+};
+type GeneratedChapter = { title: string; description: string; sequence: number; lessons: GeneratedLesson[] };
+type ReviewFinding = { severity: "info" | "warning" | "critical"; area: string; message: string; suggestion: string };
+type ChapterReview = {
+  overallAssessment: string; findings: ReviewFinding[]; readyForTeacherApproval: boolean;
+};
+type Props = { courseId: string; tenantId: string; courseTitle: string; onSaved: () => void };
+
+const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
+const COURSE_API = "/api/v1/tenant/teacher/courses";
+
+async function csrfToken(): Promise<string> {
+  const response = await fetch(API + "/api/v1/auth/csrf", { credentials: "include", cache: "no-store" });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.requestToken) throw new Error("Security token unavailable. Refresh and try again.");
+  return data.requestToken;
+}
+
+async function request<T>(path: string, tenantId: string, method = "GET", body?: unknown): Promise<T> {
+  const headers = new Headers({ "X-Tenant-Id": tenantId });
+  if (body !== undefined) headers.set("Content-Type", "application/json");
+  if (method !== "GET") headers.set("X-CSRF-TOKEN", await csrfToken());
+  const response = await fetch(API + path, {
+    method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: "include", cache: "no-store",
+  });
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.detail || data?.error || data?.title || `Request failed (${response.status})`);
+  return data as T;
+}
+
+function sizeLabel(bytes?: number): string {
+  if (!bytes) return "";
+  return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
+}
+
+export default function CourseGenerationStudio({ courseId, tenantId, courseTitle, onSaved }: Props) {
+  const [models, setModels] = useState<Model[]>([]);
+  const [model, setModel] = useState("");
+  const [modelStatus, setModelStatus] = useState("Checking local Ollama models…");
+  const [sourceMode, setSourceMode] = useState<"topic" | "notes" | "hybrid">("topic");
+  const [subject, setSubject] = useState("");
+  const [sourceText, setSourceText] = useState("");
+  const [audience, setAudience] = useState("Beginner learners");
+  const [language, setLanguage] = useState("English");
+  const [plan, setPlan] = useState<CoursePlan | null>(null);
+  const [selectedChapter, setSelectedChapter] = useState(0);
+  const [generated, setGenerated] = useState<GeneratedChapter | null>(null);
+  const [review, setReview] = useState<ChapterReview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void request<{ models: Model[] }>(COURSE_API + "/ai/models", tenantId)
+      .then(result => {
+        if (cancelled) return;
+        setModels(result.models);
+        const preferred = result.models.find(item => item.name === "gemma3:4b") ?? result.models[0];
+        if (preferred) setModel(preferred.name);
+        setModelStatus(result.models.length ? `${result.models.length} installed Ollama model(s) found` : "No Ollama models found");
+      })
+      .catch(cause => {
+        if (!cancelled) setModelStatus(cause instanceof Error ? cause.message : "Could not connect to Ollama");
+      });
+    return () => { cancelled = true; };
+  }, [tenantId]);
+
+  const currentChapter = plan?.chapters[selectedChapter] ?? null;
+  const sourceHint = useMemo(() => {
+    if (sourceMode === "topic") return "Describe the subject, topic, or skills you want the AI to teach. The model will design the curriculum from its own knowledge.";
+    if (sourceMode === "notes") return "Paste your notes, syllabus, or extracted study material. The AI will use this material as its primary source.";
+    return "Describe the subject and paste your notes. The AI will use your material first and add relevant supporting topics.";
+  }, [sourceMode]);
+
+  async function createPlan(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setStage("Course Planner Agent is designing the index…"); setError(""); setNotice("");
+    setPlan(null); setGenerated(null); setReview(null);
+    try {
+      const result = await request<CoursePlan>(`${COURSE_API}/${courseId}/ai/plan`, tenantId, "POST", {
+        subject, sourceMode, sourceText, targetAudience: audience, teachingLanguage: language, model,
+      });
+      setPlan(result); setSelectedChapter(0);
+      setNotice("Course index generated. Review and edit its chapters before generating lessons.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not generate the course index.");
+    } finally { setBusy(false); setStage(""); }
+  }
+
+  async function generateChapter() {
+    if (!plan || !currentChapter) return;
+    setBusy(true); setStage(`Lesson Teacher Agent is generating Chapter ${currentChapter.sequence}…`); setError(""); setNotice("");
+    setGenerated(null); setReview(null);
+    try {
+      const result = await request<{ chapter: GeneratedChapter }>(`${COURSE_API}/${courseId}/ai/chapter`, tenantId, "POST", {
+        subject: plan.subject,
+        chapterTitle: currentChapter.title,
+        chapterDescription: currentChapter.description,
+        chapterSequence: currentChapter.sequence,
+        courseContext: JSON.stringify(plan),
+        sourceMode,
+        sourceText,
+        targetAudience: audience,
+        teachingLanguage: language,
+        model,
+      });
+      setGenerated(result.chapter);
+      setNotice("Chapter draft generated. Run the quality review, then save it to your course.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not generate this chapter.");
+    } finally { setBusy(false); setStage(""); }
+  }
+
+  async function reviewChapter() {
+    if (!generated) return;
+    setBusy(true); setStage("Quality Reviewer Agent is checking accuracy, coverage and clarity…"); setError(""); setNotice("");
+    try {
+      const result = await request<ChapterReview>(`${COURSE_API}/${courseId}/ai/chapter/review`, tenantId, "POST", {
+        chapter: generated, teachingLanguage: language, model,
+      });
+      setReview(result);
+      setNotice("Quality review completed. This is advisory; you remain responsible for approval.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not review this chapter.");
+    } finally { setBusy(false); setStage(""); }
+  }
+
+  async function saveChapter() {
+    if (!generated) return;
+    setBusy(true); setStage("Saving chapter and lesson drafts…"); setError(""); setNotice("");
+    try {
+      const base = `${COURSE_API}/${courseId}/content`;
+      const chapter = await request<{ id: string }>(base + "/chapters", tenantId, "POST", {
+        title: generated.title,
+        description: generated.description,
+        sequence: generated.sequence,
+      });
+      for (const lesson of generated.lessons) {
+        await request(base + `/chapters/${chapter.id}/lessons`, tenantId, "POST", lesson);
+      }
+      setNotice(`Saved "${generated.title}" and ${generated.lessons.length} lesson draft(s) to your course. Review them in the course structure before publishing.`);
+      setGenerated(null); setReview(null);
+      onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save chapter drafts.");
+    } finally { setBusy(false); setStage(""); }
+  }
+
+  function updatePlannedChapter(index: number, patch: Partial<PlannedChapter>) {
+    setPlan(current => current ? {
+      ...current,
+      chapters: current.chapters.map((chapter, i) => i === index ? { ...chapter, ...patch } : chapter),
+    } : current);
+    if (index === selectedChapter) { setGenerated(null); setReview(null); }
+  }
+
+  function updateGeneratedLesson(index: number, patch: Partial<GeneratedLesson>) {
+    setGenerated(current => current ? {
+      ...current,
+      lessons: current.lessons.map((lesson, i) => i === index ? { ...lesson, ...patch } : lesson),
+    } : current);
+    setReview(null);
+  }
+
+  return <section className="ts-ai-studio">
+    <div className="ts-ai-heading">
+      <div><p className="ts-kicker">AGENT-BASED COURSE CREATION</p><h3>AI Course Generator</h3><p>Choose your local model, create the course index, then generate and review chapters one at a time.</p></div>
+      <span className="ts-ai-local">LOCAL · OLLAMA</span>
+    </div>
+
+    <div className="ts-ai-config">
+      <label>AI model
+        <select value={model} onChange={event => setModel(event.target.value)} disabled={!models.length || busy}>
+          {models.length ? models.map(item => <option key={item.name} value={item.name}>{item.name}{item.parameterSize ? ` · ${item.parameterSize}` : ""}{item.size ? ` · ${sizeLabel(item.size)}` : ""}</option>) : <option value="">No models available</option>}
+        </select>
+        <small>{modelStatus}. Only models already installed in Ollama are listed.</small>
+      </label>
+      <label>Teaching language
+        <select value={language} onChange={event => setLanguage(event.target.value)} disabled={busy}>
+          <option>English</option><option>Hindi</option><option>Hinglish</option>
+        </select>
+      </label>
+      <label>Target learners
+        <input value={audience} onChange={event => setAudience(event.target.value)} maxLength={200} disabled={busy}/>
+      </label>
+    </div>
+
+    <form className="ts-ai-source" onSubmit={createPlan}>
+      <h4>1. Choose how to create your course</h4>
+      <div className="ts-ai-source-options">
+        <button type="button" className={sourceMode === "topic" ? "selected" : ""} onClick={() => setSourceMode("topic")} disabled={busy}><strong>Topic only</strong><span>Let AI design the curriculum from the subject.</span></button>
+        <button type="button" className={sourceMode === "notes" ? "selected" : ""} onClick={() => setSourceMode("notes")} disabled={busy}><strong>My notes</strong><span>Use your notes or syllabus as the primary source.</span></button>
+        <button type="button" className={sourceMode === "hybrid" ? "selected" : ""} onClick={() => setSourceMode("hybrid")} disabled={busy}><strong>Notes + AI</strong><span>Combine your material with supporting knowledge.</span></button>
+      </div>
+      <label>Subject (optional)<input value={subject} onChange={event => setSubject(event.target.value)} placeholder="e.g. Python Programming, Class 10 Mathematics" maxLength={100} disabled={busy}/></label>
+      <label>{sourceMode === "topic" ? "Topic or course brief" : "Notes / syllabus / source material"}
+        <textarea value={sourceText} onChange={event => setSourceText(event.target.value)} rows={6} maxLength={40000} placeholder={sourceMode === "topic" ? "Example: Design a beginner-to-intermediate Python course with practical projects…" : "Paste your notes, syllabus, or study material here…"} required disabled={busy}/>
+        <small>{sourceHint} For this first version, paste text or extracted notes here; direct PDF/DOCX/PPTX file ingestion will be connected to the document knowledge pipeline.</small>
+      </label>
+      <button className="ts-primary" type="submit" disabled={busy || !model || !sourceText.trim()}>{busy && stage.startsWith("Course Planner") ? "Planning…" : "Generate course index →"}</button>
+    </form>
+
+    {stage && <p className="ts-ai-progress" role="status">{stage}</p>}
+    {error && <p className="ts-alert error" role="alert">{error}</p>}
+    {notice && <p className="ts-alert success" role="status">{notice}</p>}
+
+    {plan && <div className="ts-ai-plan">
+      <div className="ts-ai-plan-head"><div><p className="ts-kicker">2. REVIEW THE COURSE INDEX</p><h4>{plan.courseTitle}</h4><p>{plan.overview}</p></div><span>{plan.chapters.length} chapters</span></div>
+      {plan.learningOutcomes.length > 0 && <div className="ts-ai-outcomes"><strong>Learning outcomes</strong><ul>{plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
+      <div className="ts-ai-chapter-layout">
+        <div className="ts-ai-chapter-nav">{plan.chapters.map((chapter, index) => <button type="button" key={index} className={selectedChapter === index ? "active" : ""} onClick={() => { setSelectedChapter(index); setGenerated(null); setReview(null); }} disabled={busy}><span>{chapter.sequence}</span><strong>{chapter.title}</strong></button>)}</div>
+        {currentChapter && <div className="ts-ai-chapter-editor">
+          <label>Chapter title<input value={currentChapter.title} onChange={event => updatePlannedChapter(selectedChapter, { title: event.target.value })} maxLength={160} disabled={busy}/></label>
+          <label>Chapter description<textarea rows={2} value={currentChapter.description} onChange={event => updatePlannedChapter(selectedChapter, { description: event.target.value })} maxLength={1000} disabled={busy}/></label>
+          <strong>Learning objectives</strong>
+          <ul>{currentChapter.learningObjectives.map((objective, index) => <li key={index}>{objective}</li>)}</ul>
+          <div className="ts-ai-actions"><button type="button" className="ts-primary" onClick={() => void generateChapter()} disabled={busy}>{busy && stage.startsWith("Lesson Teacher") ? "Generating…" : `Generate Chapter ${currentChapter.sequence}`}</button><button type="button" className="ts-secondary" onClick={() => setSelectedChapter(index => Math.min(index + 1, plan.chapters.length - 1))} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Next chapter →</button></div>
+        </div>}
+      </div>
+    </div>}
+
+    {generated && <div className="ts-ai-generated">
+      <div className="ts-ai-plan-head"><div><p className="ts-kicker">3. CHAPTER DRAFT</p><h4>{generated.title}</h4><p>Edit lesson titles and content before saving.</p></div><span>{generated.lessons.length} lessons</span></div>
+      {generated.lessons.map((lesson, index) => <article className="ts-ai-generated-lesson" key={index}>
+        <label>Lesson title<input value={lesson.title} onChange={event => updateGeneratedLesson(index, { title: event.target.value })} maxLength={160} disabled={busy}/></label>
+        <label>Lesson summary<input value={lesson.description} onChange={event => updateGeneratedLesson(index, { description: event.target.value })} maxLength={1000} disabled={busy}/></label>
+        <label>Lesson content<textarea rows={10} value={lesson.content} onChange={event => updateGeneratedLesson(index, { content: event.target.value })} maxLength={12000} disabled={busy}/></label>
+        <label>Duration (minutes)<input type="number" min={1} max={180} value={lesson.durationMinutes} onChange={event => updateGeneratedLesson(index, { durationMinutes: Number(event.target.value) })} disabled={busy}/></label>
+      </article>)}
+      <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={() => void reviewChapter()} disabled={busy}>{busy && stage.startsWith("Quality Reviewer") ? "Reviewing…" : "Run quality review"}</button><button type="button" className="ts-primary" onClick={() => void saveChapter()} disabled={busy}>Save chapter as drafts</button></div>
+    </div>}
+
+    {review && <div className="ts-ai-review"><p className="ts-kicker">4. QUALITY REVIEW</p><h4>Reviewer Agent feedback</h4><p>{review.overallAssessment}</p><span className={review.readyForTeacherApproval ? "ts-ai-review-ready" : "ts-ai-review-check"}>{review.readyForTeacherApproval ? "No blocking issues identified" : "Review the findings before approval"}</span>
+      {review.findings.length ? <ul>{review.findings.map((finding, index) => <li key={index}><strong className={`severity-${finding.severity}`}>{finding.severity.toUpperCase()} · {finding.area}</strong><p>{finding.message}</p>{finding.suggestion && <small>Suggestion: {finding.suggestion}</small>}</li>)}</ul> : <p>No findings returned.</p>}
+      <small>The reviewer is advisory only. It never publishes content or replaces the teacher's judgement.</small>
+    </div>}
+  </section>;
+}
