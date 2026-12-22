@@ -1,0 +1,237 @@
+using System.Security.Claims;
+using System.Text.Json;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using VirtualTeacher.Api.Data;
+using VirtualTeacher.Api.Lms;
+
+namespace VirtualTeacher.Api.Tenancy;
+
+public sealed record TeacherCoursePlanRequest(
+    string? Subject,
+    string SourceMode,
+    string SourceText,
+    string? TargetAudience,
+    string TeachingLanguage,
+    string Model);
+
+public sealed record TeacherChapterGenerationRequest(
+    string Subject,
+    string ChapterTitle,
+    string ChapterDescription,
+    int ChapterSequence,
+    string CourseContext,
+    string SourceMode,
+    string SourceText,
+    string? TargetAudience,
+    string TeachingLanguage,
+    string Model);
+
+public sealed record TeacherChapterReviewRequest(
+    JsonElement Chapter,
+    string TeachingLanguage,
+    string Model);
+
+public static class TeacherAiWorkflowEndpoints
+{
+    public static async Task<IResult> ListModels(
+        ITenantContext tenant,
+        IHttpClientFactory clients,
+        CancellationToken ct)
+    {
+        if (tenant.Role != TenantRoles.Teacher || tenant.TenantId is null)
+            return Results.Forbid();
+
+        return await GetAiResult(clients, "api/v1/models", ct);
+    }
+
+    public static async Task<IResult> PlanCourse(
+        Guid courseId,
+        TeacherCoursePlanRequest request,
+        ApplicationDbContext db,
+        ITenantContext tenant,
+        HttpContext http,
+        IHttpClientFactory clients,
+        CancellationToken ct)
+    {
+        var access = await ValidateDraftCourse(courseId, db, tenant, http, ct);
+        if (access is not null)
+            return access;
+
+        if (string.IsNullOrWhiteSpace(request.SourceText) || request.SourceText.Length > 40000)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["sourceText"] = ["Enter course topics or notes (maximum 40,000 characters)."]
+            });
+        if (request.SourceMode is not ("topic" or "notes" or "hybrid"))
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["sourceMode"] = ["Choose topic, notes, or hybrid."]
+            });
+        if (string.IsNullOrWhiteSpace(request.Model) || request.Model.Length > 160)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["model"] = ["Choose an installed Ollama model."]
+            });
+
+        var course = await db.Courses.AsNoTracking().SingleAsync(x => x.Id == courseId, ct);
+        var payload = new
+        {
+            courseTitle = course.Title,
+            subject = request.Subject,
+            sourceMode = request.SourceMode,
+            sourceText = request.SourceText,
+            targetAudience = request.TargetAudience,
+            teachingLanguage = request.TeachingLanguage,
+            model = request.Model
+        };
+        return await PostAiResult(clients, "api/v1/course-plan", payload, ct);
+    }
+
+    public static async Task<IResult> GenerateChapter(
+        Guid courseId,
+        TeacherChapterGenerationRequest request,
+        ApplicationDbContext db,
+        ITenantContext tenant,
+        HttpContext http,
+        IHttpClientFactory clients,
+        CancellationToken ct)
+    {
+        var access = await ValidateDraftCourse(courseId, db, tenant, http, ct);
+        if (access is not null)
+            return access;
+
+        if (string.IsNullOrWhiteSpace(request.SourceText) || request.SourceText.Length > 40000)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["sourceText"] = ["Course source material is required (maximum 40,000 characters)."]
+            });
+
+        var course = await db.Courses.AsNoTracking().SingleAsync(x => x.Id == courseId, ct);
+        var payload = new
+        {
+            courseTitle = course.Title,
+            subject = request.Subject,
+            chapterTitle = request.ChapterTitle,
+            chapterDescription = request.ChapterDescription,
+            chapterSequence = request.ChapterSequence,
+            courseContext = request.CourseContext,
+            sourceMode = request.SourceMode,
+            sourceText = request.SourceText,
+            targetAudience = request.TargetAudience,
+            teachingLanguage = request.TeachingLanguage,
+            model = request.Model
+        };
+        return await PostAiResult(clients, "api/v1/course-chapter", payload, ct);
+    }
+
+    public static async Task<IResult> ReviewChapter(
+        Guid courseId,
+        TeacherChapterReviewRequest request,
+        ApplicationDbContext db,
+        ITenantContext tenant,
+        HttpContext http,
+        IHttpClientFactory clients,
+        CancellationToken ct)
+    {
+        var access = await ValidateDraftCourse(courseId, db, tenant, http, ct);
+        if (access is not null)
+            return access;
+
+        var course = await db.Courses.AsNoTracking().SingleAsync(x => x.Id == courseId, ct);
+        return await PostAiResult(clients, "api/v1/course-chapter/review", new
+        {
+            courseTitle = course.Title,
+            chapter = request.Chapter,
+            teachingLanguage = request.TeachingLanguage,
+            model = request.Model
+        }, ct);
+    }
+
+    private static async Task<IResult?> ValidateDraftCourse(
+        Guid courseId,
+        ApplicationDbContext db,
+        ITenantContext tenant,
+        HttpContext http,
+        CancellationToken ct)
+    {
+        if (tenant.Role != TenantRoles.Teacher || tenant.TenantId is null)
+            return Results.Forbid();
+
+        if (!Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return Results.Unauthorized();
+
+        var course = await db.Courses.AsNoTracking().SingleOrDefaultAsync(x => x.Id == courseId, ct);
+        if (course is null)
+            return Results.NotFound();
+
+        var canManage = course.CreatedByUserId == userId || await db.CourseTeachers.AnyAsync(
+            x => x.CourseId == courseId && x.TeacherUserId == userId, ct);
+        if (!canManage)
+            return Results.NotFound();
+
+        if (course.Status != LmsStatuses.Draft)
+            return Results.Conflict(new { error = "AI generation is available only while the course is a draft." });
+
+        return null;
+    }
+
+    private static async Task<IResult> GetAiResult(
+        IHttpClientFactory clients, string path, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await clients.CreateClient("ai-api").GetAsync(path, ct);
+            if (!response.IsSuccessStatusCode)
+                return Results.Problem(
+                    title: "Local AI service unavailable",
+                    detail: "Could not retrieve the installed Ollama models. Check that Ollama and the AI API are running.",
+                    statusCode: StatusCodes.Status503ServiceUnavailable);
+            var result = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+            return Results.Json(result);
+        }
+        catch (HttpRequestException)
+        {
+            return Results.Problem(
+                title: "Local AI service unavailable",
+                detail: "Start the AI API and Ollama, then try again.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    private static async Task<IResult> PostAiResult(
+        IHttpClientFactory clients, string path, object payload, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await clients.CreateClient("ai-api").PostAsJsonAsync(path, payload, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                var detail = await response.Content.ReadAsStringAsync(ct);
+                return Results.Problem(
+                    title: "Local AI generation failed",
+                    detail: string.IsNullOrWhiteSpace(detail)
+                        ? "The selected local model could not complete this stage. Check the AI API logs and try again."
+                        : detail,
+                    statusCode: (int)response.StatusCode);
+            }
+
+            var result = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: ct);
+            return Results.Json(result);
+        }
+        catch (HttpRequestException)
+        {
+            return Results.Problem(
+                title: "Local AI service unavailable",
+                detail: "Start the AI API and Ollama, then try again.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+        catch (TaskCanceledException)
+        {
+            return Results.Problem(
+                title: "Local AI request timed out",
+                detail: "The selected model took too long. Try a smaller installed model or retry the stage.",
+                statusCode: StatusCodes.Status504GatewayTimeout);
+        }
+    }
+}
