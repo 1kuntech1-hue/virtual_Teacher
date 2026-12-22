@@ -187,6 +187,19 @@ if (app.Environment.IsDevelopment())
         ) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
         """);
 
+    await database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS TeacherCoursePlans (
+            Id CHAR(36) NOT NULL PRIMARY KEY,
+            TenantId CHAR(36) NOT NULL,
+            CourseId CHAR(36) NOT NULL,
+            PlanJson LONGTEXT NOT NULL,
+            UpdatedAtUtc DATETIME(6) NOT NULL,
+            UNIQUE INDEX IX_TeacherCoursePlans_TenantId_CourseId (TenantId, CourseId),
+            CONSTRAINT FK_TeacherCoursePlans_Courses_TenantId_CourseId
+                FOREIGN KEY (TenantId, CourseId) REFERENCES Courses (TenantId, Id) ON DELETE CASCADE
+        ) CHARACTER SET utf8mb4;
+        """);
+
     // Platform-level enrolments intentionally have no tenant query filter.
     await database.ExecuteSqlRawAsync("""
         CREATE TABLE IF NOT EXISTS OnlineCourseEnrollments (
@@ -406,6 +419,10 @@ teacherCourses.MapPost("/{courseId:guid}/outline-preview", CourseOutlineGenerati
 teacherCourses.MapPost("/{courseId:guid}/ai-outline-preview", CourseOutlineGenerationEndpoints.PreviewWithAi)
     .RequireRateLimiting("ai-generation").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapGet("/ai/models", TeacherAiWorkflowEndpoints.ListModels)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapGet("/{courseId:guid}/ai/plan-draft", TeacherAiWorkflowEndpoints.GetSavedPlan)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapPut("/{courseId:guid}/ai/plan-draft", TeacherAiWorkflowEndpoints.SavePlan)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPost("/{courseId:guid}/ai/plan", TeacherAiWorkflowEndpoints.PlanCourse)
     .RequireRateLimiting("ai-generation").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
