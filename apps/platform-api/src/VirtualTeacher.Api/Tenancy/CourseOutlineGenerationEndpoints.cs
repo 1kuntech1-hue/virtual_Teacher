@@ -226,12 +226,12 @@ public static class CourseOutlineGenerationEndpoints
         catch (CourseOutlineProviderException exception)
         {
             return Results.Problem(
-                title = "Local AI course generation failed",
-                detail = exception.Message,
-                statusCode = StatusCodes.Status503ServiceUnavailable);
+                title: "Local AI course generation failed",
+                detail: exception.Message,
+                statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     }
 
 }
 
-public sealed record CourseOutlinePreviewRequest(string SyllabusText, string? TargetAudience, string? TeachingLanguage = "English");(string SyllabusText, string? TargetAudience);
+public sealed record CourseOutlinePreviewRequest(string SyllabusText, string? TargetAudience, string? TeachingLanguage = "English");
