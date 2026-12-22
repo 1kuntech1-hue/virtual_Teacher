@@ -71,12 +71,17 @@ export default function TeacherDashboard() {
   const [brightness, setBrightness] = useState(100);
 
   useEffect(() => {
+    let cancelled = false;
     try {
       const savedTheme = window.localStorage.getItem("vt-teacher-theme");
       const savedBrightness = Number(window.localStorage.getItem("vt-teacher-brightness"));
-      if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
-      if (Number.isFinite(savedBrightness) && savedBrightness >= 70 && savedBrightness <= 120) setBrightness(savedBrightness);
+      void Promise.resolve().then(() => {
+        if (cancelled) return;
+        if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
+        if (Number.isFinite(savedBrightness) && savedBrightness >= 70 && savedBrightness <= 120) setBrightness(savedBrightness);
+      });
     } catch { /* Settings remain usable for this session if storage is unavailable. */ }
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
