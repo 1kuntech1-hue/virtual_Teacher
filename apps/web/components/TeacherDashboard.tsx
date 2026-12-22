@@ -306,6 +306,7 @@ export default function TeacherDashboard() {
             courseId={selectedCourseId}
             tenantId={tenant.id}
             courseTitle={selectedCourse.title}
+            creationMode={builderMode === "ai-guided" ? "guided" : "full"}
             initialSourceMode={builderMode === "ai-guided" ? "hybrid" : "topic"}
             onSaved={() => { void loadContent(selectedCourseId, tenant.id); }}
           />
