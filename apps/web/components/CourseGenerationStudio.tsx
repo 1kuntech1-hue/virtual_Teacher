@@ -308,7 +308,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       <button className="ts-primary" type="submit" disabled={busy || !model || !subject.trim() || (sourceMode !== "topic" && !sourceText.trim() && !outlineText.trim())}>{busy && stage.startsWith("Course Planner") ? "Planning…" : "Generate course index →"}</button>
     </form>
 
-    {stage && <p className="ts-ai-progress" role="status">{stage}</p>}
+    {!plan && stage && <p className="ts-ai-progress" role="status">{stage}</p>}
     {error && <p className="ts-alert error" role="alert">{error}</p>}
     {notice && <p className="ts-alert success" role="status">{notice}</p>}
 
@@ -323,10 +323,11 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           <label>Learning objectives (one per line)
             <textarea rows={4} value={currentChapter.learningObjectives.join("\n")} onChange={event => updatePlannedChapter(selectedChapter, { learningObjectives: event.target.value.split("\n").map(item => item.trim()).filter(Boolean) })} disabled={busy}/>
           </label>
-          <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={addPlannedChapter} disabled={busy || plan.chapters.length >= 30}>＋ Add chapter</button><button type="button" className="ts-secondary" onClick={removePlannedChapter} disabled={busy || plan.chapters.length <= 1}>Remove chapter</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(-1)} disabled={busy || selectedChapter === 0}>Move up</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(1)} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Move down</button><button type="button" className="ts-primary" onClick={() => void generateChapter()} disabled={busy}>{busy && stage.startsWith("Lesson Teacher") ? "Generating…" : `Generate Chapter ${currentChapter.sequence}`}</button><button type="button" className="ts-secondary" onClick={() => setSelectedChapter(index => Math.min(index + 1, plan.chapters.length - 1))} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Next chapter →</button></div>
+          <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={addPlannedChapter} disabled={busy || plan.chapters.length >= 30}>＋ Add chapter</button><button type="button" className="ts-secondary" onClick={removePlannedChapter} disabled={busy || plan.chapters.length <= 1}>Remove chapter</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(-1)} disabled={busy || selectedChapter === 0}>Move up</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(1)} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Move down</button><button type="button" className="ts-primary" onClick={() => void generateChapter()} disabled={busy || !model}>{busy && stage.startsWith("Lesson Teacher") ? "Generating…" : `Generate Chapter ${currentChapter.sequence}`}</button><button type="button" className="ts-secondary" onClick={() => setSelectedChapter(index => Math.min(index + 1, plan.chapters.length - 1))} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Next chapter →</button></div>
         </div>}
       </div>
       <button type="button" className="ts-secondary" onClick={() => void generateRemainingChapters()} disabled={busy}>Generate remaining chapters sequentially as drafts</button>
+      {(stage || batchProgress) && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Batch generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}</div>}
     </div>}
 
     {batchReviewSummaries.length > 0 && <div className="ts-ai-review"><p className="ts-kicker">BATCH QUALITY REVIEW</p><h4>Reviewer Agent summaries</h4><ul>{batchReviewSummaries.map((summary, index) => <li key={index}>{summary}</li>)}</ul></div>}
