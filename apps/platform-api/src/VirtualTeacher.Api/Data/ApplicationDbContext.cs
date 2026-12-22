@@ -20,6 +20,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<TenantResource> TenantResources => Set<TenantResource>();
     public DbSet<Course> Courses => Set<Course>();
     public DbSet<CourseTeacher> CourseTeachers => Set<CourseTeacher>();
+    public DbSet<TeacherCoursePlan> TeacherCoursePlans => Set<TeacherCoursePlan>();
     public DbSet<Chapter> Chapters => Set<Chapter>();
     public DbSet<Lesson> Lessons => Set<Lesson>();
     public DbSet<Batch> Batches => Set<Batch>();
@@ -73,6 +74,15 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.Property(x => x.Status).HasMaxLength(20).IsRequired();
             e.HasIndex(x => new { x.TenantId, x.Status });
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        ConfigureTenantEntity<TeacherCoursePlan>(builder);
+        builder.Entity<TeacherCoursePlan>(e =>
+        {
+            e.Property(x => x.PlanJson).HasColumnType("longtext").IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.CourseId }).IsUnique();
+            e.HasOne<Course>().WithMany().HasForeignKey(x => new { x.TenantId, x.CourseId })
+                .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Cascade);
         });
 
         ConfigureTenantEntity<CourseTeacher>(builder);
