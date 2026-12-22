@@ -75,7 +75,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     try {
       const result = await request<{ models: Model[] }>(COURSE_API + "/ai/models", tenantId);
       setModels(result.models);
-      const preferred = result.models.find(item => item.name === "gemma3:4b") ?? result.models[0];
+      const preferred = result.models.find(item => item.name === "gemma:2b") ?? result.models.find(item => item.name === "phi3:latest") ?? result.models.find(item => item.name === "gemma3:4b") ?? result.models[0];
       if (preferred) setModel(preferred.name);
       setModelStatus(result.models.length ? `${result.models.length} installed Ollama model(s) found` : "Ollama is reachable, but no text-generation models were found.");
     } catch (cause) {
@@ -327,7 +327,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={addPlannedChapter} disabled={busy || plan.chapters.length >= 30}>＋ Add chapter</button><button type="button" className="ts-secondary" onClick={removePlannedChapter} disabled={busy || plan.chapters.length <= 1}>Remove chapter</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(-1)} disabled={busy || selectedChapter === 0}>Move up</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(1)} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Move down</button><button type="button" className="ts-primary" onClick={() => void generateChapter()} disabled={busy || !model}>{busy && stage.startsWith("Lesson Teacher") ? "Generating…" : `Generate Chapter ${currentChapter.sequence}`}</button><button type="button" className="ts-secondary" onClick={() => setSelectedChapter(index => Math.min(index + 1, plan.chapters.length - 1))} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Next chapter →</button></div>
         </div>}
       </div>
-      <button type="button" className="ts-secondary" onClick={() => void generateRemainingChapters()} disabled={busy}>Generate remaining chapters sequentially as drafts</button>
+      <button type="button" className="ts-secondary" onClick={() => void generateRemainingChapters()} disabled={busy || !model}>Generate remaining chapters sequentially as drafts</button>
       {(stage || batchProgress) && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Batch generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}</div>}
       {error && <p className="ts-alert error" role="alert">{error}</p>}
       {notice && <p className="ts-alert success" role="status">{notice}</p>}
