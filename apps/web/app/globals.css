@@ -1040,3 +1040,18 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .teacher-studio[data-theme="dark"] .ts-settings-panel{background:#182438;border-color:#3a4e69;color:#e6edf7}
 .teacher-studio[data-theme="dark"] .ts-settings-panel select,.teacher-studio[data-theme="dark"] .ts-settings-reset{background:#101a2b;border-color:#3a4e69;color:#e6edf7}
 .teacher-studio[data-theme="dark"] .ts-settings-panel small,.teacher-studio[data-theme="dark"] .ts-settings-panel label span{color:#aab9ce}
+
+
+/* Super Admin metric drill-down cards */
+.superadmin-metric-card{display:grid;gap:10px;min-height:112px;padding:17px;text-align:left;border:1px solid var(--line);border-radius:13px;background:rgba(12,20,34,.92);color:inherit;cursor:pointer;transition:border-color .15s ease,transform .15s ease}
+.superadmin-metric-card:hover{border-color:#83b8ff;transform:translateY(-2px)}
+.superadmin-metric-card:focus-visible{outline:2px solid #83b8ff;outline-offset:3px}
+.superadmin-metric-card span{color:#9eafc8;font-size:11px}
+.superadmin-metric-card strong{font-size:27px;letter-spacing:-.04em}
+.superadmin-metric-card small{color:#83b8ff;font-size:11px;font-weight:700}
+.superadmin-detail-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.68)}
+.superadmin-detail-modal{width:min(100%,1000px);max-height:min(82vh,800px);overflow:auto;padding:20px;border:1px solid var(--line);border-radius:16px;background:#101b2d;color:#edf4ff;box-shadow:0 24px 80px rgba(0,0,0,.45)}
+.superadmin-detail-modal .superadmin-panel-heading button{padding:8px 12px;border:1px solid #41536e;border-radius:8px;background:#1b2a40;color:#edf4ff;cursor:pointer}
+.superadmin-detail-modal .superadmin-empty{padding:24px;text-align:center;color:#9eafc8}
+@media(max-width:900px){.superadmin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.superadmin-metrics{grid-template-columns:1fr}.superadmin-detail-backdrop{padding:8px}.superadmin-detail-modal{padding:14px}}
