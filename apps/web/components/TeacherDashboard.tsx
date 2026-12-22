@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import TeacherAvatarStudio from "@/components/TeacherAvatarStudio";
+import CourseGenerationStudio from "@/components/CourseGenerationStudio";
 
 type Tenant = { id: string; name: string; role: string };
 type Course = { id: string; title: string; description: string; status: string };
@@ -59,9 +60,6 @@ export default function TeacherDashboard() {
   const [lessonContent, setLessonContent] = useState("");
   const [lessonDuration, setLessonDuration] = useState("10");
   const [editingLessonId, setEditingLessonId] = useState("");
-  const [syllabus, setSyllabus] = useState("");
-  const [outlineMode, setOutlineMode] = useState<"ollama" | "template">("ollama");
-  const [teachingLanguage, setTeachingLanguage] = useState("English");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -199,24 +197,6 @@ export default function TeacherDashboard() {
     finally { setBusy(false); }
   }
 
-  async function buildOutline(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!tenant || !selectedCourseId || !syllabus.trim()) return;
-    setBusy(true); setError(""); setNotice("");
-    try {
-      const preview = await api<{ provider: string; isAiGenerated: boolean; chapters: { title: string; description: string; lessons: { title: string; description: string; content: string; contentType: string; sequence: number; durationMinutes: number }[] }[] }>(`${COURSES}/${selectedCourseId}/${outlineMode === "ollama" ? "ai-outline-preview" : "outline-preview"}`, tenant.id, "POST", { syllabusText: syllabus, targetAudience: "Learners enrolled in this course", teachingLanguage });
-      let sequence = chapters.reduce((m, x) => Math.max(m, x.sequence), 0);
-      for (const draft of preview.chapters) {
-        sequence += 1;
-        const chapter = await api<Chapter>(contentBase + "/chapters", tenant.id, "POST", { title: draft.title, description: draft.description, sequence });
-        for (const lesson of draft.lessons) await api(contentBase + `/chapters/${chapter.id}/lessons`, tenant.id, "POST", lesson);
-      }
-      setSyllabus(""); await loadContent(selectedCourseId, tenant.id);
-      setNotice(preview.isAiGenerated ? `Ollama generated ${preview.chapters.length} chapter draft(s). Review and edit every lesson before publishing.` : `Created ${preview.chapters.length} offline template chapter draft(s). Add the lesson explanations before publishing.`);
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not build the outline."); }
-    finally { setBusy(false); }
-  }
-
   async function publishCourse() {
     if (!tenant || !selectedCourse) return;
     setBusy(true); setError(""); setNotice("");
@@ -279,7 +259,12 @@ export default function TeacherDashboard() {
           <div className="ts-builder-panel"><div className="ts-section-heading"><h3>Course structure</h3><span>{chapters.length} chapters</span></div>{chapters.map(chapter => <button key={chapter.id} className={selectedChapterId === chapter.id ? "ts-chapter active" : "ts-chapter"} onClick={() => { setSelectedChapterId(chapter.id); if (tenant) void api<Lesson[]>(`${contentBase}/chapters/${chapter.id}/lessons`, tenant.id).then(setLessons).catch(e => setError(e.message)); }}><span>{chapter.sequence}</span><strong>{chapter.title}</strong></button>)}<form className="ts-inline-form" onSubmit={createChapter}><h4>Add a chapter</h4><input value={chapterTitle} onChange={e => setChapterTitle(e.target.value)} placeholder="Chapter name" required/><input value={chapterDescription} onChange={e => setChapterDescription(e.target.value)} placeholder="Short description (optional)"/><button disabled={busy}>＋ Add chapter</button></form></div>
           <div className="ts-builder-panel"><div className="ts-section-heading"><div><h3>{selectedChapter?.title || "Choose a chapter"}</h3><span>{lessons.length} lessons</span></div></div>{selectedChapter && <><div className="ts-lesson-list">{lessons.map(lesson => <article className="ts-lesson" key={lesson.id}><div><strong>{lesson.title}</strong><p>{lesson.description || "No description"} · {lesson.durationMinutes ?? 10} min</p><span>{lesson.isPublished ? "Visible to students" : "Draft"}</span></div><button onClick={() => startEditLesson(lesson)}>Edit</button><button disabled={busy || selectedCourse.status !== "Published"} onClick={() => void toggleLesson(lesson)}>{lesson.isPublished ? "Hide" : "Publish"}</button></article>)}</div><form className="ts-inline-form ts-lesson-form" onSubmit={saveLesson}><h4>{editingLessonId ? "Edit lesson" : "Create a lesson"}</h4><input value={lessonTitle} onChange={e => setLessonTitle(e.target.value)} placeholder="Lesson title" required/><input value={lessonDescription} onChange={e => setLessonDescription(e.target.value)} placeholder="Short lesson summary"/><textarea value={lessonContent} onChange={e => setLessonContent(e.target.value)} rows={8} placeholder="Write the lesson explanation, examples, activities and recap…"/><label>Duration in minutes<input type="number" min="0" max="600" value={lessonDuration} onChange={e => setLessonDuration(e.target.value)}/></label><div><button disabled={busy}>{editingLessonId ? "Save lesson" : "Add lesson"}</button>{editingLessonId && <button type="button" className="ts-secondary" onClick={() => { setEditingLessonId(""); setLessonTitle(""); setLessonDescription(""); setLessonContent(""); }}>Cancel</button>}</div></form></>}</div>
         </div>
-        <form className="ts-outline" onSubmit={buildOutline}><div><p className="ts-kicker">AI COURSE CREATION</p><h3>Build a course from your syllabus</h3><p>Ollama uses your local free model to draft chapters and complete lesson content. You review and edit everything before students see it.</p></div><label>Generation method<select value={outlineMode} onChange={e => setOutlineMode(e.target.value as "ollama" | "template")}><option value="ollama">Local AI · Ollama (recommended)</option><option value="template">Offline outline template</option></select></label><label>Teaching language<select value={teachingLanguage} onChange={e => setTeachingLanguage(e.target.value)}><option>English</option><option>Hindi</option><option>Hinglish</option></select></label><textarea rows={5} value={syllabus} onChange={e => setSyllabus(e.target.value)} placeholder={"Introduction to Python\nVariables and data types\nConditions and loops\nFunctions and projects"}/><button disabled={busy || !syllabus.trim()}>{busy ? "Generating course…" : outlineMode === "ollama" ? "Generate course with Ollama →" : "Create offline outline →"}</button><small>Generated chapters and lessons are saved as drafts. Review factual accuracy, examples and language before publishing.</small></form>
+        <CourseGenerationStudio
+          courseId={selectedCourseId}
+          tenantId={tenant.id}
+          courseTitle={selectedCourse.title}
+          onSaved={() => { void loadContent(selectedCourseId, tenant.id); }}
+        />
       </>}
     </section>}
 
