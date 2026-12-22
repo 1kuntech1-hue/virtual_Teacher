@@ -50,6 +50,7 @@ export default function TeacherDashboard() {
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [selectedChapterId, setSelectedChapterId] = useState("");
   const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [readerLessons, setReaderLessons] = useState<Record<string, Lesson[]>>({});
   const [tab, setTab] = useState<Tab>("overview");
   const [builderMode, setBuilderMode] = useState<BuilderMode>("choose");
   const [search, setSearch] = useState("");
@@ -102,7 +103,10 @@ export default function TeacherDashboard() {
     setChapters(rows);
     const first = rows[0]?.id ?? "";
     setSelectedChapterId(first);
-    setLessons(first ? await api<Lesson[]>(base + `/chapters/${first}/lessons`, tenantId) : []);
+    const lessonEntries = await Promise.all(rows.map(async chapter => [chapter.id, await api<Lesson[]>(base + `/chapters/${chapter.id}/lessons`, tenantId)] as const));
+    const byChapter = Object.fromEntries(lessonEntries);
+    setReaderLessons(byChapter);
+    setLessons(first ? byChapter[first] ?? [] : []);
   }, []);
 
   const loadWorkspace = useCallback(async () => {
