@@ -230,7 +230,7 @@ public static class TeacherAiWorkflowEndpoints
         {
             return Results.Problem(
                 title: "Local AI request timed out",
-                detail: "The selected model took too long. Try a smaller installed model or retry the stage.",
+                detail: "The local AI request timed out. Retry with gemma:2b or phi3:latest, shorten the source notes, or retry this chapter. Chapters already saved remain drafts.",
                 statusCode: StatusCodes.Status504GatewayTimeout);
         }
     }
