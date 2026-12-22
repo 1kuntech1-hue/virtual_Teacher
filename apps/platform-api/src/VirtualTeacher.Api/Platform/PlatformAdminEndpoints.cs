@@ -17,6 +17,12 @@ public static class PlatformAdminEndpoints
         var onlineLearners = await db.Users.CountAsync(u => !db.TenantMemberships.Any(m => m.UserId == u.Id), ct);
         var publishedCourses = await db.Courses.IgnoreQueryFilters().CountAsync(x => x.Status == LmsStatuses.Published, ct);
         var activeOnlineEnrollments = await db.OnlineCourseEnrollments.CountAsync(x => x.Status == LmsStatuses.Active, ct);
+        var activeInstitutionalStudentIds = db.CourseEnrollments.IgnoreQueryFilters()
+            .Where(x => x.Status == LmsStatuses.Active).Select(x => x.StudentUserId);
+        var activeOnlineStudentIds = db.OnlineCourseEnrollments
+            .Where(x => x.Status == LmsStatuses.Active).Select(x => x.StudentUserId);
+        var studentsActivelyLearning = await activeInstitutionalStudentIds
+            .Concat(activeOnlineStudentIds).Distinct().CountAsync(ct);
 
         return Results.Ok(new
         {
