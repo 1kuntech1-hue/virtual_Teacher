@@ -1010,3 +1010,33 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .ts-avatar-empty{margin:0;padding:16px;border:1px dashed #cbd5e1;border-radius:10px;color:#64748b;font-size:13px}
 .ts-avatar-provider-note{margin:0;padding:13px 15px;border-radius:10px;background:#f1f5f9;color:#475569;font-size:13px;line-height:1.6}
 @media(max-width:640px){.ts-avatar-intro{align-items:flex-start;flex-direction:column}.ts-upload-controls{grid-template-columns:1fr}.ts-avatar-section-title{align-items:flex-start;flex-direction:column}.ts-avatar-media-list article,.ts-avatar-jobs article{align-items:flex-start;flex-direction:column}}
+
+
+/* Teacher workspace display settings */
+.ts-header-right .ts-settings-trigger{border:1px solid #d7dfeb;background:#f5f7fb;color:#263b59}
+.ts-settings-panel{position:relative;z-index:5;width:min(380px,calc(100% - 32px));margin:12px clamp(16px,5vw,72px) 0 auto;padding:18px;display:grid;gap:14px;border:1px solid #d9e1ec;border-radius:14px;background:#fff;color:#26364f;box-shadow:0 12px 34px #182b461c}
+.ts-settings-panel>div{display:flex;align-items:center;justify-content:space-between}
+.ts-settings-panel label{display:grid;gap:8px;font-size:13px;font-weight:700}
+.ts-settings-panel label span{font-weight:500;color:#65748a}
+.ts-settings-panel select{padding:9px;border:1px solid #d5deea;border-radius:8px;background:#fff;color:#26364f}
+.ts-settings-panel input[type=range]{width:100%;accent-color:#315b95}
+.ts-settings-close{border:0;background:transparent;font-size:23px;color:#65748a;cursor:pointer}
+.ts-settings-reset{justify-self:start;border:1px solid #d5deea;border-radius:8px;background:#f5f7fb;color:#344966;padding:9px 12px;cursor:pointer}
+.ts-settings-panel small{color:#78869a}
+.teacher-studio[data-theme="dark"]{background:#101827;color:#e6edf7}
+.teacher-studio[data-theme="dark"] .ts-header,.teacher-studio[data-theme="dark"] .ts-nav,.teacher-studio[data-theme="dark"] .ts-metrics article,.teacher-studio[data-theme="dark"] .ts-action-grid button,.teacher-studio[data-theme="dark"] .ts-course-card,.teacher-studio[data-theme="dark"] .ts-create-course,.teacher-studio[data-theme="dark"] .ts-builder-head,.teacher-studio[data-theme="dark"] .ts-builder-panel,.teacher-studio[data-theme="dark"] .ts-empty,.teacher-studio[data-theme="dark"] .ts-avatar-intro,.teacher-studio[data-theme="dark"] .ts-avatar-form,.teacher-studio[data-theme="dark"] .ts-avatar-consent,.teacher-studio[data-theme="dark"] .ts-avatar-upload,.teacher-studio[data-theme="dark"] .ts-avatar-assets,.teacher-studio[data-theme="dark"] .ts-avatar-jobs{background:#182438;border-color:#30415b;color:#e6edf7}
+.teacher-studio[data-theme="dark"] .ts-brand-copy strong,.teacher-studio[data-theme="dark"] .ts-section-heading h2,.teacher-studio[data-theme="dark"] .ts-metrics strong,.teacher-studio[data-theme="dark"] .ts-course-card strong,.teacher-studio[data-theme="dark"] .ts-avatar-intro h3,.teacher-studio[data-theme="dark"] .ts-avatar-section-title h4,.teacher-studio[data-theme="dark"] .ts-avatar-media-list strong,.teacher-studio[data-theme="dark"] .ts-avatar-jobs strong,.teacher-studio[data-theme="dark"] .ts-empty h3{color:#e6edf7}
+.teacher-studio[data-theme="dark"] .ts-header-right,.teacher-studio[data-theme="dark"] .ts-section-heading p:not(.ts-kicker),.teacher-studio[data-theme="dark"] .ts-action-grid span,.teacher-studio[data-theme="dark"] .ts-course-card small,.teacher-studio[data-theme="dark"] .ts-empty p,.teacher-studio[data-theme="dark"] .ts-avatar-intro p,.teacher-studio[data-theme="dark"] .ts-avatar-media-list span,.teacher-studio[data-theme="dark"] .ts-avatar-media-list small,.teacher-studio[data-theme="dark"] .ts-avatar-jobs span,.teacher-studio[data-theme="dark"] .ts-avatar-jobs p{color:#aab9ce}
+.teacher-studio[data-theme="dark"] .ts-create-course input,.teacher-studio[data-theme="dark"] .ts-create-course textarea,.teacher-studio[data-theme="dark"] .ts-search,.teacher-studio[data-theme="dark"] .ts-course-select,.teacher-studio[data-theme="dark"] .ts-course-settings input,.teacher-studio[data-theme="dark"] .ts-course-settings textarea,.teacher-studio[data-theme="dark"] .ts-inline-form input,.teacher-studio[data-theme="dark"] .ts-inline-form textarea,.teacher-studio[data-theme="dark"] .ts-lesson-form input,.teacher-studio[data-theme="dark"] .ts-lesson-form textarea,.teacher-studio[data-theme="dark"] .ts-avatar-form input,.teacher-studio[data-theme="dark"] .ts-avatar-form select,.teacher-studio[data-theme="dark"] .ts-upload-controls select{background:#101a2b;border-color:#3b4d67;color:#e6edf7}
+.teacher-studio[data-theme="dark"] .ts-chapter,.teacher-studio[data-theme="dark"] .ts-lesson,.teacher-studio[data-theme="dark"] .ts-avatar-media-list article,.teacher-studio[data-theme="dark"] .ts-avatar-jobs article{background:#142035;border-color:#344761;color:#e6edf7}
+.teacher-studio[data-theme="dark"] .ts-chapter strong,.teacher-studio[data-theme="dark"] .ts-lesson strong{color:#e6edf7}
+.teacher-studio[data-theme="dark"] .ts-avatar-consent{background:#172338}
+.teacher-studio[data-theme="dark"] .ts-consent-check,.teacher-studio[data-theme="dark"] .ts-avatar-form label,.teacher-studio[data-theme="dark"] .ts-upload-controls label,.teacher-studio[data-theme="dark"] .ts-file-picker{color:#d3deed}
+.teacher-studio[data-theme="dark"] .ts-avatar-provider-note,.teacher-studio[data-theme="dark"] .ts-outline{background:#172338;border-color:#344761;color:#c3d0e2}
+.teacher-studio[data-theme="dark"] .ts-outline p:not(.ts-kicker),.teacher-studio[data-theme="dark"] .ts-outline small{color:#aab9ce}
+.teacher-studio[data-theme="dark"] .ts-header-right button,.teacher-studio[data-theme="dark"] .ts-header-right .ts-settings-trigger{background:#263750;border-color:#3a4e69;color:#e6edf7}
+.teacher-studio[data-theme="dark"] .ts-nav button{color:#b5c4d8}
+.teacher-studio[data-theme="dark"] .ts-nav button.active{background:#263b59;color:#dbeafe}
+.teacher-studio[data-theme="dark"] .ts-settings-panel{background:#182438;border-color:#3a4e69;color:#e6edf7}
+.teacher-studio[data-theme="dark"] .ts-settings-panel select,.teacher-studio[data-theme="dark"] .ts-settings-reset{background:#101a2b;border-color:#3a4e69;color:#e6edf7}
+.teacher-studio[data-theme="dark"] .ts-settings-panel small,.teacher-studio[data-theme="dark"] .ts-settings-panel label span{color:#aab9ce}
