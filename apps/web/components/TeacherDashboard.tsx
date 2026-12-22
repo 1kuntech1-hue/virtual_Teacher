@@ -64,6 +64,25 @@ export default function TeacherDashboard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [brightness, setBrightness] = useState(100);
+
+  useEffect(() => {
+    try {
+      const savedTheme = window.localStorage.getItem("vt-teacher-theme");
+      const savedBrightness = Number(window.localStorage.getItem("vt-teacher-brightness"));
+      if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
+      if (Number.isFinite(savedBrightness) && savedBrightness >= 70 && savedBrightness <= 120) setBrightness(savedBrightness);
+    } catch { /* Settings remain usable for this session if storage is unavailable. */ }
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("vt-teacher-theme", theme);
+      window.localStorage.setItem("vt-teacher-brightness", String(brightness));
+    } catch { /* Ignore unavailable browser storage. */ }
+  }, [theme, brightness]);
 
   const selectedCourse = useMemo(() => courses.find(x => x.id === selectedCourseId) ?? null, [courses, selectedCourseId]);
   const selectedChapter = useMemo(() => chapters.find(x => x.id === selectedChapterId) ?? null, [chapters, selectedChapterId]);
@@ -221,8 +240,9 @@ export default function TeacherDashboard() {
   if (loading) return <main className="teacher-studio"><div className="ts-loading">Opening your teaching studio…</div></main>;
   if (!tenant) return <main className="teacher-studio"><header className="ts-header"><Link href="/" className="ts-brand">VT</Link><strong>Teacher Studio</strong></header><section className="ts-access"><p className="ts-kicker">ACCOUNT ACCESS</p><h1>Teacher workspace unavailable</h1><p>{error || "Sign in with your Teacher account."}</p><Link href="/teacher/login" className="ts-primary">Teacher sign in / register</Link><button className="ts-secondary" onClick={() => void loadWorkspace()}>Try again</button></section></main>;
 
-  return <main className="teacher-studio">
-    <header className="ts-header"><Link href="/" className="ts-brand">VT</Link><div className="ts-brand-copy"><span>VIRTUAL TEACHER</span><strong>Teacher Studio</strong></div><div className="ts-header-right"><span>{me?.displayName || me?.email} · {tenant.name}</span><Link href="/courses">Student catalogue</Link><button onClick={() => void signOut()}>Sign out</button></div></header>
+  return <main className="teacher-studio" data-theme={theme} style={{ filter: `brightness(${brightness / 100})` }}>
+    <header className="ts-header"><Link href="/" className="ts-brand">VT</Link><div className="ts-brand-copy"><span>VIRTUAL TEACHER</span><strong>Teacher Studio</strong></div><div className="ts-header-right"><span>{me?.displayName || me?.email} · {tenant.name}</span><Link href="/courses">Student catalogue</Link><button type="button" className="ts-settings-trigger" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>⚙ Settings</button><button onClick={() => void signOut()}>Sign out</button></div></header>
+    {settingsOpen && <section className="ts-settings-panel" aria-label="Display settings"><div><strong>Display settings</strong><button type="button" className="ts-settings-close" onClick={() => setSettingsOpen(false)} aria-label="Close settings">×</button></div><label>Appearance<select value={theme} onChange={e => setTheme(e.target.value as "light" | "dark")}><option value="light">Light mode</option><option value="dark">Dark mode</option></select></label><label>Brightness <span>{brightness}%</span><input type="range" min="70" max="120" step="5" value={brightness} onChange={e => setBrightness(Number(e.target.value))}/></label><button type="button" className="ts-settings-reset" onClick={() => { setTheme("light"); setBrightness(100); }}>Reset display settings</button><small>Settings are saved in this browser.</small></section> }
     <nav className="ts-nav" aria-label="Teacher workspace">
       {([["overview","Overview"],["courses","My courses"],["builder","Course builder"],["virtual-teacher","Virtual teacher"]] as [Tab,string][]).map(([id,label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}
     </nav>
