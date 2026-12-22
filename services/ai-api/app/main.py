@@ -2,14 +2,30 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
-from app.schemas import ChatRequest, ChatResponse, CourseOutlineRequest, CourseOutlineResponse
+from app.schemas import (
+    AvailableModelsResponse,
+    ChapterGenerationRequest,
+    ChapterGenerationResponse,
+    ChapterReviewRequest,
+    ChapterReviewResponse,
+    ChatRequest,
+    ChatResponse,
+    CourseOutlineRequest,
+    CourseOutlineResponse,
+    CoursePlanRequest,
+    CoursePlanResponse,
+)
 from app.services import ChatService, ModelUnavailableError
 
 settings = get_settings()
-app = FastAPI(title="Virtual Teacher AI API", version="0.2.0")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"],
-                   allow_credentials=True, allow_methods=["GET", "POST"],
-                   allow_headers=["Content-Type", "Authorization"])
+app = FastAPI(title="Virtual Teacher AI API", version="0.3.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Authorization"],
+)
 chat_service = ChatService(settings)
 
 
@@ -28,10 +44,62 @@ async def ready() -> dict[str, str | bool]:
     }
 
 
+@app.get(
+    "/api/v1/models",
+    response_model=AvailableModelsResponse,
+    response_model_by_alias=True,
+    tags=["models"],
+)
+async def available_models() -> AvailableModelsResponse:
+    try:
+        return await chat_service.list_models()
+    except ModelUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
 @app.post("/api/v1/chat", response_model=ChatResponse, tags=["chat"])
 async def chat(request: ChatRequest) -> ChatResponse:
     try:
         return await chat_service.answer(request)
+    except ModelUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post(
+    "/api/v1/course-plan",
+    response_model=CoursePlanResponse,
+    response_model_by_alias=True,
+    tags=["course-generation"],
+)
+async def course_plan(request: CoursePlanRequest) -> CoursePlanResponse:
+    try:
+        return await chat_service.generate_course_plan(request)
+    except ModelUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post(
+    "/api/v1/course-chapter",
+    response_model=ChapterGenerationResponse,
+    response_model_by_alias=True,
+    tags=["course-generation"],
+)
+async def course_chapter(request: ChapterGenerationRequest) -> ChapterGenerationResponse:
+    try:
+        return await chat_service.generate_chapter(request)
+    except ModelUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post(
+    "/api/v1/course-chapter/review",
+    response_model=ChapterReviewResponse,
+    response_model_by_alias=True,
+    tags=["course-generation"],
+)
+async def course_chapter_review(request: ChapterReviewRequest) -> ChapterReviewResponse:
+    try:
+        return await chat_service.review_chapter(request)
     except ModelUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
