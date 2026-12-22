@@ -23,7 +23,8 @@ public interface IAiCourseOutlineGenerator
         CancellationToken cancellationToken);
 }
 
-public sealed class CourseOutlineProviderException(string message) : Exception(message);
+public sealed class CourseOutlineProviderException(string message, Exception? innerException = null)
+    : Exception(message, innerException);
 
 public sealed class OllamaCourseOutlineGenerator(HttpClient httpClient) : IAiCourseOutlineGenerator
 {
@@ -45,8 +46,8 @@ public sealed class OllamaCourseOutlineGenerator(HttpClient httpClient) : IAiCou
         catch (HttpRequestException exception)
         {
             throw new CourseOutlineProviderException(
-                "The local AI service is not reachable. Start the AI API and make sure Ollama is running.") 
-                { Source = exception.Source };
+                "The local AI service is not reachable. Start the AI API and make sure Ollama is running.",
+                exception);
         }
         catch (TaskCanceledException)
         {
