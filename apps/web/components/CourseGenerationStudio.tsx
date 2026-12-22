@@ -64,6 +64,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [generated, setGenerated] = useState<GeneratedChapter | null>(null);
   const [review, setReview] = useState<ChapterReview | null>(null);
   const [batchReviewSummaries, setBatchReviewSummaries] = useState<string[]>([]);
+  const [batchProgress, setBatchProgress] = useState<{ completed: number; total: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
@@ -96,7 +97,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setStage("Course Planner Agent is designing the index…"); setError(""); setNotice("");
-    setPlan(null); setGenerated(null); setReview(null);
+    setPlan(null); setGenerated(null); setReview(null); setBatchProgress(null); setBatchReviewSummaries([]);
     const combinedSource = sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim();
     try {
       const result = await request<CoursePlan>(`${COURSE_API}/${courseId}/ai/plan`, tenantId, "POST", {
@@ -113,6 +114,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     if (!plan) return;
     setBusy(true); setError(""); setNotice("");
     let savedCount = 0;
+    setBatchProgress({ completed: 0, total: plan.chapters.length - selectedChapter });
     const summaries: string[] = [];
     try {
       for (let index = selectedChapter; index < plan.chapters.length; index += 1) {
@@ -137,6 +139,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           await request(base + `/chapters/${saved.id}/lessons`, tenantId, "POST", lesson);
         }
         savedCount += 1;
+        setBatchProgress({ completed: savedCount, total: plan.chapters.length - selectedChapter });
       }
       setBatchReviewSummaries(summaries);
       setNotice(`Generated, quality-checked and saved ${savedCount} chapter(s) as drafts. Review all chapters and lessons in Course structure before publishing.`);
