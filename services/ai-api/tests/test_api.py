@@ -1,13 +1,13 @@
+from fastapi.testclient import TestClient
+
+from app.main import app, chat_service
 from app.schemas import (
-    AvailableModelsResponse,
     AvailableModel,
+    AvailableModelsResponse,
     ChapterGenerationResponse,
     CoursePlanResponse,
     PlannedChapter,
 )
-from fastapi.testclient import TestClient
-
-from app.main import app, chat_service
 
 client = TestClient(app)
 
