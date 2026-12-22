@@ -96,7 +96,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     setPlan(null); setGenerated(null); setReview(null);
     try {
       const result = await request<CoursePlan>(`${COURSE_API}/${courseId}/ai/plan`, tenantId, "POST", {
-        subject, sourceMode, sourceText, targetAudience: audience, teachingLanguage: language, model,
+        subject, sourceMode, sourceText: sourceText.trim() || subject.trim(), targetAudience: audience, teachingLanguage: language, model,
       });
       setPlan(result); setSelectedChapter(0);
       setNotice("Course index generated. Review and edit its chapters before generating lessons.");
@@ -287,10 +287,10 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         }}/>
       </label>}
       <label>{sourceMode === "topic" ? "Topic or course brief" : "Notes / syllabus / source material"}
-        <textarea value={sourceText} onChange={event => setSourceText(event.target.value)} rows={6} maxLength={40000} placeholder={sourceMode === "topic" ? "Example: Design a beginner-to-intermediate Python course with practical projects…" : "Paste your notes, syllabus, or study material here…"} required disabled={busy}/>
+        <textarea value={sourceText} onChange={event => setSourceText(event.target.value)} rows={6} maxLength={40000} placeholder={sourceMode === "topic" ? "Optional: add a course brief, learning goals, or leave blank if Subject is filled above." : "Paste your notes, syllabus, or study material here…"} required={sourceMode !== "topic"} disabled={busy}/>
         <small>{sourceHint} For this first version, paste text or extracted notes here; direct PDF/DOCX/PPTX file ingestion will be connected to the document knowledge pipeline.</small>
       </label>
-      <button className="ts-primary" type="submit" disabled={busy || !model || !sourceText.trim()}>{busy && stage.startsWith("Course Planner") ? "Planning…" : "Generate course index →"}</button>
+      <button className="ts-primary" type="submit" disabled={busy || !model || (!sourceText.trim() && !(sourceMode === "topic" && subject.trim()))}>{busy && stage.startsWith("Course Planner") ? "Planning…" : "Generate course index →"}</button>
     </form>
 
     {stage && <p className="ts-ai-progress" role="status">{stage}</p>}
