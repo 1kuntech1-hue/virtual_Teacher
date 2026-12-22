@@ -13,6 +13,7 @@ type Chapter = { id: string; title: string; description: string; sequence: numbe
 type Lesson = { id: string; title: string; description: string; content: string; contentType: string; sequence: number; durationMinutes: number | null; isPublished: boolean };
 type Me = { email?: string; displayName?: string; role?: string };
 type Tab = "overview" | "courses" | "builder" | "virtual-teacher";
+type BuilderMode = "choose" | "manual" | "ai";
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
 const COURSES = "/api/v1/tenant/teacher/courses";
 
@@ -50,6 +51,7 @@ export default function TeacherDashboard() {
   const [selectedChapterId, setSelectedChapterId] = useState("");
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [tab, setTab] = useState<Tab>("overview");
+  const [builderMode, setBuilderMode] = useState<BuilderMode>("choose");
   const [search, setSearch] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
   const [courseDescription, setCourseDescription] = useState("");
@@ -131,6 +133,7 @@ export default function TeacherDashboard() {
 
   async function chooseCourse(id: string) {
     if (!tenant) return;
+    setBuilderMode("choose");
     setSelectedCourseId(id); setSelectedChapterId(""); setChapters([]); setLessons([]); setError("");
     if (id) {
       try { await loadContent(id, tenant.id); }
@@ -254,17 +257,30 @@ export default function TeacherDashboard() {
     {tab === "builder" && <section className="ts-page">
       <div className="ts-section-heading"><div><p className="ts-kicker">DESIGN YOUR LEARNING EXPERIENCE</p><h2>Course builder</h2><p>You control the title, structure, lesson content and publishing decisions.</p></div><select className="ts-course-select" value={selectedCourseId} onChange={e => void chooseCourse(e.target.value)}><option value="">Choose one of my courses</option>{courses.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></div>
       {!selectedCourse ? <div className="ts-empty"><h3>Choose a course or create one</h3><p>There is no institution-assigned course requirement. Start your own course whenever you are ready.</p><button className="ts-primary" onClick={() => setTab("courses")}>Create course</button></div> : <>
+        {builderMode === "choose" && <div className="ts-build-mode">
+          <div className="ts-build-mode-head"><span className={selectedCourse.status === "Published" ? "ts-status published" : "ts-status"}>{selectedCourse.status}</span><h3>{selectedCourse.title}</h3><p>How would you like to build this course?</p></div>
+          <div className="ts-build-mode-grid">
+            <button type="button" onClick={() => setBuilderMode("manual")}><span>01</span><strong>Manual course builder</strong><small>Create and manage chapters and lessons yourself.</small><em>Open manual workspace →</em></button>
+            <button type="button" onClick={() => setBuilderMode("ai")}><span>02</span><strong>AI course generator</strong><small>Use your topic, notes or syllabus to create an editable course index and detailed lesson drafts with your local Ollama models.</small><em>Open AI workspace →</em></button>
+          </div>
+        </div>}
+        {builderMode === "manual" && <>
+        <button type="button" className="ts-text-button" onClick={() => setBuilderMode("choose")}>← Change course-building mode</button>
         <div className="ts-builder-head"><div><span className={selectedCourse.status === "Published" ? "ts-status published" : "ts-status"}>{selectedCourse.status}</span><h3>Course settings</h3><form className="ts-course-settings" onSubmit={saveCourseDetails}><label>Course title<input value={selectedCourse.title} onChange={e => setCourses(rows => rows.map(x => x.id === selectedCourse.id ? { ...x, title: e.target.value } : x))} required maxLength={160} disabled={selectedCourse.status !== "Draft"}/></label><label>Course description<textarea value={selectedCourse.description} onChange={e => setCourses(rows => rows.map(x => x.id === selectedCourse.id ? { ...x, description: e.target.value } : x))} rows={2} maxLength={4000} disabled={selectedCourse.status !== "Draft"}/></label>{selectedCourse.status === "Draft" && <button disabled={busy}>Save course details</button>}</form></div>{selectedCourse.status === "Draft" && <button className="ts-primary" disabled={busy} onClick={() => void publishCourse()}>Publish course</button>}</div>
         <div className="ts-builder-grid">
           <div className="ts-builder-panel"><div className="ts-section-heading"><h3>Course structure</h3><span>{chapters.length} chapters</span></div>{chapters.map(chapter => <button key={chapter.id} className={selectedChapterId === chapter.id ? "ts-chapter active" : "ts-chapter"} onClick={() => { setSelectedChapterId(chapter.id); if (tenant) void api<Lesson[]>(`${contentBase}/chapters/${chapter.id}/lessons`, tenant.id).then(setLessons).catch(e => setError(e.message)); }}><span>{chapter.sequence}</span><strong>{chapter.title}</strong></button>)}<form className="ts-inline-form" onSubmit={createChapter}><h4>Add a chapter</h4><input value={chapterTitle} onChange={e => setChapterTitle(e.target.value)} placeholder="Chapter name" required/><input value={chapterDescription} onChange={e => setChapterDescription(e.target.value)} placeholder="Short description (optional)"/><button disabled={busy}>＋ Add chapter</button></form></div>
           <div className="ts-builder-panel"><div className="ts-section-heading"><div><h3>{selectedChapter?.title || "Choose a chapter"}</h3><span>{lessons.length} lessons</span></div></div>{selectedChapter && <><div className="ts-lesson-list">{lessons.map(lesson => <article className="ts-lesson" key={lesson.id}><div><strong>{lesson.title}</strong><p>{lesson.description || "No description"} · {lesson.durationMinutes ?? 10} min</p><span>{lesson.isPublished ? "Visible to students" : "Draft"}</span></div><button onClick={() => startEditLesson(lesson)}>Edit</button><button disabled={busy || selectedCourse.status !== "Published"} onClick={() => void toggleLesson(lesson)}>{lesson.isPublished ? "Hide" : "Publish"}</button></article>)}</div><form className="ts-inline-form ts-lesson-form" onSubmit={saveLesson}><h4>{editingLessonId ? "Edit lesson" : "Create a lesson"}</h4><input value={lessonTitle} onChange={e => setLessonTitle(e.target.value)} placeholder="Lesson title" required/><input value={lessonDescription} onChange={e => setLessonDescription(e.target.value)} placeholder="Short lesson summary"/><textarea value={lessonContent} onChange={e => setLessonContent(e.target.value)} rows={8} placeholder="Write the lesson explanation, examples, activities and recap…"/><label>Duration in minutes<input type="number" min="0" max="600" value={lessonDuration} onChange={e => setLessonDuration(e.target.value)}/></label><div><button disabled={busy}>{editingLessonId ? "Save lesson" : "Add lesson"}</button>{editingLessonId && <button type="button" className="ts-secondary" onClick={() => { setEditingLessonId(""); setLessonTitle(""); setLessonDescription(""); setLessonContent(""); }}>Cancel</button>}</div></form></>}</div>
         </div>
-        <CourseGenerationStudio
-          courseId={selectedCourseId}
-          tenantId={tenant.id}
-          courseTitle={selectedCourse.title}
-          onSaved={() => { void loadContent(selectedCourseId, tenant.id); }}
-        />
+        </>}
+        {builderMode === "ai" && <div className="ts-ai-workspace">
+          <button type="button" className="ts-text-button" onClick={() => setBuilderMode("choose")}>← Back to course-building choices</button>
+          <CourseGenerationStudio
+            courseId={selectedCourseId}
+            tenantId={tenant.id}
+            courseTitle={selectedCourse.title}
+            onSaved={() => { void loadContent(selectedCourseId, tenant.id); }}
+          />
+        </div>}
       </>}
     </section>}
 
