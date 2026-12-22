@@ -64,9 +64,19 @@ public sealed class OllamaCourseOutlineGenerator(HttpClient httpClient) : IAiCou
                     $"Ollama could not generate this course ({(int)response.StatusCode}). {detail}");
             }
 
-            var result = await response.Content.ReadFromJsonAsync<AiCourseOutlineResponse>(
-                JsonOptions, cancellationToken);
-            if (result is null || result.Chapters.Count == 0)
+            AiCourseOutlineResponse? result;
+            try
+            {
+                result = await response.Content.ReadFromJsonAsync<AiCourseOutlineResponse>(
+                    JsonOptions, cancellationToken);
+            }
+            catch (JsonException exception)
+            {
+                throw new CourseOutlineProviderException(
+                    "The local AI service returned invalid course data. Please try again.", exception);
+            }
+
+            if (result is null || result.Chapters is null || result.Chapters.Count == 0)
                 throw new CourseOutlineProviderException(
                     "The local AI service returned an empty course outline. Please try again.");
 
