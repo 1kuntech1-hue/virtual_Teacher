@@ -279,8 +279,6 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           <div className="ts-ai-actions"><button type="button" className="ts-primary" onClick={() => void generateChapter()} disabled={busy}>{busy && stage.startsWith("Lesson Teacher") ? "Generating…" : `Generate Chapter ${currentChapter.sequence}`}</button><button type="button" className="ts-secondary" onClick={() => setSelectedChapter(index => Math.min(index + 1, plan.chapters.length - 1))} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Next chapter →</button></div>
         </div>}
       </div>
-    </div>}
-
       <button type="button" className="ts-secondary" onClick={() => void generateRemainingChapters()} disabled={busy}>Generate remaining chapters sequentially as drafts</button>
     </div>}
 
