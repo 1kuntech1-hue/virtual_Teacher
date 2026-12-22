@@ -400,15 +400,15 @@ teacherCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
 teacherCourses.MapPost("/{courseId:guid}/outline-preview", CourseOutlineGenerationEndpoints.Preview)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPost("/{courseId:guid}/ai-outline-preview", CourseOutlineGenerationEndpoints.PreviewWithAi)
-    .RequireRateLimiting("auth").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+    .RequireRateLimiting("ai-generation").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapGet("/ai/models", TeacherAiWorkflowEndpoints.ListModels)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPost("/{courseId:guid}/ai/plan", TeacherAiWorkflowEndpoints.PlanCourse)
-    .RequireRateLimiting("auth").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+    .RequireRateLimiting("ai-generation").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPost("/{courseId:guid}/ai/chapter", TeacherAiWorkflowEndpoints.GenerateChapter)
-    .RequireRateLimiting("auth").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+    .RequireRateLimiting("ai-generation").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPost("/{courseId:guid}/ai/chapter/review", TeacherAiWorkflowEndpoints.ReviewChapter)
-    .RequireRateLimiting("auth").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+    .RequireRateLimiting("ai-generation").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 
 var studentCourses = api.MapGroup("/tenant/student/courses");
 studentCourses.MapGet("", LmsCourseEndpoints.ListCourses)
