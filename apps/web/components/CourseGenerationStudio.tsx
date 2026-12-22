@@ -62,6 +62,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [selectedChapter, setSelectedChapter] = useState(0);
   const [generated, setGenerated] = useState<GeneratedChapter | null>(null);
   const [review, setReview] = useState<ChapterReview | null>(null);
+  const [batchReviewSummaries, setBatchReviewSummaries] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState("");
   const [error, setError] = useState("");
@@ -313,6 +314,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       </div>
       <button type="button" className="ts-secondary" onClick={() => void generateRemainingChapters()} disabled={busy}>Generate remaining chapters sequentially as drafts</button>
     </div>}
+
+    {batchReviewSummaries.length > 0 && <div className="ts-ai-review"><p className="ts-kicker">BATCH QUALITY REVIEW</p><h4>Reviewer Agent summaries</h4><ul>{batchReviewSummaries.map((summary, index) => <li key={index}>{summary}</li>)}</ul></div>}
 
     {generated && <div className="ts-ai-generated">
       <div className="ts-ai-plan-head"><div><p className="ts-kicker">3. CHAPTER DRAFT</p><h4>{generated.title}</h4><p>Edit lesson titles and content before saving.</p></div><span>{generated.lessons.length} lessons</span></div>
