@@ -55,6 +55,19 @@ public sealed class TestWebApplicationFactory : WebApplicationFactory<Program>
         await db.Database.EnsureCreatedAsync();
         // EnsureCreated does not add tables to an existing test database.
         await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS TeacherCoursePlans (
+                Id CHAR(36) NOT NULL PRIMARY KEY,
+                TenantId CHAR(36) NOT NULL,
+                CourseId CHAR(36) NOT NULL,
+                PlanJson LONGTEXT NOT NULL,
+                UpdatedAtUtc DATETIME(6) NOT NULL,
+                UNIQUE INDEX IX_TeacherCoursePlans_TenantId_CourseId (TenantId, CourseId),
+                CONSTRAINT FK_TeacherCoursePlans_Courses_TenantId_CourseId
+                    FOREIGN KEY (TenantId, CourseId) REFERENCES Courses (TenantId, Id) ON DELETE CASCADE
+            ) CHARACTER SET utf8mb4;
+            """);
+
+        await db.Database.ExecuteSqlRawAsync("""
             CREATE TABLE IF NOT EXISTS OnlineCourseEnrollments (
                 Id CHAR(36) NOT NULL PRIMARY KEY,
                 TenantId CHAR(36) NOT NULL,
