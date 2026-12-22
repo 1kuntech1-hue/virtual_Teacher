@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
 type Model = { name: string; size?: number; parameterSize?: string; quantizationLevel?: string };
@@ -69,7 +69,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  async function loadModels() {
+  const loadModels = useCallback(async () => {
     setModelStatus("Checking local Ollama models…");
     try {
       const result = await request<{ models: Model[] }>(COURSE_API + "/ai/models", tenantId);
@@ -82,9 +82,9 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       setModel("");
       setModelStatus(cause instanceof Error ? cause.message : "Could not connect to the local AI service.");
     }
-  }
+  }, [tenantId]);
 
-  useEffect(() => { void loadModels(); }, [tenantId]);
+  useEffect(() => { void loadModels(); }, [loadModels]);
 
   const currentChapter = plan?.chapters[selectedChapter] ?? null;
   const sourceHint = useMemo(() => {
@@ -159,7 +159,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         chapterSequence: currentChapter.sequence,
         courseContext: JSON.stringify(plan),
         sourceMode,
-        sourceText: sourceText.trim() || subject.trim() || plan.subject,
+        sourceText: [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim() || plan.subject,
         targetAudience: audience,
         teachingLanguage: language,
         model,
