@@ -56,6 +56,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [sourceMode, setSourceMode] = useState<"topic" | "notes" | "hybrid">("topic");
   const [subject, setSubject] = useState("");
   const [sourceText, setSourceText] = useState("");
+  const [outlineText, setOutlineText] = useState("");
   const [audience, setAudience] = useState("Beginner learners");
   const [language, setLanguage] = useState("English");
   const [plan, setPlan] = useState<CoursePlan | null>(null);
@@ -68,21 +69,22 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    void request<{ models: Model[] }>(COURSE_API + "/ai/models", tenantId)
-      .then(result => {
-        if (cancelled) return;
-        setModels(result.models);
-        const preferred = result.models.find(item => item.name === "gemma3:4b") ?? result.models[0];
-        if (preferred) setModel(preferred.name);
-        setModelStatus(result.models.length ? `${result.models.length} installed Ollama model(s) found` : "No Ollama models found");
-      })
-      .catch(cause => {
-        if (!cancelled) setModelStatus(cause instanceof Error ? cause.message : "Could not connect to Ollama");
-      });
-    return () => { cancelled = true; };
-  }, [tenantId]);
+  async function loadModels() {
+    setModelStatus("Checking local Ollama models…");
+    try {
+      const result = await request<{ models: Model[] }>(COURSE_API + "/ai/models", tenantId);
+      setModels(result.models);
+      const preferred = result.models.find(item => item.name === "gemma3:4b") ?? result.models[0];
+      if (preferred) setModel(preferred.name);
+      setModelStatus(result.models.length ? `${result.models.length} installed Ollama model(s) found` : "Ollama is reachable, but no text-generation models were found.");
+    } catch (cause) {
+      setModels([]);
+      setModel("");
+      setModelStatus(cause instanceof Error ? cause.message : "Could not connect to the local AI service.");
+    }
+  }
+
+  useEffect(() => { void loadModels(); }, [tenantId]);
 
   const currentChapter = plan?.chapters[selectedChapter] ?? null;
   const sourceHint = useMemo(() => {
@@ -95,9 +97,10 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     event.preventDefault();
     setBusy(true); setStage("Course Planner Agent is designing the index…"); setError(""); setNotice("");
     setPlan(null); setGenerated(null); setReview(null);
+    const combinedSource = [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim();
     try {
       const result = await request<CoursePlan>(`${COURSE_API}/${courseId}/ai/plan`, tenantId, "POST", {
-        subject, sourceMode, sourceText: sourceText.trim() || subject.trim(), targetAudience: audience, teachingLanguage: language, model,
+        subject, sourceMode, sourceText: combinedSource, targetAudience: audience, teachingLanguage: language, model,
       });
       setPlan(result); setSelectedChapter(0);
       setNotice("Course index generated. Review and edit its chapters before generating lessons.");
@@ -117,7 +120,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         setStage(`Generating Chapter ${planned.sequence} of ${plan.chapters.length}: ${planned.title}`);
         const result = await request<{ chapter: GeneratedChapter }>(`${COURSE_API}/${courseId}/ai/chapter`, tenantId, "POST", {
           subject: plan.subject, chapterTitle: planned.title, chapterDescription: planned.description,
-          chapterSequence: planned.sequence, courseContext: JSON.stringify(plan), sourceMode, sourceText: sourceText.trim() || subject.trim() || plan.subject,
+          chapterSequence: planned.sequence, courseContext: JSON.stringify(plan), sourceMode, sourceText: [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim() || plan.subject,
           targetAudience: audience, teachingLanguage: language, model,
         });
         setStage(`Quality Reviewer Agent checking Chapter ${planned.sequence}…`);
@@ -261,7 +264,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         <select value={model} onChange={event => setModel(event.target.value)} disabled={!models.length || busy}>
           {models.length ? models.map(item => <option key={item.name} value={item.name}>{item.name}{item.parameterSize ? ` · ${item.parameterSize}` : ""}{item.size ? ` · ${sizeLabel(item.size)}` : ""}</option>) : <option value="">No models available</option>}
         </select>
-        <small>{modelStatus}. Only models already installed in Ollama are listed.</small>
+        <small>{modelStatus} Only models already installed in Ollama are listed.</small>
+        <button type="button" className="ts-secondary" onClick={() => void loadModels()} disabled={busy}>↻ Retry model connection</button>
       </label>
       <label>Teaching language
         <select value={language} onChange={event => setLanguage(event.target.value)} disabled={busy}>
@@ -280,7 +284,11 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         <button type="button" className={sourceMode === "notes" ? "selected" : ""} onClick={() => setSourceMode("notes")} disabled={busy}><strong>My notes</strong><span>Use your notes or syllabus as the primary source.</span></button>
         <button type="button" className={sourceMode === "hybrid" ? "selected" : ""} onClick={() => setSourceMode("hybrid")} disabled={busy}><strong>Notes + AI</strong><span>Combine your material with supporting knowledge.</span></button>
       </div>
-      <label>Subject (optional)<input value={subject} onChange={event => setSubject(event.target.value)} placeholder="e.g. Python Programming, Class 10 Mathematics" maxLength={100} disabled={busy}/></label>
+      <label>{sourceMode === "topic" ? "Topic name" : "Subject or course topic"}<input value={subject} onChange={event => setSubject(event.target.value)} placeholder="e.g. Generative AI, Python Programming, Class 10 Mathematics" maxLength={100} disabled={busy} required={sourceMode === "topic"}/></label>
+      {sourceMode !== "topic" && <label>Existing course structure (optional)
+        <textarea value={outlineText} onChange={event => setOutlineText(event.target.value)} rows={5} maxLength={20000} placeholder={"Paste your existing chapter-wise structure here, for example:\n1. Introduction to Generative AI\n2. Large Language Models\n3. Prompt Engineering\n4. RAG and AI Agents"} disabled={busy}/>
+        <small>Use this when you already have chapter names or a syllabus outline. The AI will organise and refine it into an editable course index.</small>
+      </label>}
       {sourceMode !== "topic" && <label className="ts-ai-file">Upload text notes (.txt or .md)
         <input type="file" accept=".txt,.md,text/plain,text/markdown" disabled={busy} onChange={async (event: ChangeEvent<HTMLInputElement>) => {
           const file = event.target.files?.[0];
@@ -290,11 +298,11 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           setNotice(text.length > 40000 ? "File text was limited to the 40,000 character input maximum." : `Loaded ${file.name} into the notes field.`);
         }}/>
       </label>}
-      <label>{sourceMode === "topic" ? "Topic or course brief" : "Notes / syllabus / source material"}
-        <textarea value={sourceText} onChange={event => setSourceText(event.target.value)} rows={6} maxLength={40000} placeholder={sourceMode === "topic" ? "Optional: add a course brief, learning goals, or leave blank if Subject is filled above." : "Paste your notes, syllabus, or study material here…"} required={sourceMode !== "topic"} disabled={busy}/>
-        <small>{sourceHint} For this first version, paste text or extracted notes here; direct PDF/DOCX/PPTX file ingestion will be connected to the document knowledge pipeline.</small>
+      <label>{sourceMode === "topic" ? "Additional course brief (optional)" : "Detailed notes / syllabus / source material"}
+        <textarea value={sourceText} onChange={event => setSourceText(event.target.value)} rows={6} maxLength={40000} placeholder={sourceMode === "topic" ? "Optional: add learning goals, target skills or other course instructions." : "Paste detailed notes, syllabus, textbook extracts or study material here…"} required={sourceMode !== "topic" && !outlineText.trim()} disabled={busy}/>
+        <small>{sourceHint} You can provide a chapter outline, detailed notes, or both. Current file upload supports .txt and .md; PDF/DOCX/PPTX ingestion is not implemented yet.</small>
       </label>
-      <button className="ts-primary" type="submit" disabled={busy || !model || (!sourceText.trim() && !(sourceMode === "topic" && subject.trim()))}>{busy && stage.startsWith("Course Planner") ? "Planning…" : "Generate course index →"}</button>
+      <button className="ts-primary" type="submit" disabled={busy || !model || !subject.trim() || (sourceMode !== "topic" && !sourceText.trim() && !outlineText.trim())}>{busy && stage.startsWith("Course Planner") ? "Planning…" : "Generate course index →"}</button>
     </form>
 
     {stage && <p className="ts-ai-progress" role="status">{stage}</p>}
