@@ -1057,3 +1057,60 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 @media(max-width:520px){.superadmin-metrics{grid-template-columns:1fr}.superadmin-detail-backdrop{padding:8px}.superadmin-detail-modal{padding:14px}}
 
 .teacher-studio[data-theme="dark"] .ts-outline label{color:#c3d0e2}.teacher-studio[data-theme="dark"] .ts-outline select{background:#1b2a40;border-color:#40536d;color:#e4ebf5}
+
+
+/* Staged AI course generation studio */
+.ts-ai-studio{display:grid;gap:20px;margin-top:24px;padding:24px;border:1px solid #d9e2ec;border-radius:18px;background:#fff;color:#172b4d}
+.ts-ai-heading,.ts-ai-plan-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.ts-ai-heading h3,.ts-ai-plan-head h4{margin:4px 0 8px;font-size:22px}
+.ts-ai-heading p,.ts-ai-plan-head p{margin:0;color:#64748b;line-height:1.55}
+.ts-ai-local{flex:none;padding:7px 10px;border-radius:999px;background:#e8f7ef;color:#167344;font-size:11px;font-weight:800;letter-spacing:.06em}
+.ts-ai-config{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:16px;border-radius:14px;background:#f7f9fc}
+.ts-ai-config label,.ts-ai-source label,.ts-ai-chapter-editor label,.ts-ai-generated-lesson label{display:grid;gap:7px;color:#334155;font-size:13px;font-weight:700}
+.ts-ai-config input,.ts-ai-config select,.ts-ai-source input,.ts-ai-source select,.ts-ai-source textarea,.ts-ai-chapter-editor input,.ts-ai-chapter-editor textarea,.ts-ai-generated-lesson input,.ts-ai-generated-lesson textarea{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:9px;padding:10px 12px;background:#fff;color:#172b4d;font:inherit}
+.ts-ai-config small,.ts-ai-source small,.ts-ai-review small{color:#64748b;font-size:12px;font-weight:400;line-height:1.5}
+.ts-ai-source{display:grid;gap:14px}
+.ts-ai-source h4{margin:0;font-size:17px}
+.ts-ai-source-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ts-ai-source-options button{display:grid;gap:7px;text-align:left;padding:14px;border:1px solid #dbe3ed;border-radius:12px;background:#fff;color:#172b4d;cursor:pointer}
+.ts-ai-source-options button strong{font-size:14px}
+.ts-ai-source-options button span{color:#64748b;font-size:12px;line-height:1.45}
+.ts-ai-source-options button.selected{border-color:#2563eb;background:#eff6ff;box-shadow:inset 0 0 0 1px #2563eb}
+.ts-ai-source>button{justify-self:start}
+.ts-ai-progress{padding:12px 14px;border-radius:10px;background:#eff6ff;color:#1d4ed8;font-weight:650}
+.ts-ai-plan,.ts-ai-generated,.ts-ai-review{display:grid;gap:16px;padding:18px;border:1px solid #dbe3ed;border-radius:14px;background:#fbfdff}
+.ts-ai-plan-head>span{flex:none;padding:7px 10px;border-radius:999px;background:#eef2ff;color:#4338ca;font-size:12px;font-weight:750}
+.ts-ai-outcomes{padding:12px 14px;border-radius:10px;background:#f1f5f9}
+.ts-ai-outcomes ul,.ts-ai-chapter-editor ul{margin:8px 0 0;padding-left:20px;color:#475569;line-height:1.6}
+.ts-ai-chapter-layout{display:grid;grid-template-columns:minmax(190px,260px) minmax(0,1fr);gap:16px}
+.ts-ai-chapter-nav{display:grid;align-content:start;gap:7px}
+.ts-ai-chapter-nav button{display:flex;align-items:center;gap:10px;text-align:left;padding:10px;border:1px solid #dbe3ed;border-radius:9px;background:#fff;color:#334155;cursor:pointer}
+.ts-ai-chapter-nav button.active{border-color:#2563eb;background:#eff6ff;color:#1d4ed8}
+.ts-ai-chapter-nav button span{display:grid;place-items:center;flex:none;width:25px;height:25px;border-radius:50%;background:#e2e8f0;font-size:12px;font-weight:800}
+.ts-ai-chapter-nav button strong{font-size:12px;line-height:1.4}
+.ts-ai-chapter-editor{display:grid;align-content:start;gap:12px;padding:16px;border:1px solid #e2e8f0;border-radius:12px;background:#fff}
+.ts-ai-chapter-editor>strong{font-size:13px}
+.ts-ai-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.ts-ai-generated-lesson{display:grid;gap:12px;padding:14px;border:1px solid #e2e8f0;border-radius:12px;background:#fff}
+.ts-ai-review{background:#f8fafc}
+.ts-ai-review h4{margin:0}
+.ts-ai-review>p{margin:0;color:#475569;line-height:1.55}
+.ts-ai-review-ready,.ts-ai-review-check{display:inline-flex;width:max-content;padding:7px 10px;border-radius:999px;background:#e8f7ef;color:#167344;font-size:12px;font-weight:750}
+.ts-ai-review-check{background:#fff7ed;color:#9a3412}
+.ts-ai-review ul{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.ts-ai-review li{padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff}
+.ts-ai-review li p{margin:6px 0;color:#475569}
+.ts-ai-review li small{display:block}
+.ts-ai-review .severity-critical{color:#b91c1c}
+.ts-ai-review .severity-warning{color:#b45309}
+.ts-ai-review .severity-info{color:#0369a1}
+.teacher-studio[data-theme="dark"] .ts-ai-studio{background:#172033;color:#e5edf8;border-color:#334155}
+.teacher-studio[data-theme="dark"] .ts-ai-heading p,.teacher-studio[data-theme="dark"] .ts-ai-plan-head p,.teacher-studio[data-theme="dark"] .ts-ai-config small,.teacher-studio[data-theme="dark"] .ts-ai-source small{color:#a9b8cc}
+.teacher-studio[data-theme="dark"] .ts-ai-config,.teacher-studio[data-theme="dark"] .ts-ai-plan,.teacher-studio[data-theme="dark"] .ts-ai-generated,.teacher-studio[data-theme="dark"] .ts-ai-review{background:#1e293b;border-color:#475569}
+.teacher-studio[data-theme="dark"] .ts-ai-config label,.teacher-studio[data-theme="dark"] .ts-ai-source label,.teacher-studio[data-theme="dark"] .ts-ai-chapter-editor label,.teacher-studio[data-theme="dark"] .ts-ai-generated-lesson label{color:#dbeafe}
+.teacher-studio[data-theme="dark"] .ts-ai-config input,.teacher-studio[data-theme="dark"] .ts-ai-config select,.teacher-studio[data-theme="dark"] .ts-ai-source input,.teacher-studio[data-theme="dark"] .ts-ai-source select,.teacher-studio[data-theme="dark"] .ts-ai-source textarea,.teacher-studio[data-theme="dark"] .ts-ai-chapter-editor input,.teacher-studio[data-theme="dark"] .ts-ai-chapter-editor textarea,.teacher-studio[data-theme="dark"] .ts-ai-generated-lesson input,.teacher-studio[data-theme="dark"] .ts-ai-generated-lesson textarea{background:#0f172a;color:#e5edf8;border-color:#475569}
+.teacher-studio[data-theme="dark"] .ts-ai-source-options button,.teacher-studio[data-theme="dark"] .ts-ai-chapter-nav button,.teacher-studio[data-theme="dark"] .ts-ai-chapter-editor,.teacher-studio[data-theme="dark"] .ts-ai-generated-lesson,.teacher-studio[data-theme="dark"] .ts-ai-review li{background:#0f172a;color:#e5edf8;border-color:#475569}
+.teacher-studio[data-theme="dark"] .ts-ai-source-options button.selected,.teacher-studio[data-theme="dark"] .ts-ai-chapter-nav button.active{background:#172554;border-color:#60a5fa;color:#dbeafe}
+.teacher-studio[data-theme="dark"] .ts-ai-source-options button span,.teacher-studio[data-theme="dark"] .ts-ai-outcomes ul,.teacher-studio[data-theme="dark"] .ts-ai-chapter-editor ul,.teacher-studio[data-theme="dark"] .ts-ai-review>p,.teacher-studio[data-theme="dark"] .ts-ai-review li p{color:#a9b8cc}
+.teacher-studio[data-theme="dark"] .ts-ai-outcomes{background:#0f172a}
+@media(max-width:760px){.ts-ai-config,.ts-ai-source-options{grid-template-columns:1fr}.ts-ai-chapter-layout{grid-template-columns:1fr}.ts-ai-heading,.ts-ai-plan-head{flex-direction:column}}
