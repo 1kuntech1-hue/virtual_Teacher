@@ -11,6 +11,7 @@ type Tenant = { id: string; name: string; role: string };
 type Course = { id: string; title: string; description: string; status: string; canManage?: boolean };
 type Chapter = { id: string; title: string; description: string; sequence: number };
 type Lesson = { id: string; title: string; description: string; content: string; contentType: string; sequence: number; durationMinutes: number | null; isPublished: boolean };
+type SavedCoursePlan = { plan?: { courseTitle?: string; overview?: string; learningOutcomes?: string[]; chapters?: { title: string; description: string; learningObjectives: string[]; sequence: number }[] } };
 type Me = { email?: string; displayName?: string; role?: string };
 type Tab = "overview" | "courses" | "builder" | "virtual-teacher";
 type BuilderMode = "choose" | "manual" | "ai-guided" | "ai-full";
@@ -51,6 +52,7 @@ export default function TeacherDashboard() {
   const [selectedChapterId, setSelectedChapterId] = useState("");
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [readerLessons, setReaderLessons] = useState<Record<string, Lesson[]>>({});
+  const [savedCoursePlan, setSavedCoursePlan] = useState<SavedCoursePlan | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [builderMode, setBuilderMode] = useState<BuilderMode>("choose");
   const [search, setSearch] = useState("");
@@ -101,6 +103,8 @@ export default function TeacherDashboard() {
     const base = `${COURSES}/${courseId}/content`;
     const rows = await api<Chapter[]>(base + "/chapters", tenantId);
     setChapters(rows);
+    const savedPlan = await api<SavedCoursePlan>(`${COURSES}/${courseId}/ai/plan-draft`, tenantId).catch(() => null);
+    setSavedCoursePlan(savedPlan);
     const first = rows[0]?.id ?? "";
     setSelectedChapterId(first);
     const lessonEntries = await Promise.all(rows.map(async chapter => [chapter.id, await api<Lesson[]>(base + `/chapters/${chapter.id}/lessons`, tenantId)] as const));
@@ -297,7 +301,7 @@ export default function TeacherDashboard() {
               {lesson.description && <p>{lesson.description}</p>}
               <div className="ts-reader-content">{lesson.content || "Lesson content has not been added yet."}</div>
             </section>) : <p className="ts-reader-empty">No lessons saved in this chapter yet.</p>}
-          </article>) : <p className="ts-reader-empty">No chapters saved yet. Choose a building mode below to start creating your course.</p>}
+          </article>) : {savedCoursePlan?.plan?.chapters?.length ? <section className="ts-reader-index"><p className="ts-kicker">SAVED COURSE INDEX · AI DRAFT</p><h4>{savedCoursePlan.plan.courseTitle || selectedCourse.title}</h4><p>{savedCoursePlan.plan.overview}</p>{savedCoursePlan.plan.learningOutcomes?.length ? <><strong>Learning outcomes</strong><ul>{savedCoursePlan.plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></> : null}{savedCoursePlan.plan.chapters.map(chapter => <article key={chapter.sequence}><strong>{chapter.sequence}. {chapter.title}</strong><p>{chapter.description}</p>{chapter.learningObjectives?.length ? <ul>{chapter.learningObjectives.map((objective, i) => <li key={i}>{objective}</li>)}</ul> : null}</article>)}<button type="button" className="ts-primary" onClick={() => setBuilderMode("ai-full")}>Continue editing course index</button></section> : <p className="ts-reader-empty">No chapters or saved index yet. Choose a building mode below to start creating your course.</p>}}
         </section>}
         {builderMode === "choose" && <div className="ts-build-mode">
           <div className="ts-build-mode-head"><span className={selectedCourse.status === "Published" ? "ts-status published" : "ts-status"}>{selectedCourse.status}</span><h3>{selectedCourse.title}</h3><p>How would you like to build this course?</p></div>
