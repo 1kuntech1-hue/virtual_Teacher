@@ -211,6 +211,32 @@ export default function TeacherDashboard() {
     finally { setBusy(false); }
   }
 
+  async function changeCourseStatus(course: Course, action: "publish" | "unpublish" | "archive") {
+    if (!tenant) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api(`${COURSES}/${course.id}/${action}`, tenant.id, "POST", {});
+      const status = action === "publish" ? "Published" : action === "archive" ? "Archived" : "Draft";
+      setCourses(rows => rows.map(item => item.id === course.id ? { ...item, status } : item));
+      setNotice(action === "publish" ? "Course published." : action === "archive" ? "Course archived." : "Course unpublished and returned to drafts.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not update course status."); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteCourse(course: Course) {
+    if (!tenant || !window.confirm(`Delete "${course.title}"? This cannot be undone.`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api(`${COURSES}/${course.id}`, tenant.id, "DELETE");
+      setCourses(rows => rows.filter(item => item.id !== course.id));
+      if (selectedCourseId === course.id) {
+        setSelectedCourseId(""); setChapters([]); setLessons([]); setSelectedChapterId(""); setBuilderMode("choose");
+      }
+      setNotice(`"${course.title}" was deleted.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not delete course."); }
+    finally { setBusy(false); }
+  }
+
   async function toggleLesson(lesson: Lesson) {
     if (!tenant || !selectedChapterId || !selectedCourse) return;
     setBusy(true); setError(""); setNotice("");
@@ -250,7 +276,7 @@ export default function TeacherDashboard() {
     {tab === "courses" && <section className="ts-page">
       <div className="ts-section-heading"><div><p className="ts-kicker">INDEPENDENT COURSE CREATION</p><h2>My courses</h2><p>Create and manage courses that you own. Institution assignments are optional and do not limit your own work.</p></div></div>
       <div className="ts-section-heading"><div><p className="ts-kicker">COURSE LIBRARY</p><h2>All my courses ({courses.length})</h2></div><input className="ts-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search courses…"/></div>
-      {filteredCourses.length ? <div className="ts-course-grid">{filteredCourses.map(course => <button className="ts-course-card" key={course.id} onClick={() => { void chooseCourse(course.id); setTab("builder"); }}><span className={course.status === "Published" ? "ts-status published" : "ts-status"}>{course.status}</span><strong>{course.title}</strong><small>{course.description || "No description yet"}</small><em>Design course →</em></button>)}</div> : <div className="ts-empty"><p>No matching courses. Create a new course above.</p></div>}
+      {filteredCourses.length ? <div className="ts-course-grid">{filteredCourses.map(course => <article className="ts-course-card-wrap" key={course.id}><button className="ts-course-card" onClick={() => { void chooseCourse(course.id); setTab("builder"); }}><span className={course.status === "Published" ? "ts-status published" : "ts-status"}>{course.status}</span><strong>{course.title}</strong><small>{course.description || "No description yet"}</small><em>Open course →</em></button><div className="ts-course-management" aria-label={`Manage ${course.title}`}>{course.status === "Draft" && <button type="button" disabled={busy} onClick={() => void changeCourseStatus(course, "publish")}>Publish</button>}{course.status === "Published" && <><button type="button" disabled={busy} onClick={() => void changeCourseStatus(course, "unpublish")}>Unpublish</button><button type="button" disabled={busy} onClick={() => void changeCourseStatus(course, "archive")}>Archive</button></>}<button type="button" className="ts-danger-button" disabled={busy} onClick={() => void deleteCourse(course)}>Delete</button></div></article>)}</div> : <div className="ts-empty"><p>No courses found. Create your first course in Course builder.</p><button className="ts-primary" onClick={() => setTab("builder")}>Go to Course builder</button></div>}
     </section>}
 
     {tab === "builder" && <section className="ts-page">
