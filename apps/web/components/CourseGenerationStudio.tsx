@@ -130,6 +130,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           chapter: result.chapter, teachingLanguage: language, model,
         });
         summaries.push(`${planned.title}: ${reviewed.overallAssessment} (${reviewed.findings.length} finding(s))`);
+        setBatchReviewSummaries([...summaries]);
         setStage(`Saving Chapter ${planned.sequence} and its lessons as drafts…`);
         const base = `${COURSE_API}/${courseId}/content`;
         const saved = await request<{ id: string }>(base + "/chapters", tenantId, "POST", {
@@ -309,8 +310,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     </form>
 
     {!plan && stage && <p className="ts-ai-progress" role="status">{stage}</p>}
-    {error && <p className="ts-alert error" role="alert">{error}</p>}
-    {notice && <p className="ts-alert success" role="status">{notice}</p>}
+    {!plan && error && <p className="ts-alert error" role="alert">{error}</p>}
+    {!plan && notice && <p className="ts-alert success" role="status">{notice}</p>}
 
     {plan && <div className="ts-ai-plan">
       <div className="ts-ai-plan-head"><div><p className="ts-kicker">2. REVIEW THE COURSE INDEX</p><h4>{plan.courseTitle}</h4><p>{plan.overview}</p></div><span>{plan.chapters.length} chapters</span></div>
@@ -328,6 +329,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       </div>
       <button type="button" className="ts-secondary" onClick={() => void generateRemainingChapters()} disabled={busy}>Generate remaining chapters sequentially as drafts</button>
       {(stage || batchProgress) && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Batch generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}</div>}
+      {error && <p className="ts-alert error" role="alert">{error}</p>}
+      {notice && <p className="ts-alert success" role="status">{notice}</p>}
     </div>}
 
     {batchReviewSummaries.length > 0 && <div className="ts-ai-review"><p className="ts-kicker">BATCH QUALITY REVIEW</p><h4>Reviewer Agent summaries</h4><ul>{batchReviewSummaries.map((summary, index) => <li key={index}>{summary}</li>)}</ul></div>}
