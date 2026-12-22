@@ -388,10 +388,10 @@ teacherCourses.MapDelete("/{courseId:guid}/self-assign", LmsCourseTeacherEndpoin
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
-teacherCourses.MapPost("/{courseId:guid}/outline-preview", CourseOutlineGenerationEndpoints.Preview);
-teacherCourses.MapPost("/{courseId:guid}/ai-outline-preview", CourseOutlineGenerationEndpoints.PreviewWithAi)
-    .RequireRateLimiting("auth");
+teacherCourses.MapPost("/{courseId:guid}/outline-preview", CourseOutlineGenerationEndpoints.Preview)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapPost("/{courseId:guid}/ai-outline-preview", CourseOutlineGenerationEndpoints.PreviewWithAi)
+    .RequireRateLimiting("auth").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 
 var studentCourses = api.MapGroup("/tenant/student/courses");
 studentCourses.MapGet("", LmsCourseEndpoints.ListCourses)
