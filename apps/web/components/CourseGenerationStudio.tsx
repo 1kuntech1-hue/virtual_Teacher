@@ -96,7 +96,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       const restored = saved.plan as CoursePlan;
       if (!restored?.chapters?.length) return;
       setPlan(restored);
-      setSourceMode(saved.sourceMode ?? initialSourceMode);
+      setSourceMode(creationMode === "full" ? "topic" : (saved.sourceMode === "notes" || saved.sourceMode === "hybrid" ? saved.sourceMode : "hybrid"));
       setSubject(saved.subject ?? restored.subject ?? "");
       setSourceText(saved.sourceText ?? "");
       setOutlineText(saved.outlineText ?? "");
@@ -110,7 +110,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       if (active) setError(cause instanceof Error ? cause.message : "Could not restore the saved course index.");
     }).finally(() => { if (active) setRestoringPlan(false); });
     return () => { active = false; };
-  }, [courseId, tenantId, initialSourceMode]);
+  }, [courseId, tenantId, initialSourceMode, creationMode]);
 
   async function saveCourseIndex() {
     if (!plan) return;
