@@ -154,6 +154,84 @@ public static class CourseOutlineGenerationEndpoints
             });
         }
     }
+
+    public static async Task<IResult> PreviewWithAi(
+        Guid courseId,
+        CourseOutlinePreviewRequest request,
+        ApplicationDbContext db,
+        ITenantContext tenant,
+        HttpContext http,
+        IAiCourseOutlineGenerator generator,
+        CancellationToken ct)
+    {
+        if (tenant.Role != TenantRoles.Teacher || tenant.TenantId is null)
+            return Results.Forbid();
+
+        var userIdValue = http.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdValue, out var userId))
+            return Results.Unauthorized();
+
+        var course = await db.Courses.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == courseId, ct);
+        if (course is null)
+            return Results.NotFound();
+
+        var ownsCourse = course.CreatedByUserId == userId;
+        var assigned = ownsCourse || await db.CourseTeachers.AnyAsync(
+            x => x.CourseId == courseId && x.TeacherUserId == userId, ct);
+        if (!assigned)
+            return Results.NotFound();
+
+        if (course.Status != LmsStatuses.Draft)
+            return Results.Conflict(new { error = "AI course drafts can only be generated for draft courses." });
+
+        if (string.IsNullOrWhiteSpace(request.SyllabusText) || request.SyllabusText.Length > 12000)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["syllabusText"] = ["Syllabus text is required and must not exceed 12,000 characters."]
+            });
+
+        if (request.TargetAudience is { Length: > 200 })
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["targetAudience"] = ["Target audience must not exceed 200 characters."]
+            });
+
+        if (request.TeachingLanguage is { Length: > 40 })
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["teachingLanguage"] = ["Teaching language must not exceed 40 characters."]
+            });
+
+        try
+        {
+            var generated = await generator.GenerateAsync(
+                new AiCourseOutlineRequest(
+                    course.Title,
+                    null,
+                    request.SyllabusText,
+                    request.TargetAudience,
+                    string.IsNullOrWhiteSpace(request.TeachingLanguage) ? "English" : request.TeachingLanguage),
+                ct);
+
+            return Results.Ok(new
+            {
+                provider = generated.Provider,
+                isAiGenerated = generated.IsAiGenerated,
+                requiresTeacherReview = true,
+                generatedAtUtc = DateTimeOffset.UtcNow,
+                chapters = generated.Chapters
+            });
+        }
+        catch (CourseOutlineProviderException exception)
+        {
+            return Results.Problem(
+                title = "Local AI course generation failed",
+                detail = exception.Message,
+                statusCode = StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
 }
 
-public sealed record CourseOutlinePreviewRequest(string SyllabusText, string? TargetAudience);
+public sealed record CourseOutlinePreviewRequest(string SyllabusText, string? TargetAudience, string? TeachingLanguage = "English");(string SyllabusText, string? TargetAudience);
