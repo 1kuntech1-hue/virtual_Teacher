@@ -13,7 +13,7 @@ type Chapter = { id: string; title: string; description: string; sequence: numbe
 type Lesson = { id: string; title: string; description: string; content: string; contentType: string; sequence: number; durationMinutes: number | null; isPublished: boolean };
 type Me = { email?: string; displayName?: string; role?: string };
 type Tab = "overview" | "courses" | "builder" | "virtual-teacher";
-type BuilderMode = "choose" | "manual" | "ai";
+type BuilderMode = "choose" | "manual" | "ai-guided" | "ai-full";
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
 const COURSES = "/api/v1/tenant/teacher/courses";
 
@@ -149,7 +149,7 @@ export default function TeacherDashboard() {
       const created = await api<Course>(COURSES, tenant.id, "POST", { title: courseTitle, description: courseDescription });
       const rows = await api<Course[]>(COURSES, tenant.id);
       setCourses(rows); setCourseTitle(""); setCourseDescription("");
-      await chooseCourse(created.id); setTab("builder");
+      await chooseCourse(created.id); setBuilderMode("choose"); setTab("builder");
       setNotice("Your course has been created. You own its structure, lessons and publishing decisions.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not create course."); }
     finally { setBusy(false); }
@@ -249,7 +249,6 @@ export default function TeacherDashboard() {
 
     {tab === "courses" && <section className="ts-page">
       <div className="ts-section-heading"><div><p className="ts-kicker">INDEPENDENT COURSE CREATION</p><h2>My courses</h2><p>Create and manage courses that you own. Institution assignments are optional and do not limit your own work.</p></div></div>
-      <form className="ts-create-course" onSubmit={createCourse}><h3>Create a new course</h3><label>Course title<input value={courseTitle} onChange={e => setCourseTitle(e.target.value)} placeholder="e.g. Python Programming for Beginners" required maxLength={160}/></label><label>What will students learn?<textarea value={courseDescription} onChange={e => setCourseDescription(e.target.value)} placeholder="Write a short course description…" rows={3} maxLength={4000}/></label><button className="ts-primary" disabled={busy || !courseTitle.trim()}>{busy ? "Creating…" : "Create course →"}</button></form>
       <div className="ts-section-heading"><div><p className="ts-kicker">COURSE LIBRARY</p><h2>All my courses ({courses.length})</h2></div><input className="ts-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search courses…"/></div>
       {filteredCourses.length ? <div className="ts-course-grid">{filteredCourses.map(course => <button className="ts-course-card" key={course.id} onClick={() => { void chooseCourse(course.id); setTab("builder"); }}><span className={course.status === "Published" ? "ts-status published" : "ts-status"}>{course.status}</span><strong>{course.title}</strong><small>{course.description || "No description yet"}</small><em>Design course →</em></button>)}</div> : <div className="ts-empty"><p>No matching courses. Create a new course above.</p></div>}
     </section>}
