@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 
 type Model = { name: string; size?: number; parameterSize?: string; quantizationLevel?: string };
 type PlannedChapter = { title: string; description: string; learningObjectives: string[]; sequence: number };
@@ -89,7 +90,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     return "Describe the subject and paste your notes. The AI will use your material first and add relevant supporting topics.";
   }, [sourceMode]);
 
-  async function createPlan(event: React.FormEvent<HTMLFormElement>) {
+  async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setStage("Course Planner Agent is designing the index…"); setError(""); setNotice("");
     setPlan(null); setGenerated(null); setReview(null);
@@ -246,7 +247,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       </div>
       <label>Subject (optional)<input value={subject} onChange={event => setSubject(event.target.value)} placeholder="e.g. Python Programming, Class 10 Mathematics" maxLength={100} disabled={busy}/></label>
       {sourceMode !== "topic" && <label className="ts-ai-file">Upload text notes (.txt or .md)
-        <input type="file" accept=".txt,.md,text/plain,text/markdown" disabled={busy} onChange={async event => {
+        <input type="file" accept=".txt,.md,text/plain,text/markdown" disabled={busy} onChange={async (event: ChangeEvent<HTMLInputElement>) => {
           const file = event.target.files?.[0];
           if (!file) return;
           const text = await file.text();
