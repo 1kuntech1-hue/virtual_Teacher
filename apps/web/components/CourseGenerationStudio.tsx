@@ -104,6 +104,41 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     } finally { setBusy(false); setStage(""); }
   }
 
+  async function generateRemainingChapters() {
+    if (!plan) return;
+    setBusy(true); setError(""); setNotice("");
+    let savedCount = 0;
+    try {
+      for (let index = selectedChapter; index < plan.chapters.length; index += 1) {
+        const planned = plan.chapters[index];
+        setStage(`Generating Chapter ${planned.sequence} of ${plan.chapters.length}: ${planned.title}`);
+        const result = await request<{ chapter: GeneratedChapter }>(`${COURSE_API}/${courseId}/ai/chapter`, tenantId, "POST", {
+          subject: plan.subject, chapterTitle: planned.title, chapterDescription: planned.description,
+          chapterSequence: planned.sequence, courseContext: JSON.stringify(plan), sourceMode, sourceText,
+          targetAudience: audience, teachingLanguage: language, model,
+        });
+        setStage(`Quality Reviewer Agent checking Chapter ${planned.sequence}…`);
+        await request<ChapterReview>(`${COURSE_API}/${courseId}/ai/chapter/review`, tenantId, "POST", {
+          chapter: result.chapter, teachingLanguage: language, model,
+        });
+        setStage(`Saving Chapter ${planned.sequence} and its lessons as drafts…`);
+        const base = `${COURSE_API}/${courseId}/content`;
+        const saved = await request<{ id: string }>(base + "/chapters", tenantId, "POST", {
+          title: result.chapter.title, description: result.chapter.description, sequence: result.chapter.sequence,
+        });
+        for (const lesson of result.chapter.lessons) {
+          await request(base + `/chapters/${saved.id}/lessons`, tenantId, "POST", lesson);
+        }
+        savedCount += 1;
+      }
+      setNotice(`Generated, quality-checked and saved ${savedCount} chapter(s) as drafts. Review all chapters and lessons in Course structure before publishing.`);
+      setGenerated(null); setReview(null); onSaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Generation stopped. Chapters already saved remain available as drafts.");
+      if (savedCount > 0) setNotice(`${savedCount} chapter(s) were saved before generation stopped. You can continue from the next chapter.`);
+    } finally { setBusy(false); setStage(""); }
+  }
+
   async function generateChapter() {
     if (!plan || !currentChapter) return;
     setBusy(true); setStage(`Lesson Teacher Agent is generating Chapter ${currentChapter.sequence}…`); setError(""); setNotice("");
@@ -181,7 +216,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
   return <section className="ts-ai-studio">
     <div className="ts-ai-heading">
-      <div><p className="ts-kicker">AGENT-BASED COURSE CREATION</p><h3>AI Course Generator</h3><p>Choose your local model, create the course index, then generate and review chapters one at a time.</p></div>
+      <div><p className="ts-kicker">AGENT-BASED COURSE CREATION</p><h3>AI Course Generator</h3><p>Course: {courseTitle}. Choose your local model, create the index, then generate one chapter or the remaining chapters sequentially.</p></div>
       <span className="ts-ai-local">LOCAL · OLLAMA</span>
     </div>
 
@@ -210,6 +245,15 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         <button type="button" className={sourceMode === "hybrid" ? "selected" : ""} onClick={() => setSourceMode("hybrid")} disabled={busy}><strong>Notes + AI</strong><span>Combine your material with supporting knowledge.</span></button>
       </div>
       <label>Subject (optional)<input value={subject} onChange={event => setSubject(event.target.value)} placeholder="e.g. Python Programming, Class 10 Mathematics" maxLength={100} disabled={busy}/></label>
+      {sourceMode !== "topic" && <label className="ts-ai-file">Upload text notes (.txt or .md)
+        <input type="file" accept=".txt,.md,text/plain,text/markdown" disabled={busy} onChange={async event => {
+          const file = event.target.files?.[0];
+          if (!file) return;
+          const text = await file.text();
+          setSourceText(text.slice(0, 40000));
+          setNotice(text.length > 40000 ? "File text was limited to the 40,000 character input maximum." : `Loaded ${file.name} into the notes field.`);
+        }}/>
+      </label>}
       <label>{sourceMode === "topic" ? "Topic or course brief" : "Notes / syllabus / source material"}
         <textarea value={sourceText} onChange={event => setSourceText(event.target.value)} rows={6} maxLength={40000} placeholder={sourceMode === "topic" ? "Example: Design a beginner-to-intermediate Python course with practical projects…" : "Paste your notes, syllabus, or study material here…"} required disabled={busy}/>
         <small>{sourceHint} For this first version, paste text or extracted notes here; direct PDF/DOCX/PPTX file ingestion will be connected to the document knowledge pipeline.</small>
@@ -234,6 +278,9 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           <div className="ts-ai-actions"><button type="button" className="ts-primary" onClick={() => void generateChapter()} disabled={busy}>{busy && stage.startsWith("Lesson Teacher") ? "Generating…" : `Generate Chapter ${currentChapter.sequence}`}</button><button type="button" className="ts-secondary" onClick={() => setSelectedChapter(index => Math.min(index + 1, plan.chapters.length - 1))} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Next chapter →</button></div>
         </div>}
       </div>
+    </div>}
+
+      <button type="button" className="ts-secondary" onClick={() => void generateRemainingChapters()} disabled={busy}>Generate remaining chapters sequentially as drafts</button>
     </div>}
 
     {generated && <div className="ts-ai-generated">
