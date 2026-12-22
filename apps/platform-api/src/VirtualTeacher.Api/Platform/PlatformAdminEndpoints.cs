@@ -149,19 +149,14 @@ public static class PlatformAdminEndpoints
 
     public static async Task<IResult> ListActiveEnrollments(ApplicationDbContext db, CancellationToken ct)
     {
-        var institutional = from enrollment in db.CourseEnrollments.IgnoreQueryFilters().AsNoTracking()
+        var items = await (from enrollment in db.OnlineCourseEnrollments.AsNoTracking()
             join user in db.Users.AsNoTracking() on enrollment.StudentUserId equals user.Id
             join course in db.Courses.IgnoreQueryFilters().AsNoTracking() on new { enrollment.TenantId, enrollment.CourseId } equals new { course.TenantId, CourseId = course.Id }
             join tenant in db.Tenants.AsNoTracking() on enrollment.TenantId equals tenant.Id
             where enrollment.Status == LmsStatuses.Active
-            select new { student = user.DisplayName, email = user.Email, course = course.Title, institution = tenant.Name, enrolledAtUtc = enrollment.EnrolledAtUtc, source = "Institution" };
-        var online = from enrollment in db.OnlineCourseEnrollments.AsNoTracking()
-            join user in db.Users.AsNoTracking() on enrollment.StudentUserId equals user.Id
-            join course in db.Courses.IgnoreQueryFilters().AsNoTracking() on new { enrollment.TenantId, enrollment.CourseId } equals new { course.TenantId, CourseId = course.Id }
-            join tenant in db.Tenants.AsNoTracking() on enrollment.TenantId equals tenant.Id
-            where enrollment.Status == LmsStatuses.Active
-            select new { student = user.DisplayName, email = user.Email, course = course.Title, institution = tenant.Name, enrolledAtUtc = enrollment.EnrolledAtUtc, source = "Online" };
-        var items = await institutional.Concat(online).OrderBy(x => x.institution).ThenBy(x => x.course).ToListAsync(ct);
+            orderby tenant.Name, course.Title
+            select new { student = user.DisplayName, email = user.Email, course = course.Title, institution = tenant.Name, enrolledAtUtc = enrollment.EnrolledAtUtc, source = "Online" })
+            .ToListAsync(ct);
         return Results.Ok(items);
     }
 
