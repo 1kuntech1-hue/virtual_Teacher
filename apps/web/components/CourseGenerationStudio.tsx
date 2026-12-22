@@ -295,7 +295,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
     {review && <div className="ts-ai-review"><p className="ts-kicker">4. QUALITY REVIEW</p><h4>Reviewer Agent feedback</h4><p>{review.overallAssessment}</p><span className={review.readyForTeacherApproval ? "ts-ai-review-ready" : "ts-ai-review-check"}>{review.readyForTeacherApproval ? "No blocking issues identified" : "Review the findings before approval"}</span>
       {review.findings.length ? <ul>{review.findings.map((finding, index) => <li key={index}><strong className={`severity-${finding.severity}`}>{finding.severity.toUpperCase()} · {finding.area}</strong><p>{finding.message}</p>{finding.suggestion && <small>Suggestion: {finding.suggestion}</small>}</li>)}</ul> : <p>No findings returned.</p>}
-      <small>The reviewer is advisory only. It never publishes content or replaces the teacher's judgement.</small>
+      <small>The reviewer is advisory only. It never publishes content or replaces the teacher&apos;s judgement.</small>
     </div>}
   </section>;
 }
