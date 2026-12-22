@@ -307,6 +307,11 @@ and info for minor polish. This is advisory review, not an automatic approval. R
                 response = await client.post(url, json=payload)
                 response.raise_for_status()
                 data = response.json()
+        except httpx.TimeoutException as exc:
+            raise ModelUnavailableError(
+                f"Ollama did not finish this generation within {int(timeout)} seconds. "
+                "Retry with gemma:2b or phi3:latest, or shorten the source notes."
+            ) from exc
         except (httpx.HTTPError, ValueError) as exc:
             raise ModelUnavailableError(
                 "Could not reach Ollama. Start Ollama and check OLLAMA_BASE_URL."
