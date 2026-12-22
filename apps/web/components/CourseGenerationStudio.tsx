@@ -110,6 +110,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     if (!plan) return;
     setBusy(true); setError(""); setNotice("");
     let savedCount = 0;
+    const summaries: string[] = [];
     try {
       for (let index = selectedChapter; index < plan.chapters.length; index += 1) {
         const planned = plan.chapters[index];
@@ -120,9 +121,10 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           targetAudience: audience, teachingLanguage: language, model,
         });
         setStage(`Quality Reviewer Agent checking Chapter ${planned.sequence}…`);
-        await request<ChapterReview>(`${COURSE_API}/${courseId}/ai/chapter/review`, tenantId, "POST", {
+        const reviewed = await request<ChapterReview>(`${COURSE_API}/${courseId}/ai/chapter/review`, tenantId, "POST", {
           chapter: result.chapter, teachingLanguage: language, model,
         });
+        summaries.push(`${planned.title}: ${reviewed.overallAssessment} (${reviewed.findings.length} finding(s))`);
         setStage(`Saving Chapter ${planned.sequence} and its lessons as drafts…`);
         const base = `${COURSE_API}/${courseId}/content`;
         const saved = await request<{ id: string }>(base + "/chapters", tenantId, "POST", {
@@ -133,6 +135,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         }
         savedCount += 1;
       }
+      setBatchReviewSummaries(summaries);
       setNotice(`Generated, quality-checked and saved ${savedCount} chapter(s) as drafts. Review all chapters and lessons in Course structure before publishing.`);
       setGenerated(null); setReview(null); onSaved();
     } catch (cause) {
