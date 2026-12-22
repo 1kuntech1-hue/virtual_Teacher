@@ -117,7 +117,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         setStage(`Generating Chapter ${planned.sequence} of ${plan.chapters.length}: ${planned.title}`);
         const result = await request<{ chapter: GeneratedChapter }>(`${COURSE_API}/${courseId}/ai/chapter`, tenantId, "POST", {
           subject: plan.subject, chapterTitle: planned.title, chapterDescription: planned.description,
-          chapterSequence: planned.sequence, courseContext: JSON.stringify(plan), sourceMode, sourceText,
+          chapterSequence: planned.sequence, courseContext: JSON.stringify(plan), sourceMode, sourceText: sourceText.trim() || subject.trim() || plan.subject,
           targetAudience: audience, teachingLanguage: language, model,
         });
         setStage(`Quality Reviewer Agent checking Chapter ${planned.sequence}…`);
