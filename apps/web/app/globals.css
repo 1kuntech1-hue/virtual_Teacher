@@ -1164,3 +1164,5 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .ts-course-lifecycle-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
 .ts-builder-head{align-items:flex-start}
 @media(max-width:760px){.ts-course-lifecycle-actions{width:100%}.ts-course-lifecycle-actions button{flex:1}}
+
+@media(min-width:761px){.ts-build-mode-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
