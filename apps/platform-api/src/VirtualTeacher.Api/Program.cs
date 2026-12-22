@@ -19,6 +19,12 @@ builder.Services.AddHealthChecks();
 builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = 105L * 1024 * 1024);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 110L * 1024 * 1024);
 builder.Services.AddSingleton<ICourseOutlineGenerator, TemplateCourseOutlineGenerator>();
+builder.Services.AddHttpClient<IAiCourseOutlineGenerator, OllamaCourseOutlineGenerator>(client =>
+{
+    var aiApiBaseUrl = builder.Configuration["AiApi:BaseUrl"] ?? "http://127.0.0.1:8001/";
+    client.BaseAddress = new Uri(aiApiBaseUrl.EndsWith('/') ? aiApiBaseUrl : aiApiBaseUrl + "/");
+    client.Timeout = TimeSpan.FromMinutes(4);
+});
 builder.Services.AddScoped<SmtpEmailSender>();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -382,7 +388,9 @@ teacherCourses.MapDelete("/{courseId:guid}/self-assign", LmsCourseTeacherEndpoin
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
-teacherCourses.MapPost("/{courseId:guid}/outline-preview", CourseOutlineGenerationEndpoints.Preview)
+teacherCourses.MapPost("/{courseId:guid}/outline-preview", CourseOutlineGenerationEndpoints.Preview);
+teacherCourses.MapPost("/{courseId:guid}/ai-outline-preview", CourseOutlineGenerationEndpoints.PreviewWithAi)
+    .RequireRateLimiting("auth");
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 
 var studentCourses = api.MapGroup("/tenant/student/courses");
