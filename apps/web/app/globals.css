@@ -1055,4 +1055,5 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .superadmin-detail-modal .superadmin-empty{padding:24px;text-align:center;color:#9eafc8}
 @media(max-width:900px){.superadmin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.superadmin-metrics{grid-template-columns:1fr}.superadmin-detail-backdrop{padding:8px}.superadmin-detail-modal{padding:14px}}
-\n.teacher-studio[data-theme="dark"] .ts-outline label{color:#c3d0e2}.teacher-studio[data-theme="dark"] .ts-outline select{background:#1b2a40;border-color:#40536d;color:#e4ebf5}\n
+
+.teacher-studio[data-theme="dark"] .ts-outline label{color:#c3d0e2}.teacher-studio[data-theme="dark"] .ts-outline select{background:#1b2a40;border-color:#40536d;color:#e4ebf5}
