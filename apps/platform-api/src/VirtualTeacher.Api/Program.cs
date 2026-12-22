@@ -29,7 +29,7 @@ builder.Services.AddHttpClient("ai-api", client =>
 {
     var aiApiBaseUrl = builder.Configuration["AiApi:BaseUrl"] ?? "http://127.0.0.1:8001/";
     client.BaseAddress = new Uri(aiApiBaseUrl.EndsWith('/') ? aiApiBaseUrl : aiApiBaseUrl + "/");
-    client.Timeout = TimeSpan.FromMinutes(5);
+    client.Timeout = TimeSpan.FromMinutes(11);
 });
 builder.Services.AddScoped<SmtpEmailSender>();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
