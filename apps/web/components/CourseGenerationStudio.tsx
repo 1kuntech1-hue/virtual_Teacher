@@ -207,6 +207,37 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     if (index === selectedChapter) { setGenerated(null); setReview(null); }
   }
 
+  function addPlannedChapter() {
+    if (!plan) return;
+    const nextIndex = plan.chapters.length;
+    setPlan({ ...plan, chapters: [...plan.chapters, {
+      title: "New chapter", description: "Describe what learners will study.",
+      learningObjectives: [], sequence: nextIndex + 1,
+    }] });
+    setSelectedChapter(nextIndex);
+    setGenerated(null); setReview(null);
+  }
+
+  function removePlannedChapter() {
+    if (!plan || plan.chapters.length <= 1) return;
+    const remaining = plan.chapters.filter((_, index) => index !== selectedChapter)
+      .map((chapter, index) => ({ ...chapter, sequence: index + 1 }));
+    setPlan({ ...plan, chapters: remaining });
+    setSelectedChapter(Math.min(selectedChapter, remaining.length - 1));
+    setGenerated(null); setReview(null);
+  }
+
+  function movePlannedChapter(direction: -1 | 1) {
+    if (!plan) return;
+    const target = selectedChapter + direction;
+    if (target < 0 || target >= plan.chapters.length) return;
+    const reordered = [...plan.chapters];
+    [reordered[selectedChapter], reordered[target]] = [reordered[target], reordered[selectedChapter]];
+    setPlan({ ...plan, chapters: reordered.map((chapter, index) => ({ ...chapter, sequence: index + 1 })) });
+    setSelectedChapter(target);
+    setGenerated(null); setReview(null);
+  }
+
   function updateGeneratedLesson(index: number, patch: Partial<GeneratedLesson>) {
     setGenerated(current => current ? {
       ...current,
@@ -274,9 +305,10 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         {currentChapter && <div className="ts-ai-chapter-editor">
           <label>Chapter title<input value={currentChapter.title} onChange={event => updatePlannedChapter(selectedChapter, { title: event.target.value })} maxLength={160} disabled={busy}/></label>
           <label>Chapter description<textarea rows={2} value={currentChapter.description} onChange={event => updatePlannedChapter(selectedChapter, { description: event.target.value })} maxLength={1000} disabled={busy}/></label>
-          <strong>Learning objectives</strong>
-          <ul>{currentChapter.learningObjectives.map((objective, index) => <li key={index}>{objective}</li>)}</ul>
-          <div className="ts-ai-actions"><button type="button" className="ts-primary" onClick={() => void generateChapter()} disabled={busy}>{busy && stage.startsWith("Lesson Teacher") ? "Generating…" : `Generate Chapter ${currentChapter.sequence}`}</button><button type="button" className="ts-secondary" onClick={() => setSelectedChapter(index => Math.min(index + 1, plan.chapters.length - 1))} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Next chapter →</button></div>
+          <label>Learning objectives (one per line)
+            <textarea rows={4} value={currentChapter.learningObjectives.join("\n")} onChange={event => updatePlannedChapter(selectedChapter, { learningObjectives: event.target.value.split("\n").map(item => item.trim()).filter(Boolean) })} disabled={busy}/>
+          </label>
+          <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={addPlannedChapter} disabled={busy || plan.chapters.length >= 30}>＋ Add chapter</button><button type="button" className="ts-ai-secondary" onClick={removePlannedChapter} disabled={busy || plan.chapters.length <= 1}>Remove chapter</button><button type="button" className="ts-ai-secondary" onClick={() => movePlannedChapter(-1)} disabled={busy || selectedChapter === 0}>Move up</button><button type="button" className="ts-ai-secondary" onClick={() => movePlannedChapter(1)} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Move down</button><button type="button" className="ts-ai-primary" onClick={() => void generateChapter()} disabled={busy}>{busy && stage.startsWith("Lesson Teacher") ? "Generating…" : `Generate Chapter ${currentChapter.sequence}`}</button><button type="button" className="ts-secondary" onClick={() => setSelectedChapter(index => Math.min(index + 1, plan.chapters.length - 1))} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Next chapter →</button></div>
         </div>}
       </div>
       <button type="button" className="ts-secondary" onClick={() => void generateRemainingChapters()} disabled={busy}>Generate remaining chapters sequentially as drafts</button>
