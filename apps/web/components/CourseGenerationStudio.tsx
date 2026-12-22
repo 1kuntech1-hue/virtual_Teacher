@@ -5,6 +5,17 @@ import type { ChangeEvent, FormEvent } from "react";
 
 type Model = { name: string; size?: number; parameterSize?: string; quantizationLevel?: string };
 type PlannedChapter = { title: string; description: string; learningObjectives: string[]; sequence: number };
+type SavedPlanDraft = {
+  plan: CoursePlan;
+  sourceMode?: "topic" | "notes" | "hybrid";
+  subject?: string;
+  sourceText?: string;
+  outlineText?: string;
+  audience?: string;
+  language?: string;
+  model?: string;
+  updatedAtUtc?: string;
+};
 type CoursePlan = {
   provider: string; model: string; courseTitle: string; subject: string; overview: string;
   prerequisites: string[]; learningOutcomes: string[]; chapters: PlannedChapter[];
@@ -87,11 +98,11 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     }
   }, [tenantId]);
 
-  useEffect(() => { void loadModels(); }, [loadModels]);
+  useEffect(() => { void Promise.resolve().then(loadModels); }, [loadModels]);
 
   useEffect(() => {
     let active = true;
-    void request<any>(`${COURSE_API}/${courseId}/ai/plan-draft`, tenantId).then(saved => {
+    void request<SavedPlanDraft>(`${COURSE_API}/${courseId}/ai/plan-draft`, tenantId).then(saved => {
       if (!active || !saved) return;
       const restored = saved.plan as CoursePlan;
       if (!restored?.chapters?.length) return;
