@@ -257,12 +257,13 @@ export default function TeacherDashboard() {
     {tab === "builder" && <section className="ts-page">
       <div className="ts-section-heading"><div><p className="ts-kicker">DESIGN YOUR LEARNING EXPERIENCE</p><h2>Course builder</h2><p>You control the title, structure, lesson content and publishing decisions.</p></div><select className="ts-course-select" value={selectedCourseId} onChange={e => void chooseCourse(e.target.value)}><option value="">Choose one of my courses</option>{courses.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></div>
       <form className="ts-create-course" onSubmit={createCourse}><h3>Create a new course</h3><label>Course title<input value={courseTitle} onChange={e => setCourseTitle(e.target.value)} placeholder="e.g. Python Programming for Beginners" required maxLength={160}/></label><label>What will students learn?<textarea value={courseDescription} onChange={e => setCourseDescription(e.target.value)} placeholder="Write a short course description…" rows={3} maxLength={4000}/></label><button className="ts-primary" disabled={busy || !courseTitle.trim()}>{busy ? "Creating…" : "Create course →"}</button></form>
-      {!selectedCourse ? <div className="ts-empty"><h3>Choose a course or create one</h3><p>There is no institution-assigned course requirement. Start your own course whenever you are ready.</p><button className="ts-primary" onClick={() => setTab("courses")}>Create course</button></div> : <>
+      {!selectedCourse ? <div className="ts-empty"><h3>Choose a course to continue</h3><p>Select one of your existing courses above, or create a new course using the form in Course builder.</p><button className="ts-secondary" onClick={() => setTab("courses")}>View My courses</button></div> : <>
         {builderMode === "choose" && <div className="ts-build-mode">
           <div className="ts-build-mode-head"><span className={selectedCourse.status === "Published" ? "ts-status published" : "ts-status"}>{selectedCourse.status}</span><h3>{selectedCourse.title}</h3><p>How would you like to build this course?</p></div>
           <div className="ts-build-mode-grid">
-            <button type="button" onClick={() => setBuilderMode("manual")}><span>01</span><strong>Manual course builder</strong><small>Create and manage chapters and lessons yourself.</small><em>Open manual workspace →</em></button>
-            <button type="button" onClick={() => setBuilderMode("ai")}><span>02</span><strong>AI course generator</strong><small>Use your topic, notes or syllabus to create an editable course index and detailed lesson drafts with your local Ollama models.</small><em>Open AI workspace →</em></button>
+            <button type="button" onClick={() => setBuilderMode("manual")}><span>01</span><strong>Build manually</strong><small>You create the chapters, lessons and learning material yourself.</small><em>Open manual builder →</em></button>
+            <button type="button" onClick={() => setBuilderMode("ai-guided")}><span>02</span><strong>AI + my input</strong><small>Provide your syllabus, chapter structure or notes. AI helps organise and write the course.</small><em>Build with my material →</em></button>
+            <button type="button" onClick={() => setBuilderMode("ai-full")}><span>03</span><strong>Full AI creation</strong><small>Give AI a topic and let it propose the course index and lesson drafts for your review.</small><em>Generate with AI →</em></button>
           </div>
         </div>}
         {builderMode === "manual" && <>
@@ -273,12 +274,13 @@ export default function TeacherDashboard() {
           <div className="ts-builder-panel"><div className="ts-section-heading"><div><h3>{selectedChapter?.title || "Choose a chapter"}</h3><span>{lessons.length} lessons</span></div></div>{selectedChapter && <><div className="ts-lesson-list">{lessons.map(lesson => <article className="ts-lesson" key={lesson.id}><div><strong>{lesson.title}</strong><p>{lesson.description || "No description"} · {lesson.durationMinutes ?? 10} min</p><span>{lesson.isPublished ? "Visible to students" : "Draft"}</span></div><button onClick={() => startEditLesson(lesson)}>Edit</button><button disabled={busy || selectedCourse.status !== "Published"} onClick={() => void toggleLesson(lesson)}>{lesson.isPublished ? "Hide" : "Publish"}</button></article>)}</div><form className="ts-inline-form ts-lesson-form" onSubmit={saveLesson}><h4>{editingLessonId ? "Edit lesson" : "Create a lesson"}</h4><input value={lessonTitle} onChange={e => setLessonTitle(e.target.value)} placeholder="Lesson title" required/><input value={lessonDescription} onChange={e => setLessonDescription(e.target.value)} placeholder="Short lesson summary"/><textarea value={lessonContent} onChange={e => setLessonContent(e.target.value)} rows={8} placeholder="Write the lesson explanation, examples, activities and recap…"/><label>Duration in minutes<input type="number" min="0" max="600" value={lessonDuration} onChange={e => setLessonDuration(e.target.value)}/></label><div><button disabled={busy}>{editingLessonId ? "Save lesson" : "Add lesson"}</button>{editingLessonId && <button type="button" className="ts-secondary" onClick={() => { setEditingLessonId(""); setLessonTitle(""); setLessonDescription(""); setLessonContent(""); }}>Cancel</button>}</div></form></>}</div>
         </div>
         </>}
-        {builderMode === "ai" && <div className="ts-ai-workspace">
+        {(builderMode === "ai-guided" || builderMode === "ai-full") && <div className="ts-ai-workspace">
           <button type="button" className="ts-text-button" onClick={() => setBuilderMode("choose")}>← Back to course-building choices</button>
           <CourseGenerationStudio
             courseId={selectedCourseId}
             tenantId={tenant.id}
             courseTitle={selectedCourse.title}
+            initialSourceMode={builderMode === "ai-guided" ? "notes" : "topic"}
             onSaved={() => { void loadContent(selectedCourseId, tenant.id); }}
           />
         </div>}
