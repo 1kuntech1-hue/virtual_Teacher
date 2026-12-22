@@ -19,7 +19,7 @@ type ReviewFinding = { severity: "info" | "warning" | "critical"; area: string; 
 type ChapterReview = {
   overallAssessment: string; findings: ReviewFinding[]; readyForTeacherApproval: boolean;
 };
-type Props = { courseId: string; tenantId: string; courseTitle: string; onSaved: () => void };
+type Props = { courseId: string; tenantId: string; courseTitle: string; initialSourceMode?: "topic" | "notes" | "hybrid"; onSaved: () => void };
 
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
 const COURSE_API = "/api/v1/tenant/teacher/courses";
@@ -49,11 +49,11 @@ function sizeLabel(bytes?: number): string {
   return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
 }
 
-export default function CourseGenerationStudio({ courseId, tenantId, courseTitle, onSaved }: Props) {
+export default function CourseGenerationStudio({ courseId, tenantId, courseTitle, initialSourceMode = "topic", onSaved }: Props) {
   const [models, setModels] = useState<Model[]>([]);
   const [model, setModel] = useState("");
   const [modelStatus, setModelStatus] = useState("Checking local Ollama models…");
-  const [sourceMode, setSourceMode] = useState<"topic" | "notes" | "hybrid">("topic");
+  const [sourceMode, setSourceMode] = useState<"topic" | "notes" | "hybrid">(initialSourceMode);
   const [subject, setSubject] = useState("");
   const [sourceText, setSourceText] = useState("");
   const [outlineText, setOutlineText] = useState("");
