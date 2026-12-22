@@ -16,15 +16,15 @@ public static class LmsCourseEndpoints
             return Results.Forbid();
 
         var tenantId = tenant.TenantId!.Value;
+        var currentUserId = tenant.Role == TenantRoles.Teacher ? GetUserId(http) : Guid.Empty;
         var query = db.Courses.AsNoTracking();
 
         if (tenant.Role == TenantRoles.Teacher)
         {
-            var userId = GetUserId(http);
             query = query.Where(course => db.CourseTeachers.Any(assignment =>
                 assignment.TenantId == tenantId &&
                 assignment.CourseId == course.Id &&
-                assignment.TeacherUserId == userId) || course.CreatedByUserId == userId);
+                assignment.TeacherUserId == currentUserId) || course.CreatedByUserId == currentUserId);
         }
         else if (tenant.Role == TenantRoles.Student)
         {
@@ -39,7 +39,7 @@ public static class LmsCourseEndpoints
         }
 
         var courses = await query.OrderBy(x => x.Title)
-            .Select(x => new { x.Id, x.Title, x.Description, x.Status, x.CreatedAtUtc, x.UpdatedAtUtc })
+            .Select(x => new { x.Id, x.Title, x.Description, x.Status, x.CreatedAtUtc, x.UpdatedAtUtc, CanManage = tenant.Role != TenantRoles.Teacher || x.CreatedByUserId == currentUserId })
             .ToListAsync(ct);
         return Results.Ok(courses);
     }
