@@ -288,6 +288,11 @@ platformAdmin.MapGet("/overview", PlatformAdminEndpoints.Overview);
 platformAdmin.MapGet("/institutions", PlatformAdminEndpoints.ListInstitutions);
 platformAdmin.MapGet("/teachers", PlatformAdminEndpoints.ListTeachers);
 platformAdmin.MapGet("/online-learners", PlatformAdminEndpoints.ListOnlineLearners);
+platformAdmin.MapGet("/accounts", PlatformAdminEndpoints.ListAccounts);
+platformAdmin.MapGet("/institution-students", PlatformAdminEndpoints.ListInstitutionStudents);
+platformAdmin.MapGet("/active-students", PlatformAdminEndpoints.ListActiveStudents);
+platformAdmin.MapGet("/published-courses", PlatformAdminEndpoints.ListPublishedCourses);
+platformAdmin.MapGet("/active-enrollments", PlatformAdminEndpoints.ListActiveEnrollments);
 platformAdmin.MapPost("/teachers", PlatformAdminEndpoints.AddTeacher);
 platformAdmin.MapDelete("/teachers/{tenantId:guid}/{userId:guid}", PlatformAdminEndpoints.RemoveTeacher);
 
