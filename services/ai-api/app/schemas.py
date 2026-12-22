@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
@@ -26,6 +28,7 @@ class CourseOutlineRequest(ApiModel):
     syllabus_text: str = Field(min_length=1, max_length=12000)
     target_audience: str | None = Field(default=None, max_length=200)
     teaching_language: str = Field(default="English", min_length=2, max_length=40)
+    model: str | None = Field(default=None, max_length=160)
 
 
 class GeneratedLesson(ApiModel):
@@ -46,6 +49,92 @@ class GeneratedChapter(ApiModel):
 
 class CourseOutlineResponse(ApiModel):
     provider: str = "ollama"
+    model: str | None = None
     is_ai_generated: bool = True
     requires_teacher_review: bool = True
     chapters: list[GeneratedChapter] = Field(min_length=1, max_length=30)
+
+
+class AvailableModel(ApiModel):
+    name: str
+    size: int | None = None
+    modified_at: str | None = None
+    parameter_size: str | None = None
+    quantization_level: str | None = None
+
+
+class AvailableModelsResponse(ApiModel):
+    provider: str = "ollama"
+    models: list[AvailableModel]
+
+
+class CoursePlanRequest(ApiModel):
+    course_title: str = Field(min_length=1, max_length=160)
+    subject: str | None = Field(default=None, max_length=100)
+    source_mode: Literal["topic", "notes", "hybrid"] = "topic"
+    source_text: str = Field(min_length=1, max_length=40000)
+    target_audience: str | None = Field(default=None, max_length=200)
+    teaching_language: str = Field(default="English", min_length=2, max_length=40)
+    model: str = Field(min_length=1, max_length=160)
+
+
+class PlannedChapter(ApiModel):
+    title: str = Field(min_length=1, max_length=160)
+    description: str = Field(default="", max_length=1000)
+    learning_objectives: list[str] = Field(default_factory=list, max_length=12)
+    sequence: int = Field(ge=1, le=30)
+
+
+class CoursePlanResponse(ApiModel):
+    provider: str = "ollama"
+    model: str
+    course_title: str
+    subject: str
+    overview: str
+    prerequisites: list[str] = Field(default_factory=list, max_length=20)
+    learning_outcomes: list[str] = Field(default_factory=list, max_length=20)
+    chapters: list[PlannedChapter] = Field(min_length=1, max_length=30)
+    requires_teacher_review: bool = True
+
+
+class ChapterGenerationRequest(ApiModel):
+    course_title: str = Field(min_length=1, max_length=160)
+    subject: str = Field(min_length=1, max_length=100)
+    chapter_title: str = Field(min_length=1, max_length=160)
+    chapter_description: str = Field(default="", max_length=1000)
+    chapter_sequence: int = Field(ge=1, le=30)
+    course_context: str = Field(min_length=1, max_length=12000)
+    source_mode: Literal["topic", "notes", "hybrid"] = "topic"
+    source_text: str = Field(min_length=1, max_length=40000)
+    target_audience: str | None = Field(default=None, max_length=200)
+    teaching_language: str = Field(default="English", min_length=2, max_length=40)
+    model: str = Field(min_length=1, max_length=160)
+
+
+class ChapterGenerationResponse(ApiModel):
+    provider: str = "ollama"
+    model: str
+    chapter: GeneratedChapter
+    requires_teacher_review: bool = True
+
+
+class ChapterReviewRequest(ApiModel):
+    course_title: str = Field(min_length=1, max_length=160)
+    chapter: GeneratedChapter
+    teaching_language: str = Field(default="English", min_length=2, max_length=40)
+    model: str = Field(min_length=1, max_length=160)
+
+
+class ReviewFinding(ApiModel):
+    severity: Literal["info", "warning", "critical"]
+    area: str
+    message: str
+    suggestion: str = ""
+
+
+class ChapterReviewResponse(ApiModel):
+    provider: str = "ollama"
+    model: str
+    overall_assessment: str
+    findings: list[ReviewFinding] = Field(default_factory=list, max_length=40)
+    ready_for_teacher_approval: bool
