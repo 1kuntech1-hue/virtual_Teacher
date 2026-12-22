@@ -4,10 +4,18 @@ import httpx
 
 from app.config import Settings
 from app.schemas import (
+    AvailableModel,
+    AvailableModelsResponse,
+    ChapterGenerationRequest,
+    ChapterGenerationResponse,
+    ChapterReviewRequest,
+    ChapterReviewResponse,
     ChatRequest,
     ChatResponse,
     CourseOutlineRequest,
     CourseOutlineResponse,
+    CoursePlanRequest,
+    CoursePlanResponse,
 )
 
 
@@ -37,43 +45,255 @@ class ChatService:
         return ChatResponse(answer=answer.strip(), mode="ollama",
                             conversation_id=request.conversation_id)
 
-    async def generate_course_outline(self, request: CourseOutlineRequest) -> CourseOutlineResponse:
+    async def list_models(self) -> AvailableModelsResponse:
         if not self.settings.ollama_enabled:
+            raise ModelUnavailableError("Ollama is disabled in the AI API configuration.")
+        url = f"{self.settings.ollama_base_url.rstrip('/')}/api/tags"
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.get(url)
+                response.raise_for_status()
+                payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
             raise ModelUnavailableError(
-                "Ollama is disabled. Set OLLAMA_ENABLED=true in the AI API environment."
-            )
+                "Could not read installed models from Ollama. Make sure Ollama is running."
+            ) from exc
 
-        prompt = self._course_outline_prompt(request)
+        rows = payload.get("models", []) if isinstance(payload, dict) else []
+        models = []
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get("name"), str):
+                continue
+            details = row.get("details") if isinstance(row.get("details"), dict) else {}
+            models.append(AvailableModel(
+                name=row["name"],
+                size=row.get("size") if isinstance(row.get("size"), int) else None,
+                modified_at=row.get("modified_at") if isinstance(row.get("modified_at"), str) else None,
+                parameter_size=details.get("parameter_size"),
+                quantization_level=details.get("quantization_level"),
+            ))
+        return AvailableModelsResponse(models=sorted(models, key=lambda item: item.name.lower()))
+
+    async def generate_course_plan(self, request: CoursePlanRequest) -> CoursePlanResponse:
+        model = await self._require_installed_model(request.model)
+        prompt = f"""
+Act as the Course Planner Agent in a teacher-controlled course creation workflow.
+Create the course index only. Do not write lesson bodies yet.
+
+Course title: {request.course_title}
+Subject: {request.subject or "Infer from the source"}
+Source mode: {request.source_mode}
+Target learners: {request.target_audience or "General learners"}
+Teaching language: {request.teaching_language}
+
+Teacher source:
+{request.source_text}
+
+Return JSON matching this structure:
+{{
+  "provider": "ollama",
+  "model": "{model}",
+  "courseTitle": "{request.course_title}",
+  "subject": "subject name",
+  "overview": "course overview",
+  "prerequisites": ["prior knowledge"],
+  "learningOutcomes": ["measurable outcome"],
+  "chapters": [
+    {{
+      "title": "chapter title",
+      "description": "chapter purpose",
+      "learningObjectives": ["objective"],
+      "sequence": 1
+    }}
+  ],
+  "requiresTeacherReview": true
+}}
+
+Rules:
+- Plan 4 to 12 chapters, in a logical teaching sequence.
+- Give each chapter 2 to 5 clear learning objectives.
+- Include prerequisites and measurable course outcomes.
+- For notes mode, treat supplied notes as the primary authority; do not invent unsupported claims.
+- For topic mode, use general subject knowledge but flag specialised facts for teacher verification in the overview.
+- For hybrid mode, prioritise the notes and add clearly relevant foundational topics.
+- Avoid duplicate chapters and overly broad chapter titles.
+- Use the requested teaching language for all learner-facing text.
+- Return JSON only, without markdown fences.
+""".strip()
         data = await self._ollama_chat(
-            [{"role": "system", "content": (
-                "You are an experienced curriculum designer and teacher. "
-                "Return only valid JSON matching the requested structure. "
-                "Do not include markdown fences or commentary."
-            )}, {"role": "user", "content": prompt}],
+            [{"role": "system", "content": "You are a rigorous curriculum planning agent. Return valid JSON only."},
+             {"role": "user", "content": prompt}],
             timeout=max(self.settings.request_timeout_seconds, 180.0),
             json_mode=True,
+            model=model,
         )
+        result = self._parse_json(data, CoursePlanResponse, "course index")
+        if not result.chapters:
+            raise ModelUnavailableError("The planner returned no chapters.")
+        return result.model_copy(update={"model": model})
+
+    async def generate_chapter(self, request: ChapterGenerationRequest) -> ChapterGenerationResponse:
+        model = await self._require_installed_model(request.model)
+        prompt = f"""
+Act as the Lesson Teacher Agent. Generate the full teaching content for exactly one chapter.
+Do not generate other chapters.
+
+Course: {request.course_title}
+Subject: {request.subject}
+Chapter {request.chapter_sequence}: {request.chapter_title}
+Chapter purpose: {request.chapter_description}
+Target learners: {request.target_audience or "General learners"}
+Teaching language: {request.teaching_language}
+Source mode: {request.source_mode}
+
+Approved course index and context:
+{request.course_context}
+
+Teacher source material:
+{request.source_text}
+
+Return JSON:
+{{
+  "provider": "ollama",
+  "model": "{model}",
+  "chapter": {{
+    "title": "{request.chapter_title}",
+    "description": "chapter description",
+    "sequence": {request.chapter_sequence},
+    "lessons": [
+      {{
+        "title": "lesson title",
+        "description": "learning outcome",
+        "content": "Markdown lesson content",
+        "contentType": "Text",
+        "sequence": 1,
+        "durationMinutes": 20
+      }}
+    ]
+  }},
+  "requiresTeacherReview": true
+}}
+
+Requirements:
+- Create 2 to 5 lessons that cover this chapter's objectives without repeating each other.
+- Each lesson must contain learning objectives, a careful step-by-step explanation, examples, a learner activity, 3 to 5 practice questions and a recap.
+- Explain terminology before using it. Include worked examples where appropriate.
+- Keep all learner-facing content in the requested teaching language.
+- For notes/hybrid modes, ground the explanation in the supplied teacher material. Do not fabricate quotations or citations.
+- If source material is incomplete, state what the teacher should verify rather than inventing specifics.
+- Return JSON only, no markdown fences.
+""".strip()
+        data = await self._ollama_chat(
+            [{"role": "system", "content": "You are an experienced subject teacher. Produce accurate, structured lessons as JSON."},
+             {"role": "user", "content": prompt}],
+            timeout=max(self.settings.request_timeout_seconds, 240.0),
+            json_mode=True,
+            model=model,
+        )
+        result = self._parse_json(data, ChapterGenerationResponse, "chapter lessons")
+        if not result.chapter.lessons:
+            raise ModelUnavailableError("The lesson teacher returned no lessons.")
+        return result.model_copy(update={"model": model})
+
+    async def review_chapter(self, request: ChapterReviewRequest) -> ChapterReviewResponse:
+        model = await self._require_installed_model(request.model)
+        chapter_json = request.chapter.model_dump(by_alias=True)
+        prompt = f"""
+Act as an independent Quality Reviewer Agent. Review this chapter for educational quality.
+Course: {request.course_title}
+Teaching language: {request.teaching_language}
+Chapter draft:
+{json.dumps(chapter_json, ensure_ascii=False)}
+
+Check factual consistency, learning-objective coverage, clarity, progression, examples,
+practice-question quality, language consistency, duplication and unsupported claims.
+Return JSON:
+{{
+  "provider": "ollama",
+  "model": "{model}",
+  "overallAssessment": "short evidence-based assessment",
+  "findings": [
+    {{
+      "severity": "info",
+      "area": "accuracy|clarity|coverage|examples|assessment|language",
+      "message": "specific finding",
+      "suggestion": "actionable improvement"
+    }}
+  ],
+  "readyForTeacherApproval": true
+}}
+Use critical severity for material factual or learning gaps, warning for meaningful improvements,
+and info for minor polish. This is advisory review, not an automatic approval. Return JSON only.
+""".strip()
+        data = await self._ollama_chat(
+            [{"role": "system", "content": "You are a strict but constructive education quality reviewer. Return valid JSON only."},
+             {"role": "user", "content": prompt}],
+            timeout=max(self.settings.request_timeout_seconds, 180.0),
+            json_mode=True,
+            model=model,
+        )
+        result = self._parse_json(data, ChapterReviewResponse, "chapter quality review")
+        return result.model_copy(update={"model": model})
+
+    async def generate_course_outline(self, request: CourseOutlineRequest) -> CourseOutlineResponse:
+        model = await self._require_installed_model(request.model or self.settings.ollama_model)
+        plan = await self.generate_course_plan(CoursePlanRequest(
+            course_title=request.course_title,
+            subject=request.subject,
+            source_mode="notes",
+            source_text=request.syllabus_text,
+            target_audience=request.target_audience,
+            teaching_language=request.teaching_language,
+            model=model,
+        ))
+        context = json.dumps(plan.model_dump(by_alias=True), ensure_ascii=False)
+        chapters = []
+        for planned in plan.chapters:
+            generated = await self.generate_chapter(ChapterGenerationRequest(
+                course_title=request.course_title,
+                subject=plan.subject,
+                chapter_title=planned.title,
+                chapter_description=planned.description,
+                chapter_sequence=planned.sequence,
+                course_context=context,
+                source_mode="notes",
+                source_text=request.syllabus_text,
+                target_audience=request.target_audience,
+                teaching_language=request.teaching_language,
+                model=model,
+            ))
+            chapters.append(generated.chapter)
+        return CourseOutlineResponse(model=model, chapters=chapters)
+
+    async def _require_installed_model(self, model: str) -> str:
+        if not model.strip():
+            raise ModelUnavailableError("Select an installed Ollama model.")
+        available = await self.list_models()
+        if not any(item.name == model for item in available.models):
+            raise ModelUnavailableError(
+                f"Model '{model}' is not installed in Ollama. Select one of the installed models."
+            )
+        return model
+
+    @staticmethod
+    def _parse_json(data: dict, response_type, label: str):
         raw = data.get("message", {}).get("content")
         if not isinstance(raw, str) or not raw.strip():
-            raise ModelUnavailableError("Ollama returned an empty course outline")
+            raise ModelUnavailableError(f"Ollama returned an empty {label} response.")
         try:
-            parsed = json.loads(raw)
-            outline = CourseOutlineResponse.model_validate(parsed)
+            return response_type.model_validate(json.loads(raw))
         except (json.JSONDecodeError, ValueError) as exc:
             raise ModelUnavailableError(
-                "Ollama returned an outline that did not match the required course structure. "
-                "Try again or use the offline template."
+                f"Ollama returned invalid {label} data. Try again or choose another installed model."
             ) from exc
-        if not outline.chapters:
-            raise ModelUnavailableError("Ollama returned no course chapters")
-        return outline
 
     async def _ollama_chat(
-        self, messages: list[dict[str, str]], timeout: float, json_mode: bool = False
+        self, messages: list[dict[str, str]], timeout: float,
+        json_mode: bool = False, model: str | None = None,
     ) -> dict:
         url = f"{self.settings.ollama_base_url.rstrip('/')}/api/chat"
         payload = {
-            "model": self.settings.ollama_model,
+            "model": model or self.settings.ollama_model,
             "messages": messages,
             "stream": False,
         }
@@ -87,8 +307,7 @@ class ChatService:
                 data = response.json()
         except (httpx.HTTPError, ValueError) as exc:
             raise ModelUnavailableError(
-                "Could not reach Ollama. Start Ollama, pull the configured model, "
-                "and check OLLAMA_BASE_URL."
+                "Could not reach Ollama. Start Ollama and check OLLAMA_BASE_URL."
             ) from exc
         if not isinstance(data, dict):
             raise ModelUnavailableError("Ollama returned an invalid response")
@@ -104,51 +323,3 @@ class ChatService:
         return ("You are a patient, accurate virtual teacher. Explain step by step, state uncertainty "
                 "honestly, and do not invent citations.\n" + "\n".join(context) +
                 f"\nStudent question: {request.message}").strip()
-
-    @staticmethod
-    def _course_outline_prompt(request: CourseOutlineRequest) -> str:
-        return f"""
-Create a complete, teachable first-draft course outline using the teacher's syllabus.
-
-Course title: {request.course_title}
-Subject: {request.subject or "Infer from the syllabus"}
-Target audience: {request.target_audience or "General learners"}
-Teaching language: {request.teaching_language}
-
-Syllabus/material:
-{request.syllabus_text}
-
-Return one JSON object with this exact structure:
-{{
-  "provider": "ollama",
-  "isAiGenerated": true,
-  "requiresTeacherReview": true,
-  "chapters": [
-    {{
-      "title": "Chapter title",
-      "description": "What this chapter teaches",
-      "sequence": 1,
-      "lessons": [
-        {{
-          "title": "Lesson title",
-          "description": "Short learning outcome",
-          "content": "Markdown lesson with learning objectives, step-by-step explanation, accurate examples, a short activity, 3 practice questions and a recap.",
-          "contentType": "Text",
-          "sequence": 1,
-          "durationMinutes": 20
-        }}
-      ]
-    }}
-  ]
-}}
-
-Requirements:
-- Create 2 to 8 chapters, in a logical learning order.
-- Each chapter must have 1 to 5 lessons.
-- Make lesson content genuinely useful, not placeholders.
-- Match the requested teaching language and target audience.
-- Include examples and practice questions appropriate to the subject.
-- Do not claim that sources were consulted. Do not invent citations or factual references.
-- Keep the complete response concise enough to fit in a normal course draft.
-- Return JSON only. Do not add fields or markdown fences.
-""".strip()
