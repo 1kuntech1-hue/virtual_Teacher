@@ -156,7 +156,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         chapterSequence: currentChapter.sequence,
         courseContext: JSON.stringify(plan),
         sourceMode,
-        sourceText,
+        sourceText: sourceText.trim() || subject.trim() || plan.subject,
         targetAudience: audience,
         teachingLanguage: language,
         model,
