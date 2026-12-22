@@ -32,7 +32,8 @@ public static class PlatformAdminEndpoints
             institutionStudents,
             onlineLearners,
             publishedCourses,
-            activeOnlineEnrollments
+            activeOnlineEnrollments,
+            studentsActivelyLearning
         });
     }
 
