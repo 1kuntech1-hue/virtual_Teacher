@@ -25,6 +25,12 @@ builder.Services.AddHttpClient<IAiCourseOutlineGenerator, OllamaCourseOutlineGen
     client.BaseAddress = new Uri(aiApiBaseUrl.EndsWith('/') ? aiApiBaseUrl : aiApiBaseUrl + "/");
     client.Timeout = TimeSpan.FromMinutes(4);
 });
+builder.Services.AddHttpClient("ai-api", client =>
+{
+    var aiApiBaseUrl = builder.Configuration["AiApi:BaseUrl"] ?? "http://127.0.0.1:8001/";
+    client.BaseAddress = new Uri(aiApiBaseUrl.EndsWith('/') ? aiApiBaseUrl : aiApiBaseUrl + "/");
+    client.Timeout = TimeSpan.FromMinutes(5);
+});
 builder.Services.AddScoped<SmtpEmailSender>();
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -391,6 +397,14 @@ teacherCourses.MapGet("/{courseId:guid}", LmsCourseEndpoints.GetCourse)
 teacherCourses.MapPost("/{courseId:guid}/outline-preview", CourseOutlineGenerationEndpoints.Preview)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPost("/{courseId:guid}/ai-outline-preview", CourseOutlineGenerationEndpoints.PreviewWithAi)
+    .RequireRateLimiting("auth").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapGet("/ai/models", TeacherAiWorkflowEndpoints.ListModels)
+    .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapPost("/{courseId:guid}/ai/plan", TeacherAiWorkflowEndpoints.PlanCourse)
+    .RequireRateLimiting("auth").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapPost("/{courseId:guid}/ai/chapter", TeacherAiWorkflowEndpoints.GenerateChapter)
+    .RequireRateLimiting("auth").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapPost("/{courseId:guid}/ai/chapter/review", TeacherAiWorkflowEndpoints.ReviewChapter)
     .RequireRateLimiting("auth").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 
 var studentCourses = api.MapGroup("/tenant/student/courses");
