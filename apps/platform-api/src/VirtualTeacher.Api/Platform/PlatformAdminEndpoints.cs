@@ -88,6 +88,76 @@ public static class PlatformAdminEndpoints
         return Results.Ok(items);
     }
 
+
+    public static async Task<IResult> ListAccounts(ApplicationDbContext db, CancellationToken ct)
+    {
+        var items = await db.Users.AsNoTracking().OrderByDescending(x => x.CreatedAtUtc)
+            .Select(user => new { user.Id, user.Email, user.DisplayName, user.CreatedAtUtc,
+                institutionMemberships = db.TenantMemberships.Count(m => m.UserId == user.Id) })
+            .ToListAsync(ct);
+        return Results.Ok(items);
+    }
+
+    public static async Task<IResult> ListInstitutionStudents(ApplicationDbContext db, CancellationToken ct)
+    {
+        var items = await (from membership in db.TenantMemberships.AsNoTracking()
+            join user in db.Users.AsNoTracking() on membership.UserId equals user.Id
+            join tenant in db.Tenants.AsNoTracking() on membership.TenantId equals tenant.Id
+            where membership.Role == TenantRoles.Student
+            orderby tenant.Name, user.DisplayName
+            select new { user.Id, user.Email, user.DisplayName, institution = tenant.Name, membership.JoinedAtUtc })
+            .ToListAsync(ct);
+        return Results.Ok(items);
+    }
+
+    public static async Task<IResult> ListActiveStudents(ApplicationDbContext db, CancellationToken ct)
+    {
+        var institutionalIds = db.CourseEnrollments.IgnoreQueryFilters()
+            .Where(x => x.Status == LmsStatuses.Active).Select(x => x.StudentUserId);
+        var onlineIds = db.OnlineCourseEnrollments
+            .Where(x => x.Status == LmsStatuses.Active).Select(x => x.StudentUserId);
+        var activeIds = institutionalIds.Concat(onlineIds).Distinct();
+        var items = await (from user in db.Users.AsNoTracking()
+            join studentId in activeIds on user.Id equals studentId
+            orderby user.DisplayName
+            select new { user.Id, user.Email, user.DisplayName,
+                activeInstitutionalEnrollments = db.CourseEnrollments.IgnoreQueryFilters()
+                    .Count(x => x.StudentUserId == user.Id && x.Status == LmsStatuses.Active),
+                activeOnlineEnrollments = db.OnlineCourseEnrollments
+                    .Count(x => x.StudentUserId == user.Id && x.Status == LmsStatuses.Active) })
+            .ToListAsync(ct);
+        return Results.Ok(items);
+    }
+
+    public static async Task<IResult> ListPublishedCourses(ApplicationDbContext db, CancellationToken ct)
+    {
+        var items = await (from course in db.Courses.IgnoreQueryFilters().AsNoTracking()
+            join tenant in db.Tenants.AsNoTracking() on course.TenantId equals tenant.Id
+            where course.Status == LmsStatuses.Published
+            orderby course.Title
+            select new { course.Id, course.Title, institution = tenant.Name, course.CreatedAtUtc })
+            .ToListAsync(ct);
+        return Results.Ok(items);
+    }
+
+    public static async Task<IResult> ListActiveEnrollments(ApplicationDbContext db, CancellationToken ct)
+    {
+        var institutional = from enrollment in db.CourseEnrollments.IgnoreQueryFilters().AsNoTracking()
+            join user in db.Users.AsNoTracking() on enrollment.StudentUserId equals user.Id
+            join course in db.Courses.IgnoreQueryFilters().AsNoTracking() on new { enrollment.TenantId, enrollment.CourseId } equals new { course.TenantId, CourseId = course.Id }
+            join tenant in db.Tenants.AsNoTracking() on enrollment.TenantId equals tenant.Id
+            where enrollment.Status == LmsStatuses.Active
+            select new { student = user.DisplayName, email = user.Email, course = course.Title, institution = tenant.Name, enrolledAtUtc = enrollment.EnrolledAtUtc, source = "Institution" };
+        var online = from enrollment in db.OnlineCourseEnrollments.AsNoTracking()
+            join user in db.Users.AsNoTracking() on enrollment.StudentUserId equals user.Id
+            join course in db.Courses.IgnoreQueryFilters().AsNoTracking() on new { enrollment.TenantId, enrollment.CourseId } equals new { course.TenantId, CourseId = course.Id }
+            join tenant in db.Tenants.AsNoTracking() on enrollment.TenantId equals tenant.Id
+            where enrollment.Status == LmsStatuses.Active
+            select new { student = user.DisplayName, email = user.Email, course = course.Title, institution = tenant.Name, enrolledAtUtc = enrollment.EnrolledAtUtc, source = "Online" };
+        var items = await institutional.Concat(online).OrderBy(x => x.institution).ThenBy(x => x.course).ToListAsync(ct);
+        return Results.Ok(items);
+    }
+
     public static async Task<IResult> AddTeacher(
         AddPlatformTeacherRequest request,
         ApplicationDbContext db,
