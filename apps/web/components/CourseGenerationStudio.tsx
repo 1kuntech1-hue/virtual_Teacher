@@ -97,7 +97,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     event.preventDefault();
     setBusy(true); setStage("Course Planner Agent is designing the index…"); setError(""); setNotice("");
     setPlan(null); setGenerated(null); setReview(null);
-    const combinedSource = [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim();
+    const combinedSource = sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim();
     try {
       const result = await request<CoursePlan>(`${COURSE_API}/${courseId}/ai/plan`, tenantId, "POST", {
         subject, sourceMode, sourceText: combinedSource, targetAudience: audience, teachingLanguage: language, model,
@@ -120,7 +120,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         setStage(`Generating Chapter ${planned.sequence} of ${plan.chapters.length}: ${planned.title}`);
         const result = await request<{ chapter: GeneratedChapter }>(`${COURSE_API}/${courseId}/ai/chapter`, tenantId, "POST", {
           subject: plan.subject, chapterTitle: planned.title, chapterDescription: planned.description,
-          chapterSequence: planned.sequence, courseContext: JSON.stringify(plan), sourceMode, sourceText: [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim() || plan.subject,
+          chapterSequence: planned.sequence, courseContext: JSON.stringify(plan), sourceMode, sourceText: (sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n")) || plan.subject,
           targetAudience: audience, teachingLanguage: language, model,
         });
         setStage(`Quality Reviewer Agent checking Chapter ${planned.sequence}…`);
