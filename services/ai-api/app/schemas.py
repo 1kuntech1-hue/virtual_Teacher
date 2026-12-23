@@ -138,3 +138,7 @@ class ChapterReviewResponse(ApiModel):
     overall_assessment: str
     findings: list[ReviewFinding] = Field(default_factory=list, max_length=40)
     ready_for_teacher_approval: bool
+
+
+class PullModelRequest(ApiModel):
+    model: str = Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
