@@ -17,7 +17,8 @@ public sealed record TeacherCoursePlanRequest(
     string TeachingLanguage,
     string Model,
     string? IndexTitle = null,
-    string CurriculumDepth = "comprehensive");
+    string CurriculumDepth = "comprehensive",
+    string? GenerationInstructions = null);
 
 public sealed record TeacherChapterGenerationRequest(
     string Subject,
@@ -29,7 +30,8 @@ public sealed record TeacherChapterGenerationRequest(
     string SourceText,
     string? TargetAudience,
     string TeachingLanguage,
-    string Model);
+    string Model,
+    string? GenerationInstructions = null);
 
 public sealed record SaveTeacherCoursePlanRequest(
     JsonElement Plan,
@@ -40,7 +42,8 @@ public sealed record SaveTeacherCoursePlanRequest(
     string? Audience,
     string? Language,
     string? Model,
-    string? CurriculumDepth = null);
+    string? CurriculumDepth = null,
+    string? GenerationInstructions = null);
 
 public sealed record TeacherChapterReviewRequest(
     JsonElement Chapter,
@@ -114,6 +117,7 @@ public static class TeacherAiWorkflowEndpoints
             language = request.Language,
             model = request.Model,
             curriculumDepth = request.CurriculumDepth,
+            generationInstructions = request.GenerationInstructions,
             updatedAtUtc
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         if (json.Length > 200000)
@@ -179,6 +183,7 @@ public static class TeacherAiWorkflowEndpoints
             sourceText = request.SourceText,
             targetAudience = request.TargetAudience,
             curriculumDepth = request.CurriculumDepth,
+            generationInstructions = request.GenerationInstructions,
             teachingLanguage = request.TeachingLanguage,
             model = request.Model
         };
@@ -217,6 +222,7 @@ public static class TeacherAiWorkflowEndpoints
             sourceText = request.SourceText,
             targetAudience = request.TargetAudience,
             teachingLanguage = request.TeachingLanguage,
+            generationInstructions = request.GenerationInstructions,
             model = request.Model
         };
         return await PostAiResult(clients, "api/v1/course-chapter", payload, ct);
