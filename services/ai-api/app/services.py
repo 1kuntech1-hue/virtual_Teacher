@@ -383,18 +383,18 @@ and info for minor polish. This is advisory review, not an automatic approval. R
             raise ValueError("The model returned an empty response.")
         payload = json.loads(raw)
         if not isinstance(payload, dict):
-            raise ValueError("The chapter response must be a JSON object.")
+            raise TypeError("The chapter response must be a JSON object.")
         payload.setdefault("provider", "ollama")
         payload.setdefault("model", "ollama")
         chapter = payload.get("chapter")
         if not isinstance(chapter, dict):
-            raise ValueError("The response is missing the chapter object.")
+            raise TypeError("The response is missing the chapter object.")
         lessons = chapter.get("lessons")
         if not isinstance(lessons, list) or not lessons:
             raise ValueError("The response must contain a non-empty lessons array.")
         for index, lesson in enumerate(lessons, start=1):
             if not isinstance(lesson, dict):
-                raise ValueError(f"Lesson {index} is not a JSON object.")
+                raise TypeError(f"Lesson {index} is not a JSON object.")
             lesson["contentType"] = "Text"
             for field in ("title", "description", "content"):
                 value = lesson.get(field)
