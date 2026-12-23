@@ -212,18 +212,19 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     } finally { setBusy(false); setStage(""); }
   }
 
-  async function generateChapter(topic?: { title: string; description: string }) {
-    if (!plan || !currentChapter) return;
+  async function generateChapter(topic?: { title: string; description: string }, chapterIndex = selectedChapter) {
+    if (!plan || !plan.chapters[chapterIndex]) return;
+    const selectedPlanChapter = plan.chapters[chapterIndex];
     const target = topic ?? null;
     setFocusTopic(target);
-    setBusy(true); setStage(target ? `Generating detailed content for ${target.title}…` : `Lesson Teacher Agent is generating Chapter ${currentChapter.sequence}…`); setError(""); setNotice("");
+    setBusy(true); setStage(target ? `Generating detailed content for ${target.title}…` : `Lesson Teacher Agent is generating Chapter ${selectedPlanChapter.sequence}…`); setError(""); setNotice("");
     setGenerated(null); setReview(null);
     try {
       const result = await request<{ chapter: GeneratedChapter }>(`${COURSE_API}/${courseId}/ai/chapter`, tenantId, "POST", {
         subject: plan.subject,
-        chapterTitle: target?.title ?? currentChapter.title,
-        chapterDescription: target?.description ?? currentChapter.description,
-        chapterSequence: currentChapter.sequence,
+        chapterTitle: target?.title ?? selectedPlanChapter.title,
+        chapterDescription: target?.description ?? selectedPlanChapter.description,
+        chapterSequence: selectedPlanChapter.sequence,
         courseContext: JSON.stringify(plan),
         sourceMode,
         sourceText: [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim() || plan.subject,
@@ -261,7 +262,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       let destinationChapterId = "";
       if (focusTopic) {
         const existing = await request<{ id: string; sequence: number }[]>(base + "/chapters", tenantId);
-        destinationChapterId = existing.find(item => item.sequence === currentChapter?.sequence)?.id ?? "";
+        destinationChapterId = existing.find(item => item.sequence === generated.sequence)?.id ?? "";
         if (!destinationChapterId) throw new Error("Could not find the selected chapter to attach this topic's lessons.");
       } else {
         const chapter = await request<{ id: string }>(base + "/chapters", tenantId, "POST", {
@@ -425,10 +426,10 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           {!editingIndex && chapter.description && <p>{chapter.description}</p>}
           {(chapter.sections ?? []).map((section, sectionIndex) => <div className="ts-ai-paper-topic" key={sectionIndex}>
             {editingIndex ? <><label>{chapter.sequence}.{section.sequence}<input value={section.title} onChange={event => updatePlannedSection(index, sectionIndex, { title: event.target.value })} maxLength={180} disabled={busy}/></label><textarea rows={2} value={section.description} onChange={event => updatePlannedSection(index, sectionIndex, { description: event.target.value })} placeholder="Topic description" disabled={busy}/><button type="button" className="ts-text-button" onClick={() => removePlannedSection(index, sectionIndex)} disabled={busy}>Remove topic</button></> : <><strong>{chapter.sequence}.{section.sequence} {section.title}</strong>{section.description && <p>{section.description}</p>}</>}
-            {!editingIndex && <button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); void generateChapter({ title: section.title, description: section.description }); }} disabled={busy || !planSavedAt}>Generate this topic in detail</button>}
+            {!editingIndex && <button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); void generateChapter({ title: section.title, description: section.description }, index); }} disabled={busy || !planSavedAt}>Generate this topic in detail</button>}
           </div>)}
           {editingIndex && <button type="button" className="ts-text-button" onClick={() => addPlannedSection(index)} disabled={busy || (chapter.sections ?? []).length >= 15}>＋ Add topic</button>}
-          <div className="ts-ai-paper-tools"><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); setGenerationInstructions(""); }}>Select chapter {chapter.sequence}</button><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); void generateChapter(); }} disabled={busy || !planSavedAt}>Generate chapter in detail</button></div>
+          <div className="ts-ai-paper-tools"><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); setGenerationInstructions(""); }}>Select chapter {chapter.sequence}</button><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); void generateChapter(undefined, index); }} disabled={busy || !planSavedAt}>Generate chapter in detail</button></div>
         </article>)}
       </div>
       {editingIndex && <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={addPlannedChapter} disabled={busy || plan.chapters.length >= 20}>＋ Add chapter</button><button type="button" className="ts-secondary" onClick={removePlannedChapter} disabled={busy || plan.chapters.length <= 1}>Remove selected chapter</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(-1)} disabled={busy || selectedChapter === 0}>Move selected up</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(1)} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Move selected down</button></div>}
