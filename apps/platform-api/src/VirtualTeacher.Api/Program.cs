@@ -420,6 +420,8 @@ teacherCourses.MapPost("/{courseId:guid}/ai-outline-preview", CourseOutlineGener
     .RequireRateLimiting("ai-generation").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapGet("/ai/models", TeacherAiWorkflowEndpoints.ListModels)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
+teacherCourses.MapPost("/ai/models/pull", TeacherAiWorkflowEndpoints.PullModel)
+    .RequireRateLimiting("ai-generation").RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapGet("/{courseId:guid}/ai/plan-draft", TeacherAiWorkflowEndpoints.GetSavedPlan)
     .RequireTenant().RequireTenantRole(TenantRoles.Teacher);
 teacherCourses.MapPut("/{courseId:guid}/ai/plan-draft", TeacherAiWorkflowEndpoints.SavePlan)
