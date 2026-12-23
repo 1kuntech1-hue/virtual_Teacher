@@ -115,13 +115,21 @@ class ChatService:
 
     async def generate_course_plan(self, request: CoursePlanRequest) -> CoursePlanResponse:
         model = await self._require_installed_model(request.model)
+        depth_rules = (
+            "Create a comprehensive professional curriculum: normally 8 to 15 chapters, "
+            "with 4 to 8 clearly numbered subsections in each chapter."
+            if request.curriculum_depth == "comprehensive"
+            else "Create a focused curriculum: normally 5 to 10 chapters, with 3 to 6 numbered subsections in each chapter."
+        )
         prompt = f"""
-Act as the Course Planner Agent in a teacher-controlled course creation workflow.
-Create the course index only. Do not write lesson bodies yet.
+Act as an expert curriculum architect and Course Planner Agent.
+Create a detailed, hierarchical course index only. Do not write lesson bodies yet.
 
 Course title: {request.course_title}
+Course index name: {request.index_title}
 Subject: {request.subject or "Infer from the source"}
 Source mode: {request.source_mode}
+Curriculum depth: {request.curriculum_depth}
 Target learners: {request.target_audience or "General learners"}
 Teaching language: {request.teaching_language}
 
@@ -133,34 +141,54 @@ Return JSON matching this structure:
   "provider": "ollama",
   "model": "{model}",
   "courseTitle": "{request.course_title}",
+  "indexTitle": "{request.index_title}",
   "subject": "subject name",
   "overview": "course overview",
   "prerequisites": ["prior knowledge"],
   "learningOutcomes": ["measurable outcome"],
   "chapters": [
     {{
-      "title": "chapter title",
+      "title": "Python Basics",
       "description": "chapter purpose",
-      "learningObjectives": ["objective"],
+      "learningObjectives": ["measurable chapter outcome"],
+      "sections": [
+        {{
+          "title": "What is Python?",
+          "description": "specific concepts covered in this subsection",
+          "learningObjectives": ["what learner can do after this subsection"],
+          "sequence": 1
+        }},
+        {{
+          "title": "Installing Python and VS Code",
+          "description": "installation and setup topics",
+          "learningObjectives": ["set up a working environment"],
+          "sequence": 2
+        }}
+      ],
       "sequence": 1
     }}
   ],
   "requiresTeacherReview": true
 }}
 
-Rules:
-- Plan 4 to 12 chapters, in a logical teaching sequence.
-- Give each chapter 2 to 5 clear learning objectives.
-- Include prerequisites and measurable course outcomes.
-- For notes mode, treat supplied notes as the primary authority; do not invent unsupported claims.
-- For topic mode, use general subject knowledge but flag specialised facts for teacher verification in the overview.
-- For hybrid mode, prioritise the notes and add clearly relevant foundational topics.
-- Avoid duplicate chapters and overly broad chapter titles.
-- Use the requested teaching language for all learner-facing text.
-- Return JSON only, without markdown fences.
+Curriculum design requirements:
+- {depth_rules}
+- For a broad subject such as Python, make the index substantial enough to serve as a real course syllabus, not just 4 broad chapter headings.
+- Use chapter numbering 1, 2, 3 and subsection numbering 1.1, 1.2, 2.1, 2.2 in the displayed sequence.
+- Each subsection must be a teachable topic, concept or practical skill, not a vague heading.
+- Build a logical progression from foundations to intermediate/advanced concepts and then a practical project where appropriate.
+- Avoid duplicate topics, unexplained jumps, filler chapters and unrelated content.
+- Include examples, setup, practice and project topics where appropriate to the subject.
+- Respect the supplied syllabus and teacher notes. Do not silently omit important topics supplied by the teacher.
+- Notes mode: teacher source is authoritative; do not invent unsupported syllabus requirements.
+- Topic mode: use reliable general subject knowledge; flag specialised facts for teacher verification in the overview.
+- Hybrid mode: preserve teacher material and add clearly relevant missing foundations.
+- Keep every chapter and subsection title concise and specific.
+- Keep all learner-facing text in the requested teaching language.
+- Return valid JSON only, without markdown fences.
 """.strip()
         data = await self._ollama_chat(
-            [{"role": "system", "content": "You are a rigorous curriculum planning agent. Return valid JSON only."},
+            [{"role": "system", "content": "You are a rigorous curriculum architect. Design detailed, complete and logically sequenced curricula. Return valid JSON only."},
              {"role": "user", "content": prompt}],
             timeout=max(self.settings.request_timeout_seconds, 300.0),
             json_mode=True,
@@ -278,6 +306,7 @@ and info for minor polish. This is advisory review, not an automatic approval. R
         model = await self._require_installed_model(request.model or self.settings.ollama_model)
         plan = await self.generate_course_plan(CoursePlanRequest(
             course_title=request.course_title,
+            index_title=f"{request.course_title} — Detailed Course Index",
             subject=request.subject,
             source_mode="notes",
             source_text=request.syllabus_text,
