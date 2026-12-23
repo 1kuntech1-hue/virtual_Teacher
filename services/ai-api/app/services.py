@@ -384,6 +384,8 @@ and info for minor polish. This is advisory review, not an automatic approval. R
         payload = json.loads(raw)
         if not isinstance(payload, dict):
             raise ValueError("The chapter response must be a JSON object.")
+        payload.setdefault("provider", "ollama")
+        payload.setdefault("model", "ollama")
         chapter = payload.get("chapter")
         if not isinstance(chapter, dict):
             raise ValueError("The response is missing the chapter object.")
@@ -398,7 +400,7 @@ and info for minor polish. This is advisory review, not an automatic approval. R
                 value = lesson.get(field)
                 if value is not None and not isinstance(value, str):
                     lesson[field] = str(value)
-            lesson.setdefault("sequence", index)
+            lesson["sequence"] = index
             duration = lesson.get("durationMinutes", lesson.get("duration_minutes", 10))
             try:
                 lesson["durationMinutes"] = max(1, min(180, int(float(duration))))
