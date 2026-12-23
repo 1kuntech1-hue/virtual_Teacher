@@ -298,7 +298,7 @@ export default function TeacherDashboard() {
             <p className="ts-kicker">TEACHER SOURCE MATERIAL</p>
             <h4>{savedCoursePlan.subject || "Saved course notes"}</h4>
             {savedCoursePlan.outlineText?.trim() && <><strong>Course outline / syllabus</strong><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{savedCoursePlan.outlineText}</pre></>}
-            {savedCoursePlan.sourceText?.trim() && <><strong>Python notes / teaching material</strong><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{savedCoursePlan.sourceText}</pre></>}
+            {savedCoursePlan.sourceText?.trim() && <><strong>Saved notes / teaching material</strong><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{savedCoursePlan.sourceText}</pre></>}
           </section>}
           {chapters.length ? chapters.map(chapter => <article className="ts-reader-chapter" key={chapter.id}>
             <p className="ts-kicker">CHAPTER {chapter.sequence}</p><h4>{chapter.title}</h4>{chapter.description && <p>{chapter.description}</p>}
