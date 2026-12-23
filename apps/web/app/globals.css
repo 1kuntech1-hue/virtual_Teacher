@@ -1313,3 +1313,10 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .teacher-studio[data-theme="dark"] .ts-ai-paper{background:#fff;color:#172033}
 @media print{.ts-ai-paper{width:210mm;margin:0;padding:18mm;border:0;box-shadow:none;page-break-after:always}.ts-ai-paper-tools{display:none}}
 @media(max-width:760px){.ts-ai-paper{width:100%;padding:22px}.ts-builder-shell.sidebar-collapsed .ts-builder-sidebar{width:100%!important;min-width:0!important}}
+
+.ts-a4-lesson-content{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.8;color:#334155}
+.ts-ai-paper .ts-a4-lesson{padding:14px 0;border-bottom:1px solid #e2e8f0;break-inside:avoid}
+.ts-ai-paper .ts-a4-lesson h3{font-size:17px;color:#172033;margin:0 0 8px}
+.ts-ai-paper .ts-a4-lesson small{display:block;margin-top:10px;color:#64748b}
+.ts-ai-paper .ts-a4-lesson label{display:grid;gap:5px;margin:10px 0}
+.ts-ai-paper .ts-a4-lesson input,.ts-ai-paper .ts-a4-lesson textarea{width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#172033}
