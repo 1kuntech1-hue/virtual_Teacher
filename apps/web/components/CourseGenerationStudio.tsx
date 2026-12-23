@@ -81,6 +81,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [plan, setPlan] = useState<CoursePlan | null>(null);
   const [selectedChapter, setSelectedChapter] = useState(0);
   const [generated, setGenerated] = useState<GeneratedChapter | null>(null);
+  const [editingGenerated, setEditingGenerated] = useState(false);
   const [review, setReview] = useState<ChapterReview | null>(null);
   const [batchReviewSummaries, setBatchReviewSummaries] = useState<string[]>([]);
   const [batchProgress, setBatchProgress] = useState<{ completed: number; total: number } | null>(null);
@@ -232,7 +233,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         model,
         generationInstructions,
       });
-      setGenerated(result.chapter);
+      setGenerated(result.chapter); setEditingGenerated(false);
       setNotice(target ? `Detailed topic draft generated for "${target.title}". Review it, then add it to the existing chapter.` : "Chapter draft generated. Run the quality review, then save it to your course.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not generate this chapter.");
@@ -445,15 +446,20 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     </div>}
     {batchReviewSummaries.length > 0 && <div className="ts-ai-review"><p className="ts-kicker">BATCH QUALITY REVIEW</p><h4>Reviewer Agent summaries</h4><ul>{batchReviewSummaries.map((summary, index) => <li key={index}>{summary}</li>)}</ul></div>}
 
-    {generated && <div className="ts-ai-generated">
-      <div className="ts-ai-plan-head"><div><p className="ts-kicker">3. CHAPTER DRAFT</p><h4>{generated.title}</h4><p>Edit lesson titles and content before saving.</p></div><span>{generated.lessons.length} lessons</span></div>
-      {generated.lessons.map((lesson, index) => <article className="ts-ai-generated-lesson" key={index}>
-        <label>Lesson title<input value={lesson.title} onChange={event => updateGeneratedLesson(index, { title: event.target.value })} maxLength={160} disabled={busy}/></label>
-        <label>Lesson summary<input value={lesson.description} onChange={event => updateGeneratedLesson(index, { description: event.target.value })} maxLength={1000} disabled={busy}/></label>
-        <label>Lesson content<textarea rows={10} value={lesson.content} onChange={event => updateGeneratedLesson(index, { content: event.target.value })} maxLength={12000} disabled={busy}/></label>
-        <label>Duration (minutes)<input type="number" min={1} max={180} value={lesson.durationMinutes} onChange={event => updateGeneratedLesson(index, { durationMinutes: Number(event.target.value) })} disabled={busy}/></label>
-      </article>)}
-      <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={() => void reviewChapter()} disabled={busy}>{busy && stage.startsWith("Quality Reviewer") ? "Reviewing…" : "Run quality review"}</button><button type="button" className="ts-primary" onClick={() => void saveChapter()} disabled={busy}>Save chapter as drafts</button></div>
+    {generated && <div className="ts-ai-generated ts-ai-document-workspace">
+      <div className="ts-ai-plan-head"><div><p className="ts-kicker">GENERATED LESSON DOCUMENT</p><h4>{generated.title}</h4><p>{generated.lessons.length} lessons · Draft for teacher review</p></div><button type="button" className="ts-secondary" onClick={() => setEditingGenerated(value => !value)}>{editingGenerated ? "View document" : "Edit draft"}</button></div>
+      <div className="ts-ai-paper">
+        <header><p>VIRTUAL TEACHER · LESSON MATERIAL</p><h2>{generated.title}</h2><p>{generated.description}</p></header>
+        {generated.lessons.map((lesson, index) => <article className="ts-a4-lesson" key={index}>
+          {editingGenerated ? <>
+            <label>Lesson title<input value={lesson.title} onChange={event => updateGeneratedLesson(index, { title: event.target.value })} maxLength={160} disabled={busy}/></label>
+            <label>Lesson summary<input value={lesson.description} onChange={event => updateGeneratedLesson(index, { description: event.target.value })} maxLength={1000} disabled={busy}/></label>
+            <label>Lesson content<textarea rows={12} value={lesson.content} onChange={event => updateGeneratedLesson(index, { content: event.target.value })} maxLength={12000} disabled={busy}/></label>
+            <label>Duration (minutes)<input type="number" min={1} max={180} value={lesson.durationMinutes} onChange={event => updateGeneratedLesson(index, { durationMinutes: Number(event.target.value) })} disabled={busy}/></label>
+          </> : <><h3>{index + 1}. {lesson.title}</h3><p>{lesson.description}</p><div className="ts-a4-lesson-content">{lesson.content}</div><small>{lesson.durationMinutes} minutes</small></>}
+        </article>)}
+      </div>
+      <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={() => void reviewChapter()} disabled={busy}>{busy && stage.startsWith("Quality Reviewer") ? "Reviewing…" : "Run quality review"}</button><button type="button" className="ts-primary" onClick={() => void saveChapter()} disabled={busy}>Save drafts to course</button></div>
     </div>}
 
     {review && <div className="ts-ai-review"><p className="ts-kicker">4. QUALITY REVIEW</p><h4>Reviewer Agent feedback</h4><p>{review.overallAssessment}</p><span className={review.readyForTeacherApproval ? "ts-ai-review-ready" : "ts-ai-review-check"}>{review.readyForTeacherApproval ? "No blocking issues identified" : "Review the findings before approval"}</span>
