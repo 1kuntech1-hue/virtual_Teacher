@@ -39,7 +39,8 @@ public sealed record SaveTeacherCoursePlanRequest(
     string? OutlineText,
     string? Audience,
     string? Language,
-    string? Model);
+    string? Model,
+    string? CurriculumDepth = null);
 
 public sealed record TeacherChapterReviewRequest(
     JsonElement Chapter,
@@ -112,6 +113,7 @@ public static class TeacherAiWorkflowEndpoints
             audience = request.Audience,
             language = request.Language,
             model = request.Model,
+            curriculumDepth = request.CurriculumDepth,
             updatedAtUtc
         }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         if (json.Length > 200000)
