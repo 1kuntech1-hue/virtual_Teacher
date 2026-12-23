@@ -1231,3 +1231,49 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
   .ts-a4-page{width:210mm;min-height:297mm;margin:0;padding:18mm;border:0;box-shadow:none;page-break-after:always}
 }
 @media(max-width:760px){.ts-a4-page{width:100%;min-height:0;margin:14px 0;padding:22px}.ts-document-actions{justify-content:flex-start}.ts-document-actions button{flex:1 1 auto}}
+
+
+/* VS Code-inspired Teacher Studio navigation */
+.teacher-studio{--ts-sidebar-width:236px}
+.ts-vscode-sidebar{position:fixed!important;z-index:30;left:0;top:76px;bottom:0;width:var(--ts-sidebar-width);height:auto!important;min-height:0;padding:22px 12px 14px!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:5px!important;border:0!important;border-right:1px solid #dbe2ea!important;border-radius:0!important;background:#f7f9fc!important;box-shadow:4px 0 18px rgba(15,23,42,.035)}
+.ts-sidebar-group-label{padding:0 12px 12px;color:#7b8798;font-size:10px;font-weight:800;letter-spacing:.16em}
+.ts-vscode-sidebar>button{width:100%;min-height:43px;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:0 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:#475569;text-align:left;font-size:13px;font-weight:600;cursor:pointer}
+.ts-vscode-sidebar>button:hover{background:#edf2f8;color:#172033}
+.ts-vscode-sidebar>button.active{background:#e8efff;border-color:#d5e2ff;color:#1d4ed8;box-shadow:inset 3px 0 #2563eb}
+.ts-sidebar-icon{width:20px;display:inline-flex;justify-content:center;color:#64748b;font-size:17px}
+.ts-vscode-sidebar>button.active .ts-sidebar-icon{color:#2563eb}
+.ts-vscode-sidebar>button small{margin-left:auto;padding:2px 7px;border-radius:99px;background:#e2e8f0;color:#475569;font-size:10px}
+.ts-sidebar-bottom{margin-top:auto;padding:14px 10px 4px;border-top:1px solid #e2e8f0;color:#64748b;font-size:11px}
+.ts-sidebar-bottom small{display:block;margin:5px 0 0 16px;color:#94a3b8;font-size:10px}
+.ts-sidebar-status-dot{display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:#22c55e}
+.teacher-studio>.ts-welcome,.teacher-studio>.ts-page,.teacher-studio>.ts-alert,.teacher-studio>.ts-footer,.teacher-studio>.ts-settings-panel{margin-left:calc(var(--ts-sidebar-width) + 24px)!important}
+.teacher-studio>.ts-welcome{margin-top:24px}
+.teacher-studio>.ts-page{max-width:calc(100% - var(--ts-sidebar-width) - 48px)}
+.teacher-studio>.ts-footer{max-width:calc(100% - var(--ts-sidebar-width) - 48px)}
+.teacher-studio>.ts-settings-panel{right:20px;left:auto}
+.teacher-studio[data-theme="dark"] .ts-vscode-sidebar{background:#111827!important;border-right-color:#334155!important}
+.teacher-studio[data-theme="dark"] .ts-sidebar-group-label,.teacher-studio[data-theme="dark"] .ts-sidebar-bottom{color:#94a3b8}
+.teacher-studio[data-theme="dark"] .ts-vscode-sidebar>button{color:#cbd5e1}
+.teacher-studio[data-theme="dark"] .ts-vscode-sidebar>button:hover{background:#1e293b}
+.teacher-studio[data-theme="dark"] .ts-vscode-sidebar>button.active{background:#172554;border-color:#1e40af;color:#bfdbfe}
+.teacher-studio[data-theme="dark"] .ts-sidebar-bottom{border-color:#334155}
+@media(max-width:900px){
+ .teacher-studio{--ts-sidebar-width:72px}
+ .ts-vscode-sidebar{padding:18px 8px 12px!important;align-items:center!important}
+ .ts-sidebar-group-label,.ts-vscode-sidebar>button>span:not(.ts-sidebar-icon),.ts-sidebar-bottom{display:none}
+ .ts-vscode-sidebar>button{justify-content:center;padding:0!important}
+ .ts-vscode-sidebar>button small{display:none}
+}
+@media(max-width:620px){
+ .teacher-studio{--ts-sidebar-width:0px}
+ .ts-vscode-sidebar{top:auto;bottom:0;left:0;right:0;width:100%;height:62px!important;min-height:62px;flex-direction:row!important;justify-content:space-around!important;padding:6px!important;border-right:0!important;border-top:1px solid #dbe2ea!important}
+ .ts-vscode-sidebar>button{width:auto;min-width:0;flex:1;min-height:48px;flex-direction:column;gap:2px;padding:4px!important;font-size:9px}
+ .ts-vscode-sidebar>button>span:not(.ts-sidebar-icon){display:block}
+ .ts-sidebar-icon{font-size:16px}
+ .teacher-studio>.ts-welcome,.teacher-studio>.ts-page,.teacher-studio>.ts-alert,.teacher-studio>.ts-footer{margin-left:0!important;max-width:100%}
+ .teacher-studio>.ts-footer{padding-bottom:76px}
+}
+@media print{
+ .ts-vscode-sidebar{display:none!important}
+ .teacher-studio>.ts-welcome,.teacher-studio>.ts-page{margin-left:0!important;max-width:100%!important}
+}
