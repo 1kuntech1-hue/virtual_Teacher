@@ -132,6 +132,8 @@ Source mode: {request.source_mode}
 Curriculum depth: {request.curriculum_depth}
 Target learners: {request.target_audience or "General learners"}
 Teaching language: {request.teaching_language}
+Teacher generation instructions (follow when relevant, while preserving factual accuracy and curriculum completeness):
+{request.generation_instructions or "Use a clear, structured, learner-friendly academic teaching pattern with explanations, examples and practice."}
 
 Teacher source:
 {request.source_text}
@@ -212,6 +214,8 @@ Chapter purpose: {request.chapter_description}
 Target learners: {request.target_audience or "General learners"}
 Teaching language: {request.teaching_language}
 Source mode: {request.source_mode}
+Teacher generation instructions (follow when relevant, while preserving factual accuracy and approved syllabus coverage):
+{request.generation_instructions or "Use a clear, structured, learner-friendly academic teaching pattern with explanations, examples and practice."}
 
 Approved course index and context:
 {request.course_context}
