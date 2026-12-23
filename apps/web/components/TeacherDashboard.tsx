@@ -371,6 +371,7 @@ export default function TeacherDashboard() {
             creationMode={builderMode === "ai-guided" ? "guided" : "full"}
             initialSourceMode={builderMode === "ai-guided" ? "hybrid" : "topic"}
             onSaved={() => { void loadContent(selectedCourseId, tenant.id); }}
+            onOpenDocument={() => { void loadContent(selectedCourseId, tenant.id).then(() => setTab("courses")).catch(cause => setError(cause instanceof Error ? cause.message : "Could not open the A4 course document.")); }}
           />
         </div>}
       </>}
