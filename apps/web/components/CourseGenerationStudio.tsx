@@ -153,7 +153,6 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     } finally { setBusy(false); }
   }
 
-  const currentChapter = plan?.chapters[selectedChapter] ?? null;
   async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setStage("Course Planner Agent is designing the index…"); setError(""); setNotice("");
