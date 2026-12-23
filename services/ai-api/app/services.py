@@ -76,6 +76,41 @@ class ChatService:
             ))
         return AvailableModelsResponse(models=sorted(models, key=lambda item: item.name.lower()))
 
+    async def pull_model(self, model: str) -> dict:
+        if not self.settings.ollama_enabled:
+            raise ModelUnavailableError("Ollama is disabled in the AI API configuration.")
+        if not model.strip() or len(model) > 160:
+            raise ModelUnavailableError("Enter a valid Ollama model name.")
+        url = f"{self.settings.ollama_base_url.rstrip('/')}/api/pull"
+        final_event: dict = {}
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(3600.0, connect=20.0)) as client:
+                async with client.stream("POST", url, json={"name": model, "stream": True}) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line.strip():
+                            continue
+                        event = json.loads(line)
+                        if isinstance(event, dict):
+                            final_event = event
+                            if event.get("error"):
+                                raise ModelUnavailableError(str(event["error"]))
+        except ModelUnavailableError:
+            raise
+        except httpx.TimeoutException as exc:
+            raise ModelUnavailableError("Model download exceeded 60 minutes. Check the Colab runtime and retry.") from exc
+        except httpx.HTTPStatusError as exc:
+            raise ModelUnavailableError(f"Ollama model download failed (HTTP {exc.response.status_code}).") from exc
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ModelUnavailableError("Could not download the model. Check the Colab Ollama tunnel.") from exc
+        if final_event.get("status") != "success":
+            # Ollama may end with a final digest/status event; verify availability rather than
+            # treating an incomplete stream as a successful install.
+            available = await self.list_models()
+            if not any(item.name == model or item.name.startswith(model + ":") for item in available.models):
+                raise ModelUnavailableError("Ollama did not confirm the model installation.")
+        return {"model": model, "status": "installed"}
+
     async def generate_course_plan(self, request: CoursePlanRequest) -> CoursePlanResponse:
         model = await self._require_installed_model(request.model)
         prompt = f"""
