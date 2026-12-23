@@ -30,7 +30,7 @@ type ReviewFinding = { severity: "info" | "warning" | "critical"; area: string; 
 type ChapterReview = {
   overallAssessment: string; findings: ReviewFinding[]; readyForTeacherApproval: boolean;
 };
-type Props = { courseId: string; tenantId: string; courseTitle: string; creationMode: "guided" | "full"; initialSourceMode?: "topic" | "notes" | "hybrid"; onSaved: () => void };
+type Props = { courseId: string; tenantId: string; courseTitle: string; creationMode: "guided" | "full"; initialSourceMode?: "topic" | "notes" | "hybrid"; onSaved: () => void; onOpenDocument: () => void };
 
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
 const COURSE_API = "/api/v1/tenant/teacher/courses";
@@ -60,7 +60,7 @@ function sizeLabel(bytes?: number): string {
   return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
 }
 
-export default function CourseGenerationStudio({ courseId, tenantId, courseTitle, creationMode, initialSourceMode = "topic", onSaved }: Props) {
+export default function CourseGenerationStudio({ courseId, tenantId, courseTitle, creationMode, initialSourceMode = "topic", onSaved, onOpenDocument }: Props) {
   const [models, setModels] = useState<Model[]>([]);
   const [model, setModel] = useState("");
   const [modelStatus, setModelStatus] = useState("Checking local Ollama models…");
@@ -387,6 +387,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       <div className="ts-ai-actions ts-ai-index-actions">
         <button type="button" className="ts-primary" onClick={() => void saveCourseIndex()} disabled={busy || !plan}>Save course index</button>
         <button type="button" className="ts-secondary" onClick={() => void generateRemainingChapters()} disabled={busy || !model}>Generate remaining chapters sequentially as drafts</button>
+        {planSavedAt && <button type="button" className="ts-secondary" onClick={onOpenDocument}>Open A4 course document ↗</button>}
       </div>
       {planSavedAt && <small className="ts-ai-saved-label">Saved to this course · {new Date(planSavedAt).toLocaleString()}</small>}
       {(stage || batchProgress) && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Batch generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}</div>}
