@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
 type Model = { name: string; size?: number; parameterSize?: string; quantizationLevel?: string };
@@ -29,6 +29,8 @@ type GeneratedLesson = {
   sequence: number; durationMinutes: number;
 };
 type GeneratedChapter = { title: string; description: string; sequence: number; lessons: GeneratedLesson[] };
+type SavedLesson = GeneratedLesson & { id: string; isPublished?: boolean };
+type SavedChapter = { id: string; title: string; description: string; sequence: number; lessons: SavedLesson[] };
 type ReviewFinding = { severity: "info" | "warning" | "critical"; area: string; message: string; suggestion: string };
 type ChapterReview = {
   overallAssessment: string; findings: ReviewFinding[]; readyForTeacherApproval: boolean;
@@ -45,13 +47,13 @@ async function csrfToken(): Promise<string> {
   return data.requestToken;
 }
 
-async function request<T>(path: string, tenantId: string, method = "GET", body?: unknown): Promise<T> {
+async function request<T>(path: string, tenantId: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers = new Headers({ "X-Tenant-Id": tenantId });
   if (body !== undefined) headers.set("Content-Type", "application/json");
   if (method !== "GET") headers.set("X-CSRF-TOKEN", await csrfToken());
   const response = await fetch(API + path, {
     method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-    credentials: "include", cache: "no-store",
+    credentials: "include", cache: "no-store", signal,
   });
   const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.detail || data?.error || data?.title || `Request failed (${response.status})`);
@@ -91,6 +93,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [notice, setNotice] = useState("");
   const [planSavedAt, setPlanSavedAt] = useState("");
   const [restoringPlan, setRestoringPlan] = useState(true);
+  const [savedContentChapters, setSavedContentChapters] = useState<SavedChapter[]>([]);
+  const activeController = useRef<AbortController | null>(null);
 
   const loadModels = useCallback(async (preferredName?: string) => {
     setModelStatus("Checking local Ollama models…");
@@ -113,6 +117,24 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   }, [tenantId, model]);
 
   useEffect(() => { void Promise.resolve().then(() => loadModels()); }, [loadModels]);
+
+  const refreshSavedContent = useCallback(async () => {
+    const base = `${COURSE_API}/${courseId}/content`;
+    const rows = (await request<Omit<SavedChapter, "lessons">[]>(base + "/chapters", tenantId)).sort((a, b) => a.sequence - b.sequence);
+    const complete = await Promise.all(rows.map(async chapter => ({
+      ...chapter,
+      lessons: await request<SavedLesson[]>(base + `/chapters/${chapter.id}/lessons`, tenantId),
+    })));
+    setSavedContentChapters(complete);
+  }, [courseId, tenantId]);
+
+  useEffect(() => { void refreshSavedContent().catch(() => setSavedContentChapters([])); }, [refreshSavedContent]);
+
+  function stopInference() {
+    activeController.current?.abort();
+    activeController.current = null;
+    setStage("Stopping inference…");
+  }
 
   useEffect(() => {
     let active = true;
@@ -156,23 +178,25 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
   async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const controller = new AbortController(); activeController.current = controller;
     setBusy(true); setStage("Course Planner Agent is designing the index…"); setError(""); setNotice("");
     setPlan(null); setGenerated(null); setReview(null); setFocusTopic(null); setBatchProgress(null); setBatchReviewSummaries([]);
     const combinedSource = sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim();
     try {
       const result = await request<CoursePlan>(`${COURSE_API}/${courseId}/ai/plan`, tenantId, "POST", {
         subject, indexTitle: `${courseTitle} — Course Index`, curriculumDepth, sourceMode, sourceText: combinedSource, targetAudience: audience, teachingLanguage: language, model,
-      });
+      }, controller.signal);
       setPlan(result); setIndexTitle(result.indexTitle || `${courseTitle} — Course Index`); setSelectedChapter(0); setEditingIndex(false);
       setPlanSavedAt("");
       setNotice("Course index generated. It is not saved yet; click Save course index when you are ready.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not generate the course index.");
-    } finally { setBusy(false); setStage(""); }
+      setError(cause instanceof DOMException && cause.name === "AbortError" ? "Inference stopped by teacher." : cause instanceof Error ? cause.message : "Could not generate the course index.");
+    } finally { if (activeController.current === controller) activeController.current = null; setBusy(false); setStage(""); }
   }
 
   async function generateRemainingChapters() {
     if (!plan) return;
+    const controller = new AbortController(); activeController.current = controller;
     setBusy(true); setError(""); setNotice(""); setFocusTopic(null);
     let savedCount = 0;
     setBatchProgress({ completed: 0, total: plan.chapters.length - selectedChapter });
@@ -185,37 +209,39 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           subject: plan.subject, chapterTitle: planned.title, chapterDescription: planned.description,
           chapterSequence: planned.sequence, courseContext: JSON.stringify(plan), sourceMode, sourceText: (sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n")) || plan.subject,
           targetAudience: audience, teachingLanguage: language, model, generationInstructions,
-        });
+        }, controller.signal);
         setStage(`Quality Reviewer Agent checking Chapter ${planned.sequence}…`);
         const reviewed = await request<ChapterReview>(`${COURSE_API}/${courseId}/ai/chapter/review`, tenantId, "POST", {
           chapter: result.chapter, teachingLanguage: language, model,
-        });
+        }, controller.signal);
         summaries.push(`${planned.title}: ${reviewed.overallAssessment} (${reviewed.findings.length} finding(s))`);
         setBatchReviewSummaries([...summaries]);
         setStage(`Saving Chapter ${planned.sequence} and its lessons as drafts…`);
         const base = `${COURSE_API}/${courseId}/content`;
         const saved = await request<{ id: string }>(base + "/chapters", tenantId, "POST", {
           title: result.chapter.title, description: result.chapter.description, sequence: result.chapter.sequence,
-        });
+        }, controller.signal);
         for (const lesson of result.chapter.lessons) {
-          await request(base + `/chapters/${saved.id}/lessons`, tenantId, "POST", lesson);
+          await request(base + `/chapters/${saved.id}/lessons`, tenantId, "POST", lesson, controller.signal);
         }
         savedCount += 1;
         setBatchProgress({ completed: savedCount, total: plan.chapters.length - selectedChapter });
       }
       setBatchReviewSummaries(summaries);
-      setNotice(`Generated, quality-checked and saved ${savedCount} chapter(s) as drafts. Review all chapters and lessons in Course structure before publishing.`);
-      setGenerated(null); setReview(null); onSaved();
+      await refreshSavedContent();
+      setNotice(`Generated, quality-checked and saved ${savedCount} chapter(s) as drafts.`);
+      setGenerated(null); setReview(null); await onSaved();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Generation stopped. Chapters already saved remain available as drafts.");
+      setError(cause instanceof DOMException && cause.name === "AbortError" ? "Inference stopped by teacher. Chapters already saved remain available as drafts." : cause instanceof Error ? cause.message : "Generation stopped. Chapters already saved remain available as drafts.");
       if (savedCount > 0) setNotice(`${savedCount} chapter(s) were saved before generation stopped. You can continue from the next chapter.`);
-    } finally { setBusy(false); setStage(""); }
+    } finally { if (activeController.current === controller) activeController.current = null; setBusy(false); setStage(""); }
   }
 
   async function generateChapter(topic?: { title: string; description: string }, chapterIndex = selectedChapter) {
     if (!plan || !plan.chapters[chapterIndex]) return;
     const selectedPlanChapter = plan.chapters[chapterIndex];
     const target = topic ?? null;
+    const controller = new AbortController(); activeController.current = controller;
     setFocusTopic(target);
     setBusy(true); setStage(target ? `Generating detailed content for ${target.title}…` : `Lesson Teacher Agent is generating Chapter ${selectedPlanChapter.sequence}…`); setError(""); setNotice("");
     setGenerated(null); setReview(null);
@@ -234,26 +260,27 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         teachingLanguage: language,
         model,
         generationInstructions,
-      });
+      }, controller.signal);
       setGenerated(result.chapter); setEditingGenerated(false);
       setNotice(target ? `Detailed topic draft generated for "${target.title}". Review it, then add it to the existing chapter.` : "Chapter draft generated. Run the quality review, then save it to your course.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not generate this chapter.");
-    } finally { setBusy(false); setStage(""); }
+      setError(cause instanceof DOMException && cause.name === "AbortError" ? "Inference stopped by teacher." : cause instanceof Error ? cause.message : "Could not generate this chapter.");
+    } finally { if (activeController.current === controller) activeController.current = null; setBusy(false); setStage(""); }
   }
 
   async function reviewChapter() {
     if (!generated) return;
+    const controller = new AbortController(); activeController.current = controller;
     setBusy(true); setStage("Quality Reviewer Agent is checking accuracy, coverage and clarity…"); setError(""); setNotice("");
     try {
       const result = await request<ChapterReview>(`${COURSE_API}/${courseId}/ai/chapter/review`, tenantId, "POST", {
         chapter: generated, teachingLanguage: language, model,
-      });
+      }, controller.signal);
       setReview(result);
       setNotice("Quality review completed. This is advisory; you remain responsible for approval.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not review this chapter.");
-    } finally { setBusy(false); setStage(""); }
+      setError(cause instanceof DOMException && cause.name === "AbortError" ? "Review stopped by teacher." : cause instanceof Error ? cause.message : "Could not review this chapter.");
+    } finally { if (activeController.current === controller) activeController.current = null; setBusy(false); setStage(""); }
   }
 
   async function saveChapter() {
@@ -280,6 +307,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           ...lesson, sequence: focusTopic ? nextLessonSequence++ : lesson.sequence,
         });
       }
+      await refreshSavedContent();
       setNotice(focusTopic ? `Added ${generated.lessons.length} detailed lesson(s) for "${focusTopic.title}" to the existing chapter as drafts.` : `Saved "${generated.title}" and ${generated.lessons.length} lesson draft(s) to your course.`);
       setGenerated(null); setReview(null); setFocusTopic(null);
       await onSaved();
@@ -414,7 +442,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       {sourceMode !== "topic" && <label>Teacher notes<textarea value={sourceText} onChange={event => { setPlanSavedAt(""); setSourceText(event.target.value); }} rows={5} maxLength={40000} placeholder="Paste your notes or teaching material…" required={!outlineText.trim()} disabled={busy}/></label>}
       <button className="ts-primary" type="submit" disabled={busy || !model || (sourceMode === "topic" ? !subject.trim() : !subject.trim() && !outlineText.trim() && !sourceText.trim())}>{busy && stage.startsWith("Course Planner") ? "Generating index…" : "Generate course index"}</button>
     </form>
-    {!plan && stage && <p className="ts-ai-progress" role="status">{stage}</p>}
+    {!plan && stage && <div className="ts-ai-progress-panel" role="status"><strong>{stage}</strong>{busy && <span className="ts-ai-progress-track"><span /></span>}{busy && <button type="button" className="ts-secondary" onClick={stopInference}>Stop inference</button>}</div>}
     {!plan && error && <p className="ts-alert error" role="alert">{error}</p>}
     {!plan && notice && <p className="ts-alert success" role="status">{notice}</p>}
 
@@ -450,8 +478,9 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       </div>
       {!planSavedAt && <p className="ts-ai-mode-note">Save your index before generating lesson content.</p>}
       {planSavedAt && <small className="ts-ai-saved-label">Saved · {new Date(planSavedAt).toLocaleString()}</small>}
-      {(stage || batchProgress) && !generated && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}</div>}
+      {(stage || batchProgress) && !generated && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}{busy && <button type="button" className="ts-secondary" onClick={stopInference}>Stop inference</button>}</div>}
       {error && <p className="ts-alert error" role="alert">{error}</p>}{notice && <p className="ts-alert success" role="status">{notice}</p>}
+      {savedContentChapters.length > 0 && <section className="ts-ai-saved-book"><p className="ts-kicker">SAVED COURSE BOOK</p><h4>Generated chapters</h4>{savedContentChapters.map(chapter => <article className="ts-ai-saved-book-chapter" key={chapter.id}><h5>Chapter {chapter.sequence}: {chapter.title}</h5>{chapter.description && <p>{chapter.description}</p>}{chapter.lessons.map((lesson, index) => <section className="ts-ai-saved-book-lesson" key={lesson.id}><strong>{chapter.sequence}.{index + 1} {lesson.title}</strong>{lesson.description && <p>{lesson.description}</p>}<div>{lesson.content}</div></section>)}</article>)}</section>}
     </div>}
     {batchReviewSummaries.length > 0 && <div className="ts-ai-review"><p className="ts-kicker">BATCH QUALITY REVIEW</p><h4>Reviewer Agent summaries</h4><ul>{batchReviewSummaries.map((summary, index) => <li key={index}>{summary}</li>)}</ul></div>}
 
