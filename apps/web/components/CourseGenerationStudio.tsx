@@ -446,7 +446,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     </div>
 
     {restoringPlan && <p className="ts-ai-progress" role="status">Checking for a saved course index…</p>}
-    <form className="ts-ai-source" onSubmit={createPlan}>
+    {!plan && <form className="ts-ai-source" onSubmit={createPlan}>
       <label>{sourceMode === "topic" ? "What should the course cover?" : "Course subject"}<input value={subject} onChange={event => { setPlanSavedAt(""); setSubject(event.target.value); }} placeholder="e.g. Python programming, data science, Class 10 mathematics" maxLength={100} disabled={busy} required={sourceMode === "topic"}/></label>
       {creationMode !== "full" && <div className="ts-ai-source-options">
         <button type="button" className={sourceMode === "notes" ? "selected" : ""} onClick={() => { setPlanSavedAt(""); setSourceMode("notes"); }} disabled={busy}><strong>My notes</strong><span>Build from my syllabus and notes.</span></button>
@@ -456,7 +456,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       {sourceMode !== "topic" && <label className="ts-ai-file">Upload notes (.txt or .md)<input type="file" accept=".txt,.md,text/plain,text/markdown" disabled={busy} onChange={async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; const text = await file.text(); setPlanSavedAt(""); setSourceText(text.slice(0, 40000)); setNotice(text.length > 40000 ? "File text was limited to 40,000 characters." : `Loaded ${file.name}.`); }}/></label>}
       {sourceMode !== "topic" && <label>Teacher notes<textarea value={sourceText} onChange={event => { setPlanSavedAt(""); setSourceText(event.target.value); }} rows={5} maxLength={40000} placeholder="Paste your notes or teaching material…" required={!outlineText.trim()} disabled={busy}/></label>}
       <button className="ts-primary" type="submit" disabled={busy || !model || (sourceMode === "topic" ? !subject.trim() : !subject.trim() && !outlineText.trim() && !sourceText.trim())}>{busy && stage.startsWith("Course Planner") ? "Generating index…" : "Generate course index"}</button>
-    </form>
+    </form>}
     {!plan && stage && <div className="ts-ai-progress-panel" role="status"><strong>{stage}</strong>{busy && <span className="ts-ai-progress-track"><span /></span>}{busy && batchProgress && !batchPaused && <button type="button" className="ts-secondary" onClick={() => { pauseAfterChapterRef.current = true; setNotice("Pause requested. The current chapter will finish and save, then the next chapter will wait."); }}>Pause after current chapter</button>}{batchPaused && <button type="button" className="ts-secondary" onClick={() => { setBatchPaused(false); const resume = resumeBatchRef.current; resumeBatchRef.current = null; resume?.(); }}>Resume chapters</button>}{busy && <button type="button" className="ts-secondary" onClick={stopInference}>Stop inference</button>}</div>}
     {!plan && error && <p className="ts-alert error" role="alert">{error}</p>}
     {!plan && notice && <p className="ts-alert success" role="status">{notice}</p>}
