@@ -288,9 +288,9 @@ export default function TeacherDashboard() {
       <div className="ts-course-reader-toolbar">
         <div><p className="ts-kicker">MY COURSE · DOCUMENT VIEW</p><h3>{selectedCourse.title}</h3><p>{selectedCourse.description || "Course overview and learning material."}</p></div>
         <div className="ts-document-actions">
-          {savedCoursePlan?.plan && <button type="button" className="ts-primary" onClick={() => { setBuilderMode(savedCoursePlan.sourceMode === "notes" || savedCoursePlan.sourceMode === "hybrid" ? "ai-guided" : "ai-full"); setTab("builder"); }}>Edit saved material</button>}
-          {(savedCoursePlan?.sourceText?.trim() || savedCoursePlan?.outlineText?.trim()) && <button type="button" className="ts-secondary" disabled={busy} onClick={() => void removeSavedSourceMaterial()}>Remove notes</button>}
-          <button type="button" className="ts-danger-button" disabled={busy} onClick={() => void deleteCourse(selectedCourse)}>Delete course</button>
+          {selectedCourse.canManage && selectedCourse.status === "Draft" && savedCoursePlan?.plan && <button type="button" className="ts-primary" onClick={() => { setBuilderMode(savedCoursePlan.sourceMode === "notes" || savedCoursePlan.sourceMode === "hybrid" ? "ai-guided" : "ai-full"); setTab("builder"); }}>Edit saved material</button>}
+          {selectedCourse.canManage && selectedCourse.status === "Draft" && (savedCoursePlan?.sourceText?.trim() || savedCoursePlan?.outlineText?.trim()) && <button type="button" className="ts-secondary" disabled={busy} onClick={() => void removeSavedSourceMaterial()}>Remove notes</button>}
+          {selectedCourse.canManage && <button type="button" className="ts-danger-button" disabled={busy} onClick={() => void deleteCourse(selectedCourse)}>Delete course</button>}
         </div>
       </div>
       <article className="ts-a4-page">
