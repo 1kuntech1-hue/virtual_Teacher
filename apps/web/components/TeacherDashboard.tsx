@@ -231,6 +231,28 @@ export default function TeacherDashboard() {
     finally { setBusy(false); }
   }
 
+  async function removeSavedSourceMaterial() {
+    if (!tenant || !selectedCourse || !savedCoursePlan?.plan) return;
+    if (!window.confirm("Remove the saved notes and syllabus from this course document? The saved course index and lessons will remain.")) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api(`${COURSES}/${selectedCourse.id}/ai/plan-draft`, tenant.id, "PUT", {
+        plan: savedCoursePlan.plan,
+        sourceMode: savedCoursePlan.sourceMode ?? "notes",
+        subject: savedCoursePlan.subject ?? "",
+        sourceText: "",
+        outlineText: "",
+        audience: "Beginner learners",
+        language: "English",
+        model: ""
+      });
+      setSavedCoursePlan(current => current ? { ...current, sourceText: "", outlineText: "" } : current);
+      setNotice("Saved notes and syllabus removed. Your course index and lessons are unchanged.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not remove saved notes.");
+    } finally { setBusy(false); }
+  }
+
   async function deleteCourse(course: Course) {
     if (!tenant || !window.confirm(`Delete "${course.title}"? This cannot be undone.`)) return;
     setBusy(true); setError(""); setNotice("");
@@ -261,6 +283,29 @@ export default function TeacherDashboard() {
     finally { router.push("/teacher/login"); }
   }
 
+  const courseDocument = selectedCourse ? (
+    <section className="ts-course-reader ts-course-document">
+      <div className="ts-course-reader-toolbar">
+        <div><p className="ts-kicker">MY COURSE · DOCUMENT VIEW</p><h3>{selectedCourse.title}</h3><p>{selectedCourse.description || "Course overview and learning material."}</p></div>
+        <div className="ts-document-actions">
+          {savedCoursePlan?.plan && <button type="button" className="ts-primary" onClick={() => { setBuilderMode(savedCoursePlan.sourceMode === "notes" || savedCoursePlan.sourceMode === "hybrid" ? "ai-guided" : "ai-full"); setTab("builder"); }}>Edit saved material</button>}
+          {(savedCoursePlan?.sourceText?.trim() || savedCoursePlan?.outlineText?.trim()) && <button type="button" className="ts-secondary" disabled={busy} onClick={() => void removeSavedSourceMaterial()}>Remove notes</button>}
+          <button type="button" className="ts-danger-button" disabled={busy} onClick={() => void deleteCourse(selectedCourse)}>Delete course</button>
+        </div>
+      </div>
+      <article className="ts-a4-page">
+        <header className="ts-a4-title"><p>VIRTUAL TEACHER · COURSE MATERIAL</p><h1>{savedCoursePlan?.plan?.courseTitle || selectedCourse.title}</h1><p>{selectedCourse.description || savedCoursePlan?.plan?.overview || "Course study material"}</p></header>
+        {savedCoursePlan?.plan?.overview && <section className="ts-a4-section"><h2>Course overview</h2><p>{savedCoursePlan.plan.overview}</p></section>}
+        {savedCoursePlan?.plan?.learningOutcomes?.length ? <section className="ts-a4-section"><h2>Learning outcomes</h2><ul>{savedCoursePlan.plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></section> : null}
+        {savedCoursePlan?.plan?.chapters?.length ? <section className="ts-a4-section"><h2>Course index</h2>{savedCoursePlan.plan.chapters.map(chapter => <article className="ts-a4-index-item" key={chapter.sequence}><h3>{chapter.sequence}. {chapter.title}</h3>{chapter.description && <p>{chapter.description}</p>}{chapter.learningObjectives?.length ? <ul>{chapter.learningObjectives.map((objective, i) => <li key={i}>{objective}</li>)}</ul> : null}</article>)}</section> : null}
+        {(savedCoursePlan?.sourceText?.trim() || savedCoursePlan?.outlineText?.trim()) && <section className="ts-a4-section"><h2>Original notes and syllabus</h2>{savedCoursePlan.subject && <h3>{savedCoursePlan.subject}</h3>}{savedCoursePlan.outlineText?.trim() && <><h3>Course outline</h3><pre>{savedCoursePlan.outlineText}</pre></>}{savedCoursePlan.sourceText?.trim() && <><h3>Teacher notes</h3><pre>{savedCoursePlan.sourceText}</pre></>}</section>}
+        {chapters.length ? <section className="ts-a4-section"><h2>Chapter content</h2>{chapters.map(chapter => <article className="ts-a4-chapter" key={chapter.id}><h3>Chapter {chapter.sequence}: {chapter.title}</h3>{chapter.description && <p>{chapter.description}</p>}{(readerLessons[chapter.id] || []).map(lesson => <section className="ts-a4-lesson" key={lesson.id}><h4>{lesson.title}</h4>{lesson.description && <p>{lesson.description}</p>}<div>{lesson.content || "Lesson content has not been added yet."}</div><small>{lesson.durationMinutes || 10} min · {lesson.isPublished ? "Published" : "Draft"}</small></section>)}</article>)}</section> : null}
+        {!savedCoursePlan?.plan && !savedCoursePlan?.sourceText && !savedCoursePlan?.outlineText && !chapters.length && <p className="ts-reader-empty">This course does not have saved notes, an index or lesson content yet. Use Course builder to add material.</p>}
+      </article>
+      <div className="ts-document-footer"><button type="button" className="ts-secondary" onClick={() => window.print()}>Print / Save as PDF</button><small>Document preview · A4 page layout</small></div>
+    </section>
+  ) : null;
+
   if (loading) return <main className="teacher-studio"><div className="ts-loading">Opening your teaching studio…</div></main>;
   if (!tenant) return <main className="teacher-studio"><header className="ts-header"><Link href="/" className="ts-brand">VT</Link><strong>Teacher Studio</strong></header><section className="ts-access"><p className="ts-kicker">ACCOUNT ACCESS</p><h1>Teacher workspace unavailable</h1><p>{error || "Sign in with your Teacher account."}</p><Link href="/teacher/login" className="ts-primary">Teacher sign in / register</Link><button className="ts-secondary" onClick={() => void loadWorkspace()}>Try again</button></section></main>;
 
@@ -278,13 +323,14 @@ export default function TeacherDashboard() {
       <div className="ts-section-heading"><div><p className="ts-kicker">GET STARTED</p><h2>What would you like to do?</h2></div></div>
       <div className="ts-action-grid"><button onClick={() => setTab("builder")}><b>＋</b><strong>Create a course</strong><span>Start with your own subject, title and description.</span></button><button onClick={() => setTab("builder")}><b>▤</b><strong>Design lessons</strong><span>Build chapters, write lesson content and publish.</span></button><button onClick={() => setTab("virtual-teacher")}><b>◉</b><strong>Virtual teacher setup</strong><span>Explore the avatar setup stage and what is available.</span></button></div>
       <div className="ts-section-heading"><div><p className="ts-kicker">YOUR WORK</p><h2>Recently created courses</h2></div><button className="ts-text-button" onClick={() => setTab("courses")}>View all courses →</button></div>
-      {courses.length ? <div className="ts-course-grid">{courses.slice(0,3).map(course => <button className="ts-course-card" key={course.id} onClick={() => { void chooseCourse(course.id); setTab("builder"); }}><span className={course.status === "Published" ? "ts-status published" : "ts-status"}>{course.status}</span><strong>{course.title}</strong><small>{course.description || "Add a course description"}</small><em>Open course →</em></button>)}</div> : <div className="ts-empty"><h3>Your first course starts here</h3><p>You are free to create your own course. It does not need to be assigned by an Owner.</p><button className="ts-primary" onClick={() => setTab("builder")}>Create my first course</button></div>}
+      {courses.length ? <div className="ts-course-grid">{courses.slice(0,3).map(course => <button className="ts-course-card" key={course.id} onClick={() => { void chooseCourse(course.id); setTab("courses"); }}><span className={course.status === "Published" ? "ts-status published" : "ts-status"}>{course.status}</span><strong>{course.title}</strong><small>{course.description || "Add a course description"}</small><em>Open course →</em></button>)}</div> : <div className="ts-empty"><h3>Your first course starts here</h3><p>You are free to create your own course. It does not need to be assigned by an Owner.</p><button className="ts-primary" onClick={() => setTab("builder")}>Create my first course</button></div>}
     </section>}
 
     {tab === "courses" && <section className="ts-page">
       <div className="ts-section-heading"><div><p className="ts-kicker">INDEPENDENT COURSE CREATION</p><h2>My courses</h2><p>Create and manage courses that you own. Institution assignments are optional and do not limit your own work.</p></div></div>
       <div className="ts-section-heading"><div><p className="ts-kicker">COURSE LIBRARY</p><h2>All my courses ({courses.length})</h2></div><input className="ts-search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search courses…"/></div>
-      {filteredCourses.length ? <div className="ts-course-grid">{filteredCourses.map(course => <article className="ts-course-card-wrap" key={course.id}><button className="ts-course-card" onClick={() => { void chooseCourse(course.id); setTab("builder"); }}><span className={course.status === "Published" ? "ts-status published" : "ts-status"}>{course.status}</span><strong>{course.title}</strong><small>{course.description || "No description yet"}</small><em>Open course →</em></button><div className="ts-course-management" aria-label={`Manage ${course.title}`}>{course.canManage && <>{course.status === "Draft" && <button type="button" disabled={busy} onClick={() => void changeCourseStatus(course, "publish")}>Publish</button>}{course.status === "Published" && <><button type="button" disabled={busy} onClick={() => void changeCourseStatus(course, "unpublish")}>Unpublish</button><button type="button" disabled={busy} onClick={() => void changeCourseStatus(course, "archive")}>Archive</button></>}<button type="button" className="ts-danger-button" disabled={busy} onClick={() => void deleteCourse(course)}>Delete</button></>}</div></article>)}</div> : <div className="ts-empty"><p>No courses found. Create your first course in Course builder.</p><button className="ts-primary" onClick={() => setTab("builder")}>Go to Course builder</button></div>}
+      {filteredCourses.length ? <div className="ts-course-grid">{filteredCourses.map(course => <article className="ts-course-card-wrap" key={course.id}><button className="ts-course-card" onClick={() => { void chooseCourse(course.id); setTab("courses"); }}><span className={course.status === "Published" ? "ts-status published" : "ts-status"}>{course.status}</span><strong>{course.title}</strong><small>{course.description || "No description yet"}</small><em>Open course →</em></button><div className="ts-course-management" aria-label={`Manage ${course.title}`}>{course.canManage && <>{course.status === "Draft" && <button type="button" disabled={busy} onClick={() => void changeCourseStatus(course, "publish")}>Publish</button>}{course.status === "Published" && <><button type="button" disabled={busy} onClick={() => void changeCourseStatus(course, "unpublish")}>Unpublish</button><button type="button" disabled={busy} onClick={() => void changeCourseStatus(course, "archive")}>Archive</button></>}<button type="button" className="ts-danger-button" disabled={busy} onClick={() => void deleteCourse(course)}>Delete</button></>}</div></article>)}</div> : <div className="ts-empty"><p>No courses found. Create your first course in Course builder.</p><button className="ts-primary" onClick={() => setTab("builder")}>Go to Course builder</button></div>}
+      {selectedCourse && courseDocument}
     </section>}
 
     {tab === "builder" && <section className="ts-page">
@@ -292,23 +338,7 @@ export default function TeacherDashboard() {
       <form className="ts-create-course" onSubmit={createCourse}><h3>Create a new course</h3><label>Course title<input value={courseTitle} onChange={e => setCourseTitle(e.target.value)} placeholder="e.g. Python Programming for Beginners" required maxLength={160}/></label><label>What will students learn?<textarea value={courseDescription} onChange={e => setCourseDescription(e.target.value)} placeholder="Write a short course description…" rows={3} maxLength={4000}/></label><button className="ts-primary" disabled={busy || !courseTitle.trim()}>{busy ? "Creating…" : "Create course →"}</button></form>
       {!selectedCourse ? <div className="ts-empty"><h3>Choose a course to continue</h3><p>Select one of your existing courses above, or create a new course using the form in Course builder.</p><button className="ts-secondary" onClick={() => setTab("courses")}>View My courses</button></div> : <>
         <div className="ts-builder-head"><div><span className={selectedCourse.status === "Published" ? "ts-status published" : "ts-status"}>{selectedCourse.status}</span><h3>Course details</h3><form className="ts-course-settings" onSubmit={saveCourseDetails}><label>Course title<input value={selectedCourse.title} onChange={e => setCourses(rows => rows.map(x => x.id === selectedCourse.id ? { ...x, title: e.target.value } : x))} required maxLength={160} disabled={selectedCourse.status !== "Draft"}/></label><label>Course description<textarea value={selectedCourse.description} onChange={e => setCourses(rows => rows.map(x => x.id === selectedCourse.id ? { ...x, description: e.target.value } : x))} rows={2} maxLength={4000} disabled={selectedCourse.status !== "Draft"}/></label>{selectedCourse.status === "Draft" && <button disabled={busy}>Save course details</button>}</form></div><div className="ts-course-lifecycle-actions">{selectedCourse.status === "Draft" && <button className="ts-primary" disabled={busy} onClick={() => void publishCourse()}>Publish course</button>}{selectedCourse.status === "Published" && <><button className="ts-secondary" disabled={busy} onClick={() => void changeCourseStatus(selectedCourse, "unpublish")}>Unpublish course</button><button className="ts-secondary" disabled={busy} onClick={() => void changeCourseStatus(selectedCourse, "archive")}>Archive course</button></>}</div></div>
-        {builderMode === "choose" && <section className="ts-course-reader">
-          <div className="ts-course-reader-toolbar"><div><p className="ts-kicker">COURSE DOCUMENT</p><h3>{selectedCourse.title}</h3><p>{selectedCourse.description || "Course overview and learning material."}</p></div><button type="button" className="ts-primary" onClick={() => setBuilderMode("manual")}>Edit course</button></div>
-          {(savedCoursePlan?.sourceText?.trim() || savedCoursePlan?.outlineText?.trim()) && <section className="ts-reader-source">
-            <p className="ts-kicker">TEACHER SOURCE MATERIAL</p>
-            <h4>{savedCoursePlan.subject || "Saved course notes"}</h4>
-            {savedCoursePlan.outlineText?.trim() && <><strong>Course outline / syllabus</strong><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{savedCoursePlan.outlineText}</pre></>}
-            {savedCoursePlan.sourceText?.trim() && <><strong>Saved notes / teaching material</strong><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{savedCoursePlan.sourceText}</pre></>}
-          </section>}
-          {chapters.length ? chapters.map(chapter => <article className="ts-reader-chapter" key={chapter.id}>
-            <p className="ts-kicker">CHAPTER {chapter.sequence}</p><h4>{chapter.title}</h4>{chapter.description && <p>{chapter.description}</p>}
-            {(readerLessons[chapter.id] || []).length ? (readerLessons[chapter.id] || []).map(lesson => <section className="ts-reader-lesson" key={lesson.id}>
-              <div className="ts-reader-lesson-head"><div><h5>{lesson.title}</h5><small>{lesson.durationMinutes || 10} min · {lesson.isPublished ? "Published" : "Draft"}</small></div><button type="button" className="ts-secondary" onClick={() => { setSelectedChapterId(chapter.id); setLessons(readerLessons[chapter.id] || []); startEditLesson(lesson); setBuilderMode("manual"); }}>Edit lesson</button></div>
-              {lesson.description && <p>{lesson.description}</p>}
-              <div className="ts-reader-content">{lesson.content || "Lesson content has not been added yet."}</div>
-            </section>) : <p className="ts-reader-empty">No lessons saved in this chapter yet.</p>}
-          </article>) : savedCoursePlan?.plan?.chapters?.length ? <section className="ts-reader-index"><p className="ts-kicker">SAVED COURSE INDEX · AI DRAFT</p><h4>{savedCoursePlan.plan.courseTitle || selectedCourse.title}</h4><p>{savedCoursePlan.plan.overview}</p>{savedCoursePlan.plan.learningOutcomes?.length ? <><strong>Learning outcomes</strong><ul>{savedCoursePlan.plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></> : null}{savedCoursePlan.plan.chapters.map(chapter => <article key={chapter.sequence}><strong>{chapter.sequence}. {chapter.title}</strong><p>{chapter.description}</p>{chapter.learningObjectives?.length ? <ul>{chapter.learningObjectives.map((objective, i) => <li key={i}>{objective}</li>)}</ul> : null}</article>)}<button type="button" className="ts-primary" onClick={() => setBuilderMode(savedCoursePlan.sourceMode === "notes" || savedCoursePlan.sourceMode === "hybrid" ? "ai-guided" : "ai-full")}>Continue editing course index</button></section> : <p className="ts-reader-empty">No chapters or saved index yet. Choose a building mode below to start creating your course.</p>}
-        </section>}
+        {builderMode === "choose" && courseDocument}
         {builderMode === "choose" && <div className="ts-build-mode">
           <div className="ts-build-mode-head"><span className={selectedCourse.status === "Published" ? "ts-status published" : "ts-status"}>{selectedCourse.status}</span><h3>{selectedCourse.title}</h3><p>How would you like to build this course?</p></div>
           <div className="ts-build-mode-grid">
