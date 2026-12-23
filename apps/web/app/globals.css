@@ -1278,3 +1278,5 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .teacher-studio[data-theme="dark"] .ts-ai-subsections{background:#111827;border-color:#334155}
 .teacher-studio[data-theme="dark"] .ts-ai-subsections-head{color:#e2e8f0}
 .teacher-studio[data-theme="dark"] .ts-ai-subsection-editor{background:#1e293b;border-color:#475569}
+
+.teacher-studio .ts-nav .ts-nav-count{display:inline-flex;min-width:18px;height:18px;margin-left:7px;padding:0 5px;align-items:center;justify-content:center;border-radius:99px;background:#e2e8f0;color:#475569;font-size:10px;font-weight:700}
