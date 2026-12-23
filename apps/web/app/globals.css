@@ -1280,3 +1280,8 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .teacher-studio[data-theme="dark"] .ts-ai-subsection-editor{background:#1e293b;border-color:#475569}
 
 .teacher-studio .ts-nav .ts-nav-count{display:inline-flex;min-width:18px;height:18px;margin-left:7px;padding:0 5px;align-items:center;justify-content:center;border-radius:99px;background:#e2e8f0;color:#475569;font-size:10px;font-weight:700}
+
+.ts-ai-guardrails{display:flex;flex-direction:column;gap:5px;margin:14px 0;padding:12px 14px;border-left:3px solid #64748b;border-radius:7px;background:#f1f5f9;color:#475569;font-size:12px;line-height:1.55}
+.ts-ai-guardrails strong{color:#334155;font-size:12px}
+.teacher-studio[data-theme="dark"] .ts-ai-guardrails{background:#1e293b;color:#cbd5e1;border-left-color:#94a3b8}
+.teacher-studio[data-theme="dark"] .ts-ai-guardrails strong{color:#f1f5f9}
