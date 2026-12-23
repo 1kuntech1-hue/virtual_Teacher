@@ -103,7 +103,7 @@ export default function TeacherDashboard() {
 
   const loadContent = useCallback(async (courseId: string, tenantId: string) => {
     const base = `${COURSES}/${courseId}/content`;
-    const rows = await api<Chapter[]>(base + "/chapters", tenantId);
+    const rows = (await api<Chapter[]>(base + "/chapters", tenantId)).sort((a, b) => a.sequence - b.sequence);
     setChapters(rows);
     // Do not silently hide a failed document read: the A4 reader depends on this record.
     const savedPlan = await api<SavedCoursePlan>(`${COURSES}/${courseId}/ai/plan-draft`, tenantId).catch(cause => {
@@ -379,7 +379,7 @@ export default function TeacherDashboard() {
             courseTitle={selectedCourse.title}
             creationMode={builderMode === "ai-guided" ? "guided" : "full"}
             initialSourceMode={builderMode === "ai-guided" ? "hybrid" : "topic"}
-            onSaved={() => { void loadContent(selectedCourseId, tenant.id); }}
+            onSaved={() => loadContent(selectedCourseId, tenant.id)}
             onOpenDocument={() => { void loadContent(selectedCourseId, tenant.id).then(() => setTab("courses")).catch(cause => setError(cause instanceof Error ? cause.message : "Could not open the A4 course document.")); }}
           />
         </div>}
