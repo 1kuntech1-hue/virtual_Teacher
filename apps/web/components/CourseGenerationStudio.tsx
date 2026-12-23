@@ -326,19 +326,19 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
     <div className="ts-ai-config">
       <label>AI model
-        <select value={model} onChange={event => setPlanSavedAt(""); setModel(event.target.value)} disabled={!models.length || busy}>
+        <select value={model} onChange={event => { setPlanSavedAt(""); setModel(event.target.value); }} disabled={!models.length || busy}>
           {models.length ? models.map(item => <option key={item.name} value={item.name}>{item.name}{item.parameterSize ? ` · ${item.parameterSize}` : ""}{item.size ? ` · ${sizeLabel(item.size)}` : ""}</option>) : <option value="">No models available</option>}
         </select>
         <small>{modelStatus} The selector lists models installed on the active Ollama server.</small>
         <button type="button" className="ts-secondary" onClick={() => void loadModels()} disabled={busy}>↻ Refresh installed models</button>
       </label>
       <label>Teaching language
-        <select value={language} onChange={event => setPlanSavedAt(""); setLanguage(event.target.value)} disabled={busy}>
+        <select value={language} onChange={event => { setPlanSavedAt(""); setLanguage(event.target.value); }} disabled={busy}>
           <option>English</option><option>Hindi</option><option>Hinglish</option>
         </select>
       </label>
       <label>Target learners
-        <input value={audience} onChange={event => setPlanSavedAt(""); setAudience(event.target.value)} maxLength={200} disabled={busy}/>
+        <input value={audience} onChange={event => { setPlanSavedAt(""); setAudience(event.target.value); }} maxLength={200} disabled={busy}/>
       </label>
     </div>
 
@@ -349,9 +349,9 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         <button type="button" className={sourceMode === "notes" ? "selected" : ""} onClick={() => { setPlanSavedAt(""); setSourceMode("notes"); }} disabled={busy}><strong>My notes</strong><span>Use your syllabus and notes as the primary source.</span></button>
         <button type="button" className={sourceMode === "hybrid" ? "selected" : ""} onClick={() => { setPlanSavedAt(""); setSourceMode("hybrid"); }} disabled={busy}><strong>Notes + AI</strong><span>Use your material and let AI add supporting topics.</span></button>
       </div>}
-      <label>{sourceMode === "topic" ? "Topic name" : "Subject or course topic"}<input value={subject} onChange={event => setPlanSavedAt(""); setSubject(event.target.value)} placeholder="e.g. Generative AI, Python Programming, Class 10 Mathematics" maxLength={100} disabled={busy} required={sourceMode === "topic"}/></label>
+      <label>{sourceMode === "topic" ? "Topic name" : "Subject or course topic"}<input value={subject} onChange={event => { setPlanSavedAt(""); setSubject(event.target.value); }} placeholder="e.g. Generative AI, Python Programming, Class 10 Mathematics" maxLength={100} disabled={busy} required={sourceMode === "topic"}/></label>
       {sourceMode !== "topic" && <label>Existing course structure (optional)
-        <textarea value={outlineText} onChange={event => setPlanSavedAt(""); setOutlineText(event.target.value)} rows={5} maxLength={20000} placeholder={"Paste your existing chapter-wise structure here, for example:\n1. Introduction to Generative AI\n2. Large Language Models\n3. Prompt Engineering\n4. RAG and AI Agents"} disabled={busy}/>
+        <textarea value={outlineText} onChange={event => { setPlanSavedAt(""); setOutlineText(event.target.value); }} rows={5} maxLength={20000} placeholder={"Paste your existing chapter-wise structure here, for example:\n1. Introduction to Generative AI\n2. Large Language Models\n3. Prompt Engineering\n4. RAG and AI Agents"} disabled={busy}/>
         <small>Use this when you already have chapter names or a syllabus outline. The AI will organise and refine it into an editable course index.</small>
       </label>}
       {sourceMode !== "topic" && <label className="ts-ai-file">Upload text notes (.txt or .md)
@@ -364,7 +364,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         }}/>
       </label>}
       <label>{sourceMode === "topic" ? "Additional course brief (optional)" : "Detailed notes / syllabus / source material"}
-        <textarea value={sourceText} onChange={event => setPlanSavedAt(""); setSourceText(event.target.value)} rows={6} maxLength={40000} placeholder={sourceMode === "topic" ? "Optional: add learning goals, target skills or other course instructions." : "Paste detailed notes, syllabus, textbook extracts or study material here…"} required={sourceMode !== "topic" && !outlineText.trim()} disabled={busy}/>
+        <textarea value={sourceText} onChange={event => { setPlanSavedAt(""); setSourceText(event.target.value); }} rows={6} maxLength={40000} placeholder={sourceMode === "topic" ? "Optional: add learning goals, target skills or other course instructions." : "Paste detailed notes, syllabus, textbook extracts or study material here…"} required={sourceMode !== "topic" && !outlineText.trim()} disabled={busy}/>
         <small>{sourceHint} You can provide a chapter outline, detailed notes, or both. Current file upload supports .txt and .md; PDF/DOCX/PPTX ingestion is not implemented yet.</small>
       </label>
       <button className="ts-primary" type="submit" disabled={busy || !model || !subject.trim() || (sourceMode !== "topic" && !sourceText.trim() && !outlineText.trim())}>{busy && stage.startsWith("Course Planner") ? "Planning…" : "Generate course index →"}</button>
