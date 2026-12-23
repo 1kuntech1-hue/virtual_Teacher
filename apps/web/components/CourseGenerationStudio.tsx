@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 
 type Model = { name: string; size?: number; parameterSize?: string; quantizationLevel?: string };
@@ -73,6 +73,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [curriculumDepth] = useState<"standard" | "comprehensive">("comprehensive");
   const [generationInstructions, setGenerationInstructions] = useState("");
   const [editingIndex, setEditingIndex] = useState(false);
+  const [focusTopic, setFocusTopic] = useState<{ title: string; description: string } | null>(null);
   const [sourceText, setSourceText] = useState("");
   const [outlineText, setOutlineText] = useState("");
   const [audience, setAudience] = useState("Beginner learners");
@@ -153,12 +154,6 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   }
 
   const currentChapter = plan?.chapters[selectedChapter] ?? null;
-  const sourceHint = useMemo(() => {
-    if (sourceMode === "topic") return "Describe the subject, topic, or skills you want the AI to teach. The model will design the curriculum from its own knowledge.";
-    if (sourceMode === "notes") return "Paste your notes, syllabus, or extracted study material. The AI will use this material as its primary source.";
-    return "Describe the subject and paste your notes. The AI will use your material first and add relevant supporting topics.";
-  }, [sourceMode]);
-
   async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setStage("Course Planner Agent is designing the index…"); setError(""); setNotice("");
@@ -217,15 +212,17 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     } finally { setBusy(false); setStage(""); }
   }
 
-  async function generateChapter() {
+  async function generateChapter(topic?: { title: string; description: string }) {
     if (!plan || !currentChapter) return;
-    setBusy(true); setStage(`Lesson Teacher Agent is generating Chapter ${currentChapter.sequence}…`); setError(""); setNotice("");
+    const target = topic ?? null;
+    setFocusTopic(target);
+    setBusy(true); setStage(target ? `Generating detailed content for ${target.title}…` : `Lesson Teacher Agent is generating Chapter ${currentChapter.sequence}…`); setError(""); setNotice("");
     setGenerated(null); setReview(null);
     try {
       const result = await request<{ chapter: GeneratedChapter }>(`${COURSE_API}/${courseId}/ai/chapter`, tenantId, "POST", {
         subject: plan.subject,
-        chapterTitle: currentChapter.title,
-        chapterDescription: currentChapter.description,
+        chapterTitle: target?.title ?? currentChapter.title,
+        chapterDescription: target?.description ?? currentChapter.description,
         chapterSequence: currentChapter.sequence,
         courseContext: JSON.stringify(plan),
         sourceMode,
@@ -236,7 +233,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         generationInstructions,
       });
       setGenerated(result.chapter);
-      setNotice("Chapter draft generated. Run the quality review, then save it to your course.");
+      setNotice(target ? `Detailed topic draft generated for "${target.title}". Review it, then add it to the existing chapter.` : "Chapter draft generated. Run the quality review, then save it to your course.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not generate this chapter.");
     } finally { setBusy(false); setStage(""); }
@@ -261,16 +258,22 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     setBusy(true); setStage("Saving chapter and lesson drafts…"); setError(""); setNotice("");
     try {
       const base = `${COURSE_API}/${courseId}/content`;
-      const chapter = await request<{ id: string }>(base + "/chapters", tenantId, "POST", {
-        title: generated.title,
-        description: generated.description,
-        sequence: generated.sequence,
-      });
-      for (const lesson of generated.lessons) {
-        await request(base + `/chapters/${chapter.id}/lessons`, tenantId, "POST", lesson);
+      let destinationChapterId = "";
+      if (focusTopic) {
+        const existing = await request<{ id: string; sequence: number }[]>(base + "/chapters", tenantId);
+        destinationChapterId = existing.find(item => item.sequence === currentChapter?.sequence)?.id ?? "";
+        if (!destinationChapterId) throw new Error("Could not find the selected chapter to attach this topic's lessons.");
+      } else {
+        const chapter = await request<{ id: string }>(base + "/chapters", tenantId, "POST", {
+          title: generated.title, description: generated.description, sequence: generated.sequence,
+        });
+        destinationChapterId = chapter.id;
       }
-      setNotice(`Saved "${generated.title}" and ${generated.lessons.length} lesson draft(s) to your course. Review them in the course structure before publishing.`);
-      setGenerated(null); setReview(null);
+      for (const lesson of generated.lessons) {
+        await request(base + `/chapters/${destinationChapterId}/lessons`, tenantId, "POST", lesson);
+      }
+      setNotice(focusTopic ? `Added ${generated.lessons.length} detailed lesson(s) for "${focusTopic.title}" to the existing chapter as drafts.` : `Saved "${generated.title}" and ${generated.lessons.length} lesson draft(s) to your course.`);
+      setGenerated(null); setReview(null); setFocusTopic(null);
       onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save chapter drafts.");
@@ -422,14 +425,13 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           {!editingIndex && chapter.description && <p>{chapter.description}</p>}
           {(chapter.sections ?? []).map((section, sectionIndex) => <div className="ts-ai-paper-topic" key={sectionIndex}>
             {editingIndex ? <><label>{chapter.sequence}.{section.sequence}<input value={section.title} onChange={event => updatePlannedSection(index, sectionIndex, { title: event.target.value })} maxLength={180} disabled={busy}/></label><textarea rows={2} value={section.description} onChange={event => updatePlannedSection(index, sectionIndex, { description: event.target.value })} placeholder="Topic description" disabled={busy}/><button type="button" className="ts-text-button" onClick={() => removePlannedSection(index, sectionIndex)} disabled={busy}>Remove topic</button></> : <><strong>{chapter.sequence}.{section.sequence} {section.title}</strong>{section.description && <p>{section.description}</p>}</>}
-            {!editingIndex && <button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); setGenerationInstructions(""); setNotice(`Add instructions above, then generate Chapter ${chapter.sequence} to create detailed lessons for this topic.`); }} disabled={busy}>Prepare detailed content for this topic</button>}
+            {!editingIndex && <button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); void generateChapter({ title: section.title, description: section.description }); }} disabled={busy || !planSavedAt}>Generate this topic in detail</button>}
           </div>)}
           {editingIndex && <button type="button" className="ts-text-button" onClick={() => addPlannedSection(index)} disabled={busy || (chapter.sections ?? []).length >= 15}>＋ Add topic</button>}
-          <div className="ts-ai-paper-tools"><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); setGenerationInstructions(""); }}>Select chapter {chapter.sequence}</button><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); void generateChapter(); }} disabled={busy || !planSavedAt}>Generate this chapter in detail</button></div>
+          <div className="ts-ai-paper-tools"><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); setGenerationInstructions(""); }}>Select chapter {chapter.sequence}</button><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); void generateChapter(); }} disabled={busy || !planSavedAt}>Generate chapter in detail</button></div>
         </article>)}
       </div>
       {editingIndex && <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={addPlannedChapter} disabled={busy || plan.chapters.length >= 20}>＋ Add chapter</button><button type="button" className="ts-secondary" onClick={removePlannedChapter} disabled={busy || plan.chapters.length <= 1}>Remove selected chapter</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(-1)} disabled={busy || selectedChapter === 0}>Move selected up</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(1)} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Move selected down</button></div>}
-      <label className="ts-ai-generation-instructions">Teaching pattern / instructions for the next chapter<textarea value={generationInstructions} onChange={event => setGenerationInstructions(event.target.value)} rows={3} maxLength={4000} placeholder="Tell the AI how to explain this chapter: teaching style, examples, notes format, exercises, language level, diagrams, recap, etc."/></label>
       <div className="ts-ai-actions ts-ai-index-actions">
         <button type="button" className="ts-primary" onClick={() => void saveCourseIndex()} disabled={busy || !plan}>Save course index</button>
         <button type="button" className="ts-secondary" onClick={() => void generateChapter()} disabled={busy || !model || !planSavedAt}>Generate selected chapter</button>
