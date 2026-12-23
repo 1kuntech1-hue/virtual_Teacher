@@ -246,6 +246,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       setNotice(`Generated, quality-checked and saved ${savedCount} chapter(s) as drafts.`);
       setGenerated(null); setReview(null); await onSaved();
     } catch (cause) {
+      if (savedCount > 0) await refreshSavedContent().catch(() => undefined);
       setError(cause instanceof DOMException && cause.name === "AbortError" ? "Inference stopped by teacher. Chapters already saved remain available as drafts." : cause instanceof Error ? cause.message : "Generation stopped. Chapters already saved remain available as drafts.");
       if (savedCount > 0) setNotice(`${savedCount} chapter(s) were saved before generation stopped. You can continue from the next chapter.`);
     } finally { if (activeController.current === controller) activeController.current = null; setBusy(false); setStage(""); }
@@ -463,7 +464,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     {plan && <div className="ts-ai-plan ts-ai-document-workspace">
       <div className="ts-ai-plan-head"><div><p className="ts-kicker">COURSE INDEX</p><h4>{plan.courseTitle}</h4><p>{plan.overview}</p></div><span>{plan.chapters.length} chapters</span></div>
       <label className="ts-ai-generation-instructions">Teaching instructions for the chapters in this course
-        <textarea value={generationInstructions} onChange={event => setGenerationInstructions(event.target.value)} rows={3} maxLength={4000} placeholder="Describe the teaching pattern: explain concepts step by step, use practical examples, include code demonstrations, exercises, notes format, recap, language level, etc." disabled={busy}/>
+        <textarea value={generationInstructions} onChange={event => { setPlanSavedAt(""); setGenerationInstructions(event.target.value); }} rows={3} maxLength={4000} placeholder="Describe the teaching pattern: explain concepts step by step, use practical examples, include code demonstrations, exercises, notes format, recap, language level, etc." disabled={busy}/>
       </label>
       {plan.learningOutcomes.length > 0 && <section className="ts-ai-outcomes"><strong>Learning outcomes</strong><ul>{plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></section>}
       <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={() => setEditingIndex(value => !value)} disabled={busy}>{editingIndex ? "View document" : "Edit course index"}</button><button type="button" className="ts-secondary" onClick={() => { setPlan(null); setGenerated(null); setReview(null); setPlanSavedAt(""); }} disabled={busy}>Generate a new index</button></div>
