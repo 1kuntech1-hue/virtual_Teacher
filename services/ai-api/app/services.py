@@ -1,6 +1,7 @@
 import json
 
 import httpx
+from pydantic import ValidationError
 
 from app.config import Settings
 from app.schemas import (
@@ -263,7 +264,34 @@ Requirements:
             json_mode=True,
             model=model,
         )
-        result = self._parse_json(data, ChapterGenerationResponse, "chapter lessons")
+        raw_content = data.get("message", {}).get("content")
+        try:
+            result = self._validate_chapter_payload(raw_content)
+        except (json.JSONDecodeError, ValidationError, TypeError, ValueError) as first_error:
+            repair_prompt = (
+                "Repair the following chapter-generation response into valid JSON matching the required schema. "
+                "Preserve the chapter topic and all syllabus coverage. Return JSON only.\n"
+                "Top level: provider, model, chapter, requiresTeacherReview.\n"
+                "chapter: title, description, sequence, lessons. Each lesson: title string, description string, "
+                "content non-empty Markdown string (max 12000 characters), contentType exactly Text, sequence integer, "
+                "durationMinutes integer 1..180. Return 2 to 5 complete lessons. Keep lessons concise.\n"
+                f"Validation issue: {str(first_error)[:1800]}\nOriginal response:\n{str(raw_content)[:24000]}"
+            )
+            repaired = await self._ollama_chat(
+                [{"role": "system", "content": "Repair structured educational JSON accurately. Return valid JSON only."},
+                 {"role": "user", "content": repair_prompt}],
+                timeout=max(self.settings.request_timeout_seconds, 300.0),
+                json_mode=True,
+                model=model,
+            )
+            repaired_content = repaired.get("message", {}).get("content")
+            try:
+                result = self._validate_chapter_payload(repaired_content)
+            except (json.JSONDecodeError, ValidationError, TypeError, ValueError) as repair_error:
+                raise ModelUnavailableError(
+                    "The selected model returned lesson data that still does not match the required format after an automatic repair attempt. "
+                    f"Validation detail: {str(repair_error)[:1200]}"
+                ) from repair_error
         if not result.chapter.lessons:
             raise ModelUnavailableError("The lesson teacher returned no lessons.")
         return result.model_copy(update={"model": model})
@@ -349,6 +377,37 @@ and info for minor polish. This is advisory review, not an automatic approval. R
             )
         return model
 
+    @staticmethod
+    def _validate_chapter_payload(raw: str | None) -> ChapterGenerationResponse:
+        if not isinstance(raw, str) or not raw.strip():
+            raise ValueError("The model returned an empty response.")
+        payload = json.loads(raw)
+        if not isinstance(payload, dict):
+            raise ValueError("The chapter response must be a JSON object.")
+        chapter = payload.get("chapter")
+        if not isinstance(chapter, dict):
+            raise ValueError("The response is missing the chapter object.")
+        lessons = chapter.get("lessons")
+        if not isinstance(lessons, list) or not lessons:
+            raise ValueError("The response must contain a non-empty lessons array.")
+        for index, lesson in enumerate(lessons, start=1):
+            if not isinstance(lesson, dict):
+                raise ValueError(f"Lesson {index} is not a JSON object.")
+            lesson["contentType"] = "Text"
+            for field in ("title", "description", "content"):
+                value = lesson.get(field)
+                if value is not None and not isinstance(value, str):
+                    lesson[field] = str(value)
+            lesson.setdefault("sequence", index)
+            duration = lesson.get("durationMinutes", lesson.get("duration_minutes", 10))
+            try:
+                lesson["durationMinutes"] = max(1, min(180, int(float(duration))))
+            except (TypeError, ValueError):
+                lesson["durationMinutes"] = 10
+        chapter.setdefault("sequence", 1)
+        if not isinstance(chapter.get("title"), str) or not chapter["title"].strip():
+            chapter["title"] = "Generated chapter"
+        return ChapterGenerationResponse.model_validate(payload)
     @staticmethod
     def _parse_json(data: dict, response_type, label: str):
         raw = data.get("message", {}).get("content")
