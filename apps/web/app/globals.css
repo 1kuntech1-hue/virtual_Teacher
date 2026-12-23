@@ -1263,3 +1263,18 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 @media(max-width:900px){.ts-builder-shell{grid-template-columns:190px minmax(0,1fr);gap:14px}.ts-builder-shell.sidebar-collapsed{grid-template-columns:44px minmax(0,1fr)}}
 @media(max-width:680px){.ts-builder-page{width:calc(100% - 24px)!important}.ts-builder-shell{grid-template-columns:1fr}.ts-builder-sidebar{position:relative;top:auto;min-height:0}.ts-builder-shell.sidebar-collapsed{grid-template-columns:1fr}.ts-builder-shell.sidebar-collapsed .ts-builder-sidebar{width:100%;min-height:44px}.ts-builder-shell.sidebar-collapsed .ts-builder-sidebar-head{justify-content:space-between}.ts-builder-shell.sidebar-collapsed .ts-builder-sidebar-head strong{display:block}.ts-builder-shell.sidebar-collapsed .ts-builder-sidebar>button{display:none}.teacher-studio .ts-nav{margin:0 12px 16px!important;overflow-x:auto}.teacher-studio .ts-nav button{white-space:nowrap;padding:10px 11px!important;font-size:12px}}
 @media print{.ts-builder-sidebar,.ts-builder-sidebar-toggle,.teacher-studio .ts-nav{display:none!important}.ts-builder-shell{display:block}}
+
+.ts-ai-subsections{margin:18px 0;padding:16px;border:1px solid #dbe3ef;border-radius:12px;background:#f8fafc}
+.ts-ai-subsections-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:#334155}
+.ts-ai-subsections-head span{font-size:11px;color:#64748b}
+.ts-ai-subsection-editor{margin:10px 0;padding:14px;border:1px solid #e2e8f0;border-radius:9px;background:white}
+.ts-ai-subsection-editor label{display:block;margin:9px 0;color:#475569;font-size:12px;font-weight:650}
+.ts-ai-subsection-editor label span{display:block;margin-bottom:6px}
+.ts-ai-subsection-editor input,.ts-ai-subsection-editor textarea{width:100%;margin-top:5px}
+.ts-a4-subsection-list{margin:12px 0 18px;padding-left:24px}
+.ts-a4-subsection-list>li{margin:8px 0;padding-left:4px}
+.ts-a4-subsection-list p{margin:4px 0 6px}
+.ts-a4-subsection-list ul{margin:4px 0 8px}
+.teacher-studio[data-theme="dark"] .ts-ai-subsections{background:#111827;border-color:#334155}
+.teacher-studio[data-theme="dark"] .ts-ai-subsections-head{color:#e2e8f0}
+.teacher-studio[data-theme="dark"] .ts-ai-subsection-editor{background:#1e293b;border-color:#475569}
