@@ -294,7 +294,8 @@ Requirements:
                 ) from repair_error
         if not result.chapter.lessons:
             raise ModelUnavailableError("The lesson teacher returned no lessons.")
-        return result.model_copy(update={"model": model})
+        normalized_chapter = result.chapter.model_copy(update={"sequence": request.chapter_sequence})
+        return result.model_copy(update={"model": model, "chapter": normalized_chapter})
 
     async def review_chapter(self, request: ChapterReviewRequest) -> ChapterReviewResponse:
         model = await self._require_installed_model(request.model)
