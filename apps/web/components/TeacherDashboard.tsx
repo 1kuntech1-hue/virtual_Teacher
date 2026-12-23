@@ -349,7 +349,6 @@ export default function TeacherDashboard() {
           <button type="button" className={builderPanel === "index" ? "active" : ""} onClick={() => { setBuilderPanel("index"); setBuilderMode(current => current === "ai-guided" || current === "ai-full" ? current : "ai-full"); }}><span>⌘</span> Course index & AI</button>
           <button type="button" className={builderPanel === "content" ? "active" : ""} onClick={() => { setBuilderPanel("content"); setBuilderMode("manual"); }}><span>☷</span> Lessons & content</button>
           <button type="button" className={builderPanel === "document" ? "active" : ""} onClick={() => setBuilderPanel("document")} disabled={!selectedCourse}><span>▤</span> A4 document preview</button>
-          {builderSidebarOpen === false && null}
         </aside>
         <div className="ts-builder-main">
           <button type="button" className="ts-builder-sidebar-toggle" onClick={() => setBuilderSidebarOpen(open => !open)} aria-label={builderSidebarOpen ? "Hide sidebar" : "Show sidebar"} title={builderSidebarOpen ? "Hide sidebar" : "Show sidebar"}>☰</button>
