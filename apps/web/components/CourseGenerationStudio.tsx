@@ -33,7 +33,7 @@ type ReviewFinding = { severity: "info" | "warning" | "critical"; area: string; 
 type ChapterReview = {
   overallAssessment: string; findings: ReviewFinding[]; readyForTeacherApproval: boolean;
 };
-type Props = { courseId: string; tenantId: string; courseTitle: string; creationMode: "guided" | "full"; initialSourceMode?: "topic" | "notes" | "hybrid"; onSaved: () => void; onOpenDocument: () => void };
+type Props = { courseId: string; tenantId: string; courseTitle: string; creationMode: "guided" | "full"; initialSourceMode?: "topic" | "notes" | "hybrid"; onSaved: () => void | Promise<void>; onOpenDocument: () => void };
 
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
 const COURSE_API = "/api/v1/tenant/teacher/courses";
@@ -161,7 +161,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     const combinedSource = sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim();
     try {
       const result = await request<CoursePlan>(`${COURSE_API}/${courseId}/ai/plan`, tenantId, "POST", {
-        subject, indexTitle: `${courseTitle} — Course Index`, curriculumDepth, sourceMode, sourceText: combinedSource, targetAudience: audience, teachingLanguage: language, model, generationInstructions,
+        subject, indexTitle: `${courseTitle} — Course Index`, curriculumDepth, sourceMode, sourceText: combinedSource, targetAudience: audience, teachingLanguage: language, model,
       });
       setPlan(result); setIndexTitle(result.indexTitle || `${courseTitle} — Course Index`); setSelectedChapter(0); setEditingIndex(false);
       setPlanSavedAt("");
@@ -282,7 +282,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       }
       setNotice(focusTopic ? `Added ${generated.lessons.length} detailed lesson(s) for "${focusTopic.title}" to the existing chapter as drafts.` : `Saved "${generated.title}" and ${generated.lessons.length} lesson draft(s) to your course.`);
       setGenerated(null); setReview(null); setFocusTopic(null);
-      onSaved();
+      await onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save chapter drafts.");
     } finally { setBusy(false); setStage(""); }
@@ -412,7 +412,6 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       {sourceMode !== "topic" && <label>My syllabus / chapter outline<textarea value={outlineText} onChange={event => { setPlanSavedAt(""); setOutlineText(event.target.value); }} rows={4} maxLength={20000} placeholder="Paste an existing syllabus or chapter outline…" disabled={busy}/></label>}
       {sourceMode !== "topic" && <label className="ts-ai-file">Upload notes (.txt or .md)<input type="file" accept=".txt,.md,text/plain,text/markdown" disabled={busy} onChange={async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; const text = await file.text(); setPlanSavedAt(""); setSourceText(text.slice(0, 40000)); setNotice(text.length > 40000 ? "File text was limited to 40,000 characters." : `Loaded ${file.name}.`); }}/></label>}
       {sourceMode !== "topic" && <label>Teacher notes<textarea value={sourceText} onChange={event => { setPlanSavedAt(""); setSourceText(event.target.value); }} rows={5} maxLength={40000} placeholder="Paste your notes or teaching material…" required={!outlineText.trim()} disabled={busy}/></label>}
-      <label>Teaching pattern / instructions for this generation<textarea value={generationInstructions} onChange={event => { setPlanSavedAt(""); setGenerationInstructions(event.target.value); }} rows={3} maxLength={4000} placeholder="Example: explain from basics, use real-life examples, add step-by-step demonstrations, diagrams described in words, practice questions and recap. You can change this before generating each chapter."/></label>
       <button className="ts-primary" type="submit" disabled={busy || !model || (sourceMode === "topic" ? !subject.trim() : !subject.trim() && !outlineText.trim() && !sourceText.trim())}>{busy && stage.startsWith("Course Planner") ? "Generating index…" : "Generate course index"}</button>
     </form>
     {!plan && stage && <p className="ts-ai-progress" role="status">{stage}</p>}
@@ -421,7 +420,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
     {plan && <div className="ts-ai-plan ts-ai-document-workspace">
       <div className="ts-ai-plan-head"><div><p className="ts-kicker">COURSE INDEX</p><h4>{plan.courseTitle}</h4><p>{plan.overview}</p></div><span>{plan.chapters.length} chapters</span></div>
-      <label className="ts-ai-generation-instructions">How should the AI teach and write the next chapter?
+      <label className="ts-ai-generation-instructions">Teaching instructions for the chapters in this course
         <textarea value={generationInstructions} onChange={event => setGenerationInstructions(event.target.value)} rows={3} maxLength={4000} placeholder="Describe the teaching pattern: explain concepts step by step, use practical examples, include code demonstrations, exercises, notes format, recap, language level, etc." disabled={busy}/>
       </label>
       {plan.learningOutcomes.length > 0 && <section className="ts-ai-outcomes"><strong>Learning outcomes</strong><ul>{plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></section>}
@@ -451,7 +450,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       </div>
       {!planSavedAt && <p className="ts-ai-mode-note">Save your index before generating lesson content.</p>}
       {planSavedAt && <small className="ts-ai-saved-label">Saved · {new Date(planSavedAt).toLocaleString()}</small>}
-      {(stage || batchProgress) && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}</div>}
+      {(stage || batchProgress) && !generated && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}</div>}
       {error && <p className="ts-alert error" role="alert">{error}</p>}{notice && <p className="ts-alert success" role="status">{notice}</p>}
     </div>}
     {batchReviewSummaries.length > 0 && <div className="ts-ai-review"><p className="ts-kicker">BATCH QUALITY REVIEW</p><h4>Reviewer Agent summaries</h4><ul>{batchReviewSummaries.map((summary, index) => <li key={index}>{summary}</li>)}</ul></div>}
@@ -469,6 +468,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           </> : <><h3>{index + 1}. {lesson.title}</h3><p>{lesson.description}</p><div className="ts-a4-lesson-content">{lesson.content}</div><small>{lesson.durationMinutes} minutes</small></>}
         </article>)}
       </div>
+      {stage.startsWith("Quality Reviewer") && <div className="ts-ai-progress-panel ts-ai-review-progress" role="status" aria-live="polite"><strong>{stage}</strong><span className="ts-ai-progress-track"><span /></span></div>}
       <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={() => void reviewChapter()} disabled={busy}>{busy && stage.startsWith("Quality Reviewer") ? "Reviewing…" : "Run quality review"}</button><button type="button" className="ts-primary" onClick={() => void saveChapter()} disabled={busy}>Save drafts to course</button></div>
     </div>}
 
