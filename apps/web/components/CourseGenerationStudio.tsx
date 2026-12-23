@@ -156,7 +156,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setStage("Course Planner Agent is designing the index…"); setError(""); setNotice("");
-    setPlan(null); setGenerated(null); setReview(null); setBatchProgress(null); setBatchReviewSummaries([]);
+    setPlan(null); setGenerated(null); setReview(null); setFocusTopic(null); setBatchProgress(null); setBatchReviewSummaries([]);
     const combinedSource = sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim();
     try {
       const result = await request<CoursePlan>(`${COURSE_API}/${courseId}/ai/plan`, tenantId, "POST", {
@@ -172,7 +172,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
   async function generateRemainingChapters() {
     if (!plan) return;
-    setBusy(true); setError(""); setNotice("");
+    setBusy(true); setError(""); setNotice(""); setFocusTopic(null);
     let savedCount = 0;
     setBatchProgress({ completed: 0, total: plan.chapters.length - selectedChapter });
     const summaries: string[] = [];
