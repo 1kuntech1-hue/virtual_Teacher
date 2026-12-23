@@ -7,6 +7,8 @@ using VirtualTeacher.Api.Lms;
 
 namespace VirtualTeacher.Api.Tenancy;
 
+public sealed record TeacherPullModelRequest(string Model);
+
 public sealed record TeacherCoursePlanRequest(
     string? Subject,
     string SourceMode,
@@ -45,6 +47,17 @@ public static class TeacherAiWorkflowEndpoints
             return Results.Forbid();
 
         return await GetAiResult(clients, "api/v1/models", ct);
+    }
+
+    public static async Task<IResult> PullModel(
+        TeacherPullModelRequest request, ITenantContext tenant, IHttpClientFactory clients, CancellationToken ct)
+    {
+        if (tenant.Role != TenantRoles.Teacher || tenant.TenantId is null)
+            return Results.Forbid();
+        if (string.IsNullOrWhiteSpace(request.Model) || request.Model.Length > 160 ||
+            request.Model.Any(ch => !(char.IsAsciiLetterOrDigit(ch) || ch is '.' or '_' or ':' or '/' or '-')))
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["model"] = ["Enter a valid Ollama model name."] });
+        return await PostAiResult(clients, "api/v1/models/pull", new { model = request.Model }, ct);
     }
 
     public static async Task<IResult> GetSavedPlan(
