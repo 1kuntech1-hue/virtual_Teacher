@@ -7,6 +7,7 @@ from app.schemas import (
     ChapterGenerationResponse,
     CoursePlanResponse,
     PlannedChapter,
+    PlannedSection,
 )
 
 client = TestClient(app)
@@ -78,6 +79,12 @@ def test_course_plan_endpoint(monkeypatch) -> None:
                     title="Python foundations",
                     description="Learn core concepts.",
                     learning_objectives=["Explain variables"],
+                    sections=[PlannedSection(
+                        title="Variables and data types",
+                        description="Create and use variables with basic Python types.",
+                        learning_objectives=["Declare variables and identify basic types"],
+                        sequence=1,
+                    )],
                     sequence=1,
                 )
             ],
