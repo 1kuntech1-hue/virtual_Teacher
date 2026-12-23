@@ -11,7 +11,7 @@ type Tenant = { id: string; name: string; role: string };
 type Course = { id: string; title: string; description: string; status: string; canManage?: boolean };
 type Chapter = { id: string; title: string; description: string; sequence: number };
 type Lesson = { id: string; title: string; description: string; content: string; contentType: string; sequence: number; durationMinutes: number | null; isPublished: boolean };
-type SavedCoursePlan = { sourceMode?: "topic" | "notes" | "hybrid"; plan?: { courseTitle?: string; overview?: string; learningOutcomes?: string[]; chapters?: { title: string; description: string; learningObjectives: string[]; sequence: number }[] } };
+type SavedCoursePlan = { sourceMode?: "topic" | "notes" | "hybrid"; subject?: string; sourceText?: string; outlineText?: string; plan?: { courseTitle?: string; overview?: string; learningOutcomes?: string[]; chapters?: { title: string; description: string; learningObjectives: string[]; sequence: number }[] } };
 type Me = { email?: string; displayName?: string; role?: string };
 type Tab = "overview" | "courses" | "builder" | "virtual-teacher";
 type BuilderMode = "choose" | "manual" | "ai-guided" | "ai-full";
@@ -294,6 +294,12 @@ export default function TeacherDashboard() {
         <div className="ts-builder-head"><div><span className={selectedCourse.status === "Published" ? "ts-status published" : "ts-status"}>{selectedCourse.status}</span><h3>Course details</h3><form className="ts-course-settings" onSubmit={saveCourseDetails}><label>Course title<input value={selectedCourse.title} onChange={e => setCourses(rows => rows.map(x => x.id === selectedCourse.id ? { ...x, title: e.target.value } : x))} required maxLength={160} disabled={selectedCourse.status !== "Draft"}/></label><label>Course description<textarea value={selectedCourse.description} onChange={e => setCourses(rows => rows.map(x => x.id === selectedCourse.id ? { ...x, description: e.target.value } : x))} rows={2} maxLength={4000} disabled={selectedCourse.status !== "Draft"}/></label>{selectedCourse.status === "Draft" && <button disabled={busy}>Save course details</button>}</form></div><div className="ts-course-lifecycle-actions">{selectedCourse.status === "Draft" && <button className="ts-primary" disabled={busy} onClick={() => void publishCourse()}>Publish course</button>}{selectedCourse.status === "Published" && <><button className="ts-secondary" disabled={busy} onClick={() => void changeCourseStatus(selectedCourse, "unpublish")}>Unpublish course</button><button className="ts-secondary" disabled={busy} onClick={() => void changeCourseStatus(selectedCourse, "archive")}>Archive course</button></>}</div></div>
         {builderMode === "choose" && <section className="ts-course-reader">
           <div className="ts-course-reader-toolbar"><div><p className="ts-kicker">COURSE DOCUMENT</p><h3>{selectedCourse.title}</h3><p>{selectedCourse.description || "Course overview and learning material."}</p></div><button type="button" className="ts-primary" onClick={() => setBuilderMode("manual")}>Edit course</button></div>
+          {(savedCoursePlan?.sourceText?.trim() || savedCoursePlan?.outlineText?.trim()) && <section className="ts-reader-source">
+            <p className="ts-kicker">TEACHER SOURCE MATERIAL</p>
+            <h4>{savedCoursePlan.subject || "Saved course notes"}</h4>
+            {savedCoursePlan.outlineText?.trim() && <><strong>Course outline / syllabus</strong><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{savedCoursePlan.outlineText}</pre></>}
+            {savedCoursePlan.sourceText?.trim() && <><strong>Python notes / teaching material</strong><pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{savedCoursePlan.sourceText}</pre></>}
+          </section>}
           {chapters.length ? chapters.map(chapter => <article className="ts-reader-chapter" key={chapter.id}>
             <p className="ts-kicker">CHAPTER {chapter.sequence}</p><h4>{chapter.title}</h4>{chapter.description && <p>{chapter.description}</p>}
             {(readerLessons[chapter.id] || []).length ? (readerLessons[chapter.id] || []).map(lesson => <section className="ts-reader-lesson" key={lesson.id}>
