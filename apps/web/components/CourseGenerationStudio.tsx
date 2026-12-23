@@ -111,6 +111,14 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
   useEffect(() => {
     let active = true;
+    setRestoringPlan(true);
+    setPlan(null);
+    setIndexTitle(`${courseTitle} — Detailed Course Index`);
+    setCurriculumDepth("comprehensive");
+    setPlanSavedAt("");
+    setSubject("");
+    setSourceText("");
+    setOutlineText("");
     void request<SavedPlanDraft>(`${COURSE_API}/${courseId}/ai/plan-draft`, tenantId).then(saved => {
       if (!active || !saved) return;
       const restored = saved.plan as CoursePlan;
@@ -132,7 +140,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       if (active) setError(cause instanceof Error ? cause.message : "Could not restore the saved course index.");
     }).finally(() => { if (active) setRestoringPlan(false); });
     return () => { active = false; };
-  }, [courseId, tenantId, initialSourceMode, creationMode]);
+  }, [courseId, tenantId, initialSourceMode, creationMode, courseTitle]);
 
   async function saveCourseIndex() {
     if (!plan) return;
