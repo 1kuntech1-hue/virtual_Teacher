@@ -131,7 +131,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     setSavedContentChapters(complete);
   }, [courseId, tenantId]);
 
-  useEffect(() => { void refreshSavedContent().catch(() => setSavedContentChapters([])); }, [refreshSavedContent]);
+  useEffect(() => { void Promise.resolve().then(() => refreshSavedContent()).catch(() => setSavedContentChapters([])); }, [refreshSavedContent]);
 
   function stopInference() {
     activeController.current?.abort();
