@@ -55,6 +55,7 @@ export default function TeacherDashboard() {
   const [savedCoursePlan, setSavedCoursePlan] = useState<SavedCoursePlan | null>(null);
   const [tab, setTab] = useState<Tab>("overview");
   const [builderMode, setBuilderMode] = useState<BuilderMode>("choose");
+  const [builderSidebarOpen, setBuilderSidebarOpen] = useState(true);
   const [search, setSearch] = useState("");
   const [courseTitle, setCourseTitle] = useState("");
   const [courseDescription, setCourseDescription] = useState("");
@@ -317,11 +318,9 @@ export default function TeacherDashboard() {
   return <main className="teacher-studio" data-theme={theme} style={{ filter: `brightness(${brightness / 100})` }}>
     <header className="ts-header"><Link href="/" className="ts-brand">VT</Link><div className="ts-brand-copy"><span>VIRTUAL TEACHER</span><strong>Teacher Studio</strong></div><div className="ts-header-right"><span>{me?.displayName || me?.email} · {tenant.name}</span><Link href="/courses">Student catalogue</Link><button type="button" className="ts-settings-trigger" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>⚙ Settings</button><button onClick={() => void signOut()}>Sign out</button></div></header>
     {settingsOpen && <section className="ts-settings-panel" aria-label="Display settings"><div><strong>Display settings</strong><button type="button" className="ts-settings-close" onClick={() => setSettingsOpen(false)} aria-label="Close settings">×</button></div><label>Appearance<select value={theme} onChange={e => setTheme(e.target.value as "light" | "dark")}><option value="light">Light mode</option><option value="dark">Dark mode</option></select></label><label>Brightness <span>{brightness}%</span><input type="range" min="70" max="120" step="5" value={brightness} onChange={e => setBrightness(Number(e.target.value))}/></label><button type="button" className="ts-settings-reset" onClick={() => { setTheme("light"); setBrightness(100); }}>Reset display settings</button><small>Settings are saved in this browser.</small></section> }
-    <aside className="ts-nav ts-vscode-sidebar" aria-label="Teacher workspace navigation">
-      <div className="ts-sidebar-group-label">WORKSPACE</div>
-      {([["overview","⌂","Overview"],["courses","▤","My courses"],["builder","＋","Course builder"],["virtual-teacher","◉","Virtual teacher"]] as [Tab,string,string][]).map(([id,icon,label]) => <button key={id} className={tab === id ? "active" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}><span className="ts-sidebar-icon" aria-hidden="true">{icon}</span><span>{label}</span>{id === "courses" && <small>{courses.length}</small>}</button>)}
-      <div className="ts-sidebar-bottom"><span className="ts-sidebar-status-dot" /> Teacher workspace <small>Connected</small></div>
-    </aside>
+    <nav className="ts-nav" aria-label="Teacher workspace">
+      {([["overview","Overview"],["courses","My courses"],["builder","Course builder"],["virtual-teacher","Virtual teacher"]] as [Tab,string][]).map(([id,label]) => <button key={id} className={tab === id ? "active" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>{label}</button>)}
+    </nav>
     <section className="ts-welcome"><div><p className="ts-kicker">YOUR TEACHING STUDIO</p><h1>Your classroom.<br/><span>Your way of teaching.</span></h1><p>Create courses from scratch, organise lessons your way, and decide when students can see your work.</p></div><div className="ts-welcome-mark"><span>VT</span><small>CREATE · TEACH · INSPIRE</small></div></section>
     {error && <p className="ts-alert error" role="alert">{error}</p>}{notice && <p className="ts-alert success" role="status">{notice}</p>}
 
@@ -340,7 +339,19 @@ export default function TeacherDashboard() {
       {selectedCourse && courseDocument}
     </section>}
 
-    {tab === "builder" && <section className="ts-page">
+    {tab === "builder" && <section className="ts-page ts-builder-page">
+      <div className={builderSidebarOpen ? "ts-builder-shell" : "ts-builder-shell sidebar-collapsed"}>
+        <aside className="ts-builder-sidebar" aria-label="Course builder navigation">
+          <div className="ts-builder-sidebar-head"><strong>EXPLORER</strong><button type="button" onClick={() => setBuilderSidebarOpen(false)} aria-label="Hide course builder sidebar" title="Hide sidebar">◧</button></div>
+          <button type="button" className={builderMode === "choose" ? "active" : ""} onClick={() => setBuilderMode("choose")}><span>▣</span> Course details</button>
+          <button type="button" className={builderMode === "choose" ? "" : "active"} onClick={() => setBuilderMode("choose")}><span>◇</span> Choose build mode</button>
+          <button type="button" className={builderMode === "ai-guided" || builderMode === "ai-full" ? "active" : ""} onClick={() => setBuilderMode(current => current === "ai-guided" || current === "ai-full" ? current : "ai-full")}><span>⌘</span> Course index & AI</button>
+          <button type="button" className={builderMode === "manual" ? "active" : ""} onClick={() => setBuilderMode("manual")}><span>☷</span> Lessons & content</button>
+          <button type="button" onClick={() => selectedCourse && setTab("courses")} disabled={!selectedCourse}><span>▤</span> A4 document preview</button>
+          {builderSidebarOpen === false && null}
+        </aside>
+        <div className="ts-builder-main">
+          <button type="button" className="ts-builder-sidebar-toggle" onClick={() => setBuilderSidebarOpen(open => !open)} aria-label={builderSidebarOpen ? "Hide sidebar" : "Show sidebar"} title={builderSidebarOpen ? "Hide sidebar" : "Show sidebar"}>☰</button>
       <div className="ts-section-heading"><div><p className="ts-kicker">DESIGN YOUR LEARNING EXPERIENCE</p><h2>Course builder</h2><p>You control the title, structure, lesson content and publishing decisions.</p></div><select className="ts-course-select" value={selectedCourseId} onChange={e => void chooseCourse(e.target.value)}><option value="">Choose one of my courses</option>{courses.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select></div>
       <form className="ts-create-course" onSubmit={createCourse}><h3>Create a new course</h3><label>Course title<input value={courseTitle} onChange={e => setCourseTitle(e.target.value)} placeholder="e.g. Python Programming for Beginners" required maxLength={160}/></label><label>What will students learn?<textarea value={courseDescription} onChange={e => setCourseDescription(e.target.value)} placeholder="Write a short course description…" rows={3} maxLength={4000}/></label><button className="ts-primary" disabled={busy || !courseTitle.trim()}>{busy ? "Creating…" : "Create course →"}</button></form>
       {!selectedCourse ? <div className="ts-empty"><h3>Choose a course to continue</h3><p>Select one of your existing courses above, or create a new course using the form in Course builder.</p><button className="ts-secondary" onClick={() => setTab("courses")}>View My courses</button></div> : <>
@@ -375,6 +386,8 @@ export default function TeacherDashboard() {
           />
         </div>}
       </>}
+        </div>
+      </div>
     </section>}
 
     {tab === "virtual-teacher" && <section className="ts-page"><div className="ts-section-heading"><div><p className="ts-kicker">YOUR DIGITAL PRESENCE</p><h2>Virtual teacher</h2><p>This is where your personalised teaching avatar will be configured.</p></div></div><TeacherAvatarStudio defaultName={me?.displayName || ""} /></section>}
