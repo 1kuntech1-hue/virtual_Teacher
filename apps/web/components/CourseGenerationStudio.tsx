@@ -431,6 +431,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
     {plan && <div className="ts-ai-plan">
       <div className="ts-ai-plan-head"><div><p className="ts-kicker">2. REVIEW THE COURSE INDEX</p><h4>{plan.courseTitle}</h4><p>{plan.overview}</p><label>Index title<input value={indexTitle} onChange={event => { setPlanSavedAt(""); setIndexTitle(event.target.value); setPlan(current => current ? { ...current, indexTitle: event.target.value } : current); }} maxLength={160}/></label></div><span>{plan.chapters.length} chapters</span></div>
+      <aside className="ts-ai-guardrails"><strong>Curriculum guardrails</strong><span>Up to 20 editable chapters in the builder · Up to 15 subsections per chapter · Numbering is maintained automatically · Teacher reviews and saves the index before lesson generation · Nothing is published automatically.</span></aside>
       {plan.learningOutcomes.length > 0 && <div className="ts-ai-outcomes"><strong>Learning outcomes</strong><ul>{plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
       <div className="ts-ai-chapter-layout">
         <div className="ts-ai-chapter-nav">{plan.chapters.map((chapter, index) => <button type="button" key={index} className={selectedChapter === index ? "active" : ""} onClick={() => { setSelectedChapter(index); setGenerated(null); setReview(null); }} disabled={busy}><span>{chapter.sequence}</span><strong>{chapter.title}</strong></button>)}</div>
