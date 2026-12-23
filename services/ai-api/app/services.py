@@ -243,6 +243,8 @@ Return JSON:
 
 Requirements:
 - Create 2 to 5 lessons that cover this chapter's objectives without repeating each other.
+- Use the chapter's numbered subsections from the approved course index as the lesson plan. Cover every subsection in one or more lessons and preserve their logical order.
+- Do not silently omit a subsection. If a subsection is too broad, split it into appropriate lesson units while keeping the original syllabus sequence clear.
 - Each lesson must contain learning objectives, a careful step-by-step explanation, examples, a learner activity, 3 to 5 practice questions and a recap.
 - Explain terminology before using it. Include worked examples where appropriate.
 - Keep all learner-facing content in the requested teaching language.
