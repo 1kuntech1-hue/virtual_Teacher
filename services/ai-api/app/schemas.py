@@ -70,18 +70,28 @@ class AvailableModelsResponse(ApiModel):
 
 class CoursePlanRequest(ApiModel):
     course_title: str = Field(min_length=1, max_length=160)
+    index_title: str = Field(min_length=1, max_length=160)
     subject: str | None = Field(default=None, max_length=100)
     source_mode: Literal["topic", "notes", "hybrid"] = "topic"
     source_text: str = Field(min_length=1, max_length=40000)
     target_audience: str | None = Field(default=None, max_length=200)
+    curriculum_depth: Literal["standard", "comprehensive"] = "comprehensive"
     teaching_language: str = Field(default="English", min_length=2, max_length=40)
     model: str = Field(min_length=1, max_length=160)
+
+
+class PlannedSection(ApiModel):
+    title: str = Field(min_length=1, max_length=180)
+    description: str = Field(default="", max_length=1000)
+    learning_objectives: list[str] = Field(default_factory=list, max_length=8)
+    sequence: int = Field(ge=1, le=15)
 
 
 class PlannedChapter(ApiModel):
     title: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=1000)
     learning_objectives: list[str] = Field(default_factory=list, max_length=12)
+    sections: list[PlannedSection] = Field(default_factory=list, max_length=15)
     sequence: int = Field(ge=1, le=30)
 
 
@@ -89,6 +99,7 @@ class CoursePlanResponse(ApiModel):
     provider: str = "ollama"
     model: str
     course_title: str
+    index_title: str
     subject: str
     overview: str
     prerequisites: list[str] = Field(default_factory=list, max_length=20)
