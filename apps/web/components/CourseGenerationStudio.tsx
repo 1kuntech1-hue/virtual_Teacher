@@ -346,8 +346,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     <form className="ts-ai-source" onSubmit={createPlan}>
       <h4>1. {creationMode === "full" ? "Full AI creation · Topic" : "AI + my input · Choose your source"}</h4>
       {creationMode === "full" ? <p className="ts-ai-mode-note">The AI will create the curriculum from the topic you provide.</p> : <div className="ts-ai-source-options">
-        <button type="button" className={sourceMode === "notes" ? "selected" : ""} onClick={() => setSourceMode("notes")} disabled={busy}><strong>My notes</strong><span>Use your syllabus and notes as the primary source.</span></button>
-        <button type="button" className={sourceMode === "hybrid" ? "selected" : ""} onClick={() => setSourceMode("hybrid")} disabled={busy}><strong>Notes + AI</strong><span>Use your material and let AI add supporting topics.</span></button>
+        <button type="button" className={sourceMode === "notes" ? "selected" : ""} onClick={() => { setPlanSavedAt(""); setSourceMode("notes"); }} disabled={busy}><strong>My notes</strong><span>Use your syllabus and notes as the primary source.</span></button>
+        <button type="button" className={sourceMode === "hybrid" ? "selected" : ""} onClick={() => { setPlanSavedAt(""); setSourceMode("hybrid"); }} disabled={busy}><strong>Notes + AI</strong><span>Use your material and let AI add supporting topics.</span></button>
       </div>}
       <label>{sourceMode === "topic" ? "Topic name" : "Subject or course topic"}<input value={subject} onChange={event => setPlanSavedAt(""); setSubject(event.target.value)} placeholder="e.g. Generative AI, Python Programming, Class 10 Mathematics" maxLength={100} disabled={busy} required={sourceMode === "topic"}/></label>
       {sourceMode !== "topic" && <label>Existing course structure (optional)
