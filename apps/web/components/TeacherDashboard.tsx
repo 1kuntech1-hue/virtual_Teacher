@@ -103,7 +103,10 @@ export default function TeacherDashboard() {
     const base = `${COURSES}/${courseId}/content`;
     const rows = await api<Chapter[]>(base + "/chapters", tenantId);
     setChapters(rows);
-    const savedPlan = await api<SavedCoursePlan>(`${COURSES}/${courseId}/ai/plan-draft`, tenantId).catch(() => null);
+    // Do not silently hide a failed document read: the A4 reader depends on this record.
+    const savedPlan = await api<SavedCoursePlan>(`${COURSES}/${courseId}/ai/plan-draft`, tenantId).catch(cause => {
+      throw new Error(cause instanceof Error ? `Could not load the saved AI course document: ${cause.message}` : "Could not load the saved AI course document.");
+    });
     setSavedCoursePlan(savedPlan);
     const first = rows[0]?.id ?? "";
     setSelectedChapterId(first);
@@ -299,9 +302,10 @@ export default function TeacherDashboard() {
         {savedCoursePlan?.plan?.overview && <section className="ts-a4-section"><h2>Course overview</h2><p>{savedCoursePlan.plan.overview}</p></section>}
         {savedCoursePlan?.plan?.learningOutcomes?.length ? <section className="ts-a4-section"><h2>Learning outcomes</h2><ul>{savedCoursePlan.plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></section> : null}
         {savedCoursePlan?.plan?.chapters?.length ? <section className="ts-a4-section"><h2>Course index</h2>{savedCoursePlan.plan.chapters.map(chapter => <article className="ts-a4-index-item" key={chapter.sequence}><h3>{chapter.sequence}. {chapter.title}</h3>{chapter.description && <p>{chapter.description}</p>}{chapter.learningObjectives?.length ? <ul>{chapter.learningObjectives.map((objective, i) => <li key={i}>{objective}</li>)}</ul> : null}</article>)}</section> : null}
-        {(savedCoursePlan?.sourceText?.trim() || savedCoursePlan?.outlineText?.trim()) && <section className="ts-a4-section"><h2>Original notes and syllabus</h2>{savedCoursePlan.subject && <h3>{savedCoursePlan.subject}</h3>}{savedCoursePlan.outlineText?.trim() && <><h3>Course outline</h3><pre>{savedCoursePlan.outlineText}</pre></>}{savedCoursePlan.sourceText?.trim() && <><h3>Teacher notes</h3><pre>{savedCoursePlan.sourceText}</pre></>}</section>}
+        {(savedCoursePlan?.subject?.trim() || savedCoursePlan?.sourceText?.trim() || savedCoursePlan?.outlineText?.trim()) && <section className="ts-a4-section"><h2>Source material</h2>{savedCoursePlan.subject?.trim() && <p><strong>Subject / topic:</strong> {savedCoursePlan.subject}</p>}{savedCoursePlan.outlineText?.trim() && <><h3>Course outline / syllabus</h3><pre>{savedCoursePlan.outlineText}</pre></>}{savedCoursePlan.sourceText?.trim() && <><h3>Teacher notes / brief</h3><pre>{savedCoursePlan.sourceText}</pre></>}</section>}
         {chapters.length ? <section className="ts-a4-section"><h2>Chapter content</h2>{chapters.map(chapter => <article className="ts-a4-chapter" key={chapter.id}><h3>Chapter {chapter.sequence}: {chapter.title}</h3>{chapter.description && <p>{chapter.description}</p>}{(readerLessons[chapter.id] || []).map(lesson => <section className="ts-a4-lesson" key={lesson.id}><h4>{lesson.title}</h4>{lesson.description && <p>{lesson.description}</p>}<div>{lesson.content || "Lesson content has not been added yet."}</div><small>{lesson.durationMinutes || 10} min · {lesson.isPublished ? "Published" : "Draft"}</small></section>)}</article>)}</section> : null}
-        {!savedCoursePlan?.plan && !savedCoursePlan?.sourceText && !savedCoursePlan?.outlineText && !chapters.length && <p className="ts-reader-empty">This course does not have saved notes, an index or lesson content yet. Use Course builder to add material.</p>}
+        {!savedCoursePlan?.plan && !savedCoursePlan?.subject && !savedCoursePlan?.sourceText && !savedCoursePlan?.outlineText && !chapters.length && <p className="ts-reader-empty">This course does not have a saved AI index, source material or lesson content yet. Use Course builder to add material, then select Save course index.</p>}
+        {savedCoursePlan?.plan && !savedCoursePlan.plan.chapters?.length && <p className="ts-reader-empty">The saved AI document was loaded, but its course index contains no chapters. Open Edit saved index & notes to review it.</p>}
       </article>
       <div className="ts-document-footer"><button type="button" className="ts-secondary" onClick={() => window.print()}>Print / Save as PDF</button><small>Document preview · A4 page layout</small></div>
     </section>
@@ -313,9 +317,11 @@ export default function TeacherDashboard() {
   return <main className="teacher-studio" data-theme={theme} style={{ filter: `brightness(${brightness / 100})` }}>
     <header className="ts-header"><Link href="/" className="ts-brand">VT</Link><div className="ts-brand-copy"><span>VIRTUAL TEACHER</span><strong>Teacher Studio</strong></div><div className="ts-header-right"><span>{me?.displayName || me?.email} · {tenant.name}</span><Link href="/courses">Student catalogue</Link><button type="button" className="ts-settings-trigger" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>⚙ Settings</button><button onClick={() => void signOut()}>Sign out</button></div></header>
     {settingsOpen && <section className="ts-settings-panel" aria-label="Display settings"><div><strong>Display settings</strong><button type="button" className="ts-settings-close" onClick={() => setSettingsOpen(false)} aria-label="Close settings">×</button></div><label>Appearance<select value={theme} onChange={e => setTheme(e.target.value as "light" | "dark")}><option value="light">Light mode</option><option value="dark">Dark mode</option></select></label><label>Brightness <span>{brightness}%</span><input type="range" min="70" max="120" step="5" value={brightness} onChange={e => setBrightness(Number(e.target.value))}/></label><button type="button" className="ts-settings-reset" onClick={() => { setTheme("light"); setBrightness(100); }}>Reset display settings</button><small>Settings are saved in this browser.</small></section> }
-    <nav className="ts-nav" aria-label="Teacher workspace">
-      {([["overview","Overview"],["courses","My courses"],["builder","Course builder"],["virtual-teacher","Virtual teacher"]] as [Tab,string][]).map(([id,label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}
-    </nav>
+    <aside className="ts-nav ts-vscode-sidebar" aria-label="Teacher workspace navigation">
+      <div className="ts-sidebar-group-label">WORKSPACE</div>
+      {([["overview","⌂","Overview"],["courses","▤","My courses"],["builder","＋","Course builder"],["virtual-teacher","◉","Virtual teacher"]] as [Tab,string,string][]).map(([id,icon,label]) => <button key={id} className={tab === id ? "active" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}><span className="ts-sidebar-icon" aria-hidden="true">{icon}</span><span>{label}</span>{id === "courses" && <small>{courses.length}</small>}</button>)}
+      <div className="ts-sidebar-bottom"><span className="ts-sidebar-status-dot" /> Teacher workspace <small>Connected</small></div>
+    </aside>
     <section className="ts-welcome"><div><p className="ts-kicker">YOUR TEACHING STUDIO</p><h1>Your classroom.<br/><span>Your way of teaching.</span></h1><p>Create courses from scratch, organise lessons your way, and decide when students can see your work.</p></div><div className="ts-welcome-mark"><span>VT</span><small>CREATE · TEACH · INSPIRE</small></div></section>
     {error && <p className="ts-alert error" role="alert">{error}</p>}{notice && <p className="ts-alert success" role="status">{notice}</p>}
 
