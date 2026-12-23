@@ -260,10 +260,13 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     try {
       const base = `${COURSE_API}/${courseId}/content`;
       let destinationChapterId = "";
+      let nextLessonSequence = 1;
       if (focusTopic) {
         const existing = await request<{ id: string; sequence: number }[]>(base + "/chapters", tenantId);
         destinationChapterId = existing.find(item => item.sequence === generated.sequence)?.id ?? "";
         if (!destinationChapterId) throw new Error("Could not find the selected chapter to attach this topic's lessons.");
+        const currentLessons = await request<{ sequence: number }[]>(base + `/chapters/${destinationChapterId}/lessons`, tenantId);
+        nextLessonSequence = currentLessons.reduce((maximum, lesson) => Math.max(maximum, lesson.sequence), 0) + 1;
       } else {
         const chapter = await request<{ id: string }>(base + "/chapters", tenantId, "POST", {
           title: generated.title, description: generated.description, sequence: generated.sequence,
@@ -271,7 +274,9 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         destinationChapterId = chapter.id;
       }
       for (const lesson of generated.lessons) {
-        await request(base + `/chapters/${destinationChapterId}/lessons`, tenantId, "POST", lesson);
+        await request(base + `/chapters/${destinationChapterId}/lessons`, tenantId, "POST", {
+          ...lesson, sequence: focusTopic ? nextLessonSequence++ : lesson.sequence,
+        });
       }
       setNotice(focusTopic ? `Added ${generated.lessons.length} detailed lesson(s) for "${focusTopic.title}" to the existing chapter as drafts.` : `Saved "${generated.title}" and ${generated.lessons.length} lesson draft(s) to your course.`);
       setGenerated(null); setReview(null); setFocusTopic(null);
