@@ -1199,3 +1199,35 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .teacher-studio[data-theme="dark"] .ts-reader-index{background:#0f172a;border-color:#334155}
 .teacher-studio[data-theme="dark"] .ts-reader-index>article{border-color:#334155}
 .teacher-studio[data-theme="dark"] .ts-reader-index li{color:#cbd5e1}
+
+
+/* A4 course document shown directly inside My Courses */
+.ts-document-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.ts-a4-page{width:min(100%,210mm);min-height:297mm;margin:24px auto;padding:20mm;background:#fff;color:#172033;border:1px solid #d8dee8;box-shadow:0 12px 36px rgba(15,23,42,.12);font-family:Arial,Helvetica,sans-serif;line-height:1.65}
+.ts-a4-title{padding-bottom:22px;border-bottom:2px solid #1e293b;margin-bottom:24px}
+.ts-a4-title>p:first-child{font-size:10px;letter-spacing:.14em;font-weight:800;color:#64748b}
+.ts-a4-title h1{font-size:30px;line-height:1.2;margin:12px 0;color:#111827}
+.ts-a4-title p{color:#475569}
+.ts-a4-section{margin:24px 0;break-inside:avoid}
+.ts-a4-section h2{font-size:20px;margin:0 0 12px;padding-bottom:6px;border-bottom:1px solid #cbd5e1;color:#111827}
+.ts-a4-section h3{font-size:16px;margin:16px 0 6px;color:#1e293b}
+.ts-a4-section p,.ts-a4-section li{font-size:13px;color:#334155}
+.ts-a4-section ul{padding-left:22px}
+.ts-a4-section pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.7 Arial,Helvetica,sans-serif;color:#334155;background:#f8fafc;padding:12px;border-radius:6px}
+.ts-a4-index-item{padding:10px 0;border-bottom:1px solid #e2e8f0;break-inside:avoid}
+.ts-a4-chapter{margin:20px 0;break-inside:avoid}
+.ts-a4-lesson{margin:12px 0;padding:12px 0;border-bottom:1px solid #e2e8f0;break-inside:avoid}
+.ts-a4-lesson h4{font-size:15px;margin:0 0 8px}
+.ts-a4-lesson>div{white-space:pre-wrap;font-size:13px;line-height:1.75;color:#334155}
+.ts-a4-lesson small{display:block;margin-top:8px;color:#64748b}
+.ts-document-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:210mm;margin:0 auto 20px}
+.ts-document-footer small{color:#64748b}
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff!important}
+  .teacher-studio{filter:none!important;background:#fff!important}
+  .ts-header,.ts-nav,.ts-welcome,.ts-settings-panel,.ts-course-reader-toolbar,.ts-document-footer,.ts-alert,.ts-page>.ts-section-heading,.ts-course-grid,.ts-course-management{display:none!important}
+  .ts-page,.ts-course-reader,.ts-course-document{margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:#fff!important}
+  .ts-a4-page{width:210mm;min-height:297mm;margin:0;padding:18mm;border:0;box-shadow:none;page-break-after:always}
+}
+@media(max-width:760px){.ts-a4-page{width:100%;min-height:0;margin:14px 0;padding:22px}.ts-document-actions{justify-content:flex-start}.ts-document-actions button{flex:1 1 auto}}
