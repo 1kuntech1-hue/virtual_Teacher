@@ -15,6 +15,7 @@ type SavedPlanDraft = {
   audience?: string;
   language?: string;
   model?: string;
+  curriculumDepth?: "standard" | "comprehensive";
   updatedAtUtc?: string;
 };
 type CoursePlan = {
@@ -118,6 +119,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       setSourceMode(creationMode === "full" ? "topic" : (saved.sourceMode === "notes" || saved.sourceMode === "hybrid" ? saved.sourceMode : "hybrid"));
       setSubject(saved.subject ?? restored.subject ?? "");
       setIndexTitle(restored.indexTitle ?? `${courseTitle} — Detailed Course Index`);
+      setCurriculumDepth(saved.curriculumDepth === "standard" ? "standard" : "comprehensive");
       setSourceText(saved.sourceText ?? "");
       setOutlineText(saved.outlineText ?? "");
       setAudience(saved.audience ?? "Beginner learners");
@@ -137,7 +139,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     setBusy(true); setError(""); setNotice("");
     try {
       const saved = await request<{ updatedAtUtc: string }>(`${COURSE_API}/${courseId}/ai/plan-draft`, tenantId, "PUT", {
-        plan, sourceMode, subject, sourceText, outlineText, audience, language, model,
+        plan, sourceMode, subject, sourceText, outlineText, audience, language, model, curriculumDepth,
       });
       setPlanSavedAt(saved.updatedAtUtc);
       setNotice("Course index and source material saved. You can safely leave this page and continue later.");
