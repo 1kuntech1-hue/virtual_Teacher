@@ -142,7 +142,7 @@ export default function TeacherDashboard() {
   async function chooseCourse(id: string) {
     if (!tenant) return;
     setBuilderMode("choose");
-    setSelectedCourseId(id); setSelectedChapterId(""); setChapters([]); setLessons([]); setError("");
+    setSelectedCourseId(id); setSelectedChapterId(""); setChapters([]); setLessons([]); setReaderLessons({}); setSavedCoursePlan(null); setError("");
     if (id) {
       try { await loadContent(id, tenant.id); }
       catch (e) { setError(e instanceof Error ? e.message : "Could not load course content."); }
