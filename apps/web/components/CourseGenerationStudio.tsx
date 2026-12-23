@@ -136,7 +136,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         plan, sourceMode, subject, sourceText, outlineText, audience, language, model,
       });
       setPlanSavedAt(saved.updatedAtUtc);
-      setNotice("Course index saved. You can safely leave this page and continue later.");
+      setNotice("Course index and source material saved. You can safely leave this page and continue later.");
+      onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save the course index.");
     } finally { setBusy(false); }
