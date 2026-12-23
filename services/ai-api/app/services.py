@@ -84,17 +84,19 @@ class ChatService:
         url = f"{self.settings.ollama_base_url.rstrip('/')}/api/pull"
         final_event: dict = {}
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(3600.0, connect=20.0)) as client:
-                async with client.stream("POST", url, json={"name": model, "stream": True}) as response:
-                    response.raise_for_status()
-                    async for line in response.aiter_lines():
-                        if not line.strip():
-                            continue
-                        event = json.loads(line)
-                        if isinstance(event, dict):
-                            final_event = event
-                            if event.get("error"):
-                                raise ModelUnavailableError(str(event["error"]))
+            async with (
+                httpx.AsyncClient(timeout=httpx.Timeout(3600.0, connect=20.0)) as client,
+                client.stream("POST", url, json={"name": model, "stream": True}) as response,
+            ):
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    event = json.loads(line)
+                    if isinstance(event, dict):
+                        final_event = event
+                        if event.get("error"):
+                            raise ModelUnavailableError(str(event["error"]))
         except ModelUnavailableError:
             raise
         except httpx.TimeoutException as exc:
@@ -344,26 +346,28 @@ and info for minor polish. This is advisory review, not an automatic approval. R
         chunks: list[str] = []
         final_data: dict = {}
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=20.0)) as client:
-                async with client.stream("POST", url, json=payload) as response:
-                    response.raise_for_status()
-                    async for line in response.aiter_lines():
-                        if not line.strip():
-                            continue
-                        try:
-                            item = json.loads(line)
-                        except json.JSONDecodeError as exc:
-                            raise ModelUnavailableError(
-                                "Ollama returned an invalid streaming response."
-                            ) from exc
-                        if not isinstance(item, dict):
-                            continue
-                        message = item.get("message")
-                        if isinstance(message, dict):
-                            content = message.get("content")
-                            if isinstance(content, str):
-                                chunks.append(content)
-                        final_data = item
+            async with (
+                httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=20.0)) as client,
+                client.stream("POST", url, json=payload) as response,
+            ):
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise ModelUnavailableError(
+                            "Ollama returned an invalid streaming response."
+                        ) from exc
+                    if not isinstance(item, dict):
+                        continue
+                    message = item.get("message")
+                    if isinstance(message, dict):
+                        content = message.get("content")
+                        if isinstance(content, str):
+                            chunks.append(content)
+                    final_data = item
         except httpx.TimeoutException as exc:
             raise ModelUnavailableError(
                 f"Ollama did not finish this generation within {int(timeout)} seconds. "
