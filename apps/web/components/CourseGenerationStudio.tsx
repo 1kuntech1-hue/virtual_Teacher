@@ -327,7 +327,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     setPlanSavedAt("");
     setPlan({ ...plan, chapters: [...plan.chapters, {
       title: "New chapter", description: "Describe what learners will study.",
-      learningObjectives: [], sequence: nextIndex + 1,
+      learningObjectives: [], sections: [], sequence: nextIndex + 1,
     }] });
     setSelectedChapter(nextIndex);
     setGenerated(null); setReview(null);
