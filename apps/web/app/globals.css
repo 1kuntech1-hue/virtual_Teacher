@@ -1285,3 +1285,31 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .ts-ai-guardrails strong{color:#334155;font-size:12px}
 .teacher-studio[data-theme="dark"] .ts-ai-guardrails{background:#1e293b;color:#cbd5e1;border-left-color:#94a3b8}
 .teacher-studio[data-theme="dark"] .ts-ai-guardrails strong{color:#f1f5f9}
+
+
+/* Simplified course builder: one sidebar toggle and a clean syllabus document. */
+.ts-builder-sidebar-head{justify-content:space-between!important}
+.ts-builder-sidebar-head button{flex:none!important;display:grid!important;place-items:center!important;font-size:17px!important}
+.ts-builder-shell.sidebar-collapsed .ts-builder-sidebar{width:44px!important;min-width:44px!important}
+.ts-builder-shell.sidebar-collapsed .ts-builder-sidebar-head{width:100%;justify-content:center!important}
+.ts-builder-shell.sidebar-collapsed .ts-builder-sidebar-head button{display:grid!important}
+.ts-ai-document-workspace{display:grid;gap:16px}
+.ts-ai-paper{width:min(100%,210mm);margin:8px auto;padding:18mm;background:#fff;color:#172033;border:1px solid #d8dee8;box-shadow:0 8px 24px rgba(15,23,42,.08);font-family:Arial,Helvetica,sans-serif;line-height:1.65}
+.ts-ai-paper>header{padding-bottom:18px;margin-bottom:20px;border-bottom:2px solid #334155}
+.ts-ai-paper>header p:first-child{font-size:10px;letter-spacing:.14em;color:#64748b;font-weight:800}
+.ts-ai-paper>header h2{font-size:25px;margin:8px 0;color:#111827}
+.ts-ai-paper>header p{color:#475569}
+.ts-ai-paper-chapter{padding:14px 0;border-bottom:1px solid #e2e8f0;break-inside:avoid}
+.ts-ai-paper-chapter h3{margin:0 0 8px;font-size:17px;color:#172033}
+.ts-ai-paper-chapter>p,.ts-ai-paper-topic p{margin:5px 0 10px;color:#475569;font-size:13px}
+.ts-ai-paper-topic{padding:7px 0 7px 18px}
+.ts-ai-paper-topic strong{font-size:13px;color:#1e293b}
+.ts-ai-paper-tools{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 0 18px}
+.ts-ai-paper-chapter label{display:block;margin:7px 0;font-size:12px;font-weight:700;color:#334155}
+.ts-ai-paper-chapter input,.ts-ai-paper-chapter textarea{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#172033}
+.ts-ai-paper-chapter textarea{margin:5px 0}
+.ts-ai-generation-instructions{display:grid;gap:7px;max-width:900px;font-size:13px;font-weight:700}
+.ts-ai-generation-instructions textarea{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px}
+.teacher-studio[data-theme="dark"] .ts-ai-paper{background:#fff;color:#172033}
+@media print{.ts-ai-paper{width:210mm;margin:0;padding:18mm;border:0;box-shadow:none;page-break-after:always}.ts-ai-paper-tools{display:none}}
+@media(max-width:760px){.ts-ai-paper{width:100%;padding:22px}.ts-builder-shell.sidebar-collapsed .ts-builder-sidebar{width:100%!important;min-width:0!important}}
