@@ -64,6 +64,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [models, setModels] = useState<Model[]>([]);
   const [model, setModel] = useState("");
   const [modelStatus, setModelStatus] = useState("Checking local Ollama models…");
+  const [installChoice, setInstallChoice] = useState("qwen3:4b");
+  const [installingModel, setInstallingModel] = useState(false);
   const [sourceMode, setSourceMode] = useState<"topic" | "notes" | "hybrid">(initialSourceMode);
   const [subject, setSubject] = useState("");
   const [sourceText, setSourceText] = useState("");
@@ -83,12 +85,17 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [planSavedAt, setPlanSavedAt] = useState("");
   const [restoringPlan, setRestoringPlan] = useState(true);
 
-  const loadModels = useCallback(async () => {
+  const loadModels = useCallback(async (preferredName?: string) => {
     setModelStatus("Checking local Ollama models…");
     try {
       const result = await request<{ models: Model[] }>(COURSE_API + "/ai/models", tenantId);
       setModels(result.models);
-      const preferred = result.models.find(item => item.name === "gemma:2b") ?? result.models.find(item => item.name === "phi3:latest") ?? result.models.find(item => item.name === "gemma3:4b") ?? result.models[0];
+      const preferred = (preferredName && result.models.find(item => item.name === preferredName))
+        ?? result.models.find(item => item.name === model)
+        ?? result.models.find(item => item.name === "gemma:2b")
+        ?? result.models.find(item => item.name === "phi3:latest")
+        ?? result.models.find(item => item.name === "gemma3:4b")
+        ?? result.models[0];
       if (preferred) setModel(preferred.name);
       setModelStatus(result.models.length ? `${result.models.length} installed Ollama model(s) found` : "Ollama is reachable, but no text-generation models were found.");
     } catch (cause) {
@@ -96,7 +103,22 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       setModel("");
       setModelStatus(cause instanceof Error ? cause.message : "Could not connect to the local AI service.");
     }
-  }, [tenantId]);
+  }, [tenantId, model]);
+
+  async function installSelectedModel() {
+    if (!installChoice || installingModel) return;
+    setInstallingModel(true); setError(""); setNotice("");
+    setModelStatus(`Downloading ${installChoice} into the active Ollama server… This can take several minutes.`);
+    try {
+      await request<{ model: string; status: string }>(COURSE_API + "/ai/models/pull", tenantId, "POST", { model: installChoice });
+      await loadModels(installChoice);
+      setModel(installChoice);
+      setNotice(`${installChoice} is installed and selected. You can now use it for course generation.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : `Could not install ${installChoice}.`);
+      setModelStatus("Model installation failed. Check the Colab Ollama runtime and tunnel.");
+    } finally { setInstallingModel(false); }
+  }
 
   useEffect(() => { void Promise.resolve().then(loadModels); }, [loadModels]);
 
@@ -154,15 +176,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         subject, sourceMode, sourceText: combinedSource, targetAudience: audience, teachingLanguage: language, model,
       });
       setPlan(result); setSelectedChapter(0);
-      try {
-        const saved = await request<{ updatedAtUtc: string }>(`${COURSE_API}/${courseId}/ai/plan-draft`, tenantId, "PUT", {
-          plan: result, sourceMode, subject, sourceText, outlineText, audience, language, model,
-        });
-        setPlanSavedAt(saved.updatedAtUtc);
-        setNotice("Course index generated and automatically saved. Review and edit it before generating lessons.");
-      } catch {
-        setNotice("Course index generated, but it is not saved yet. Use Save course index before leaving this page.");
-      }
+      setPlanSavedAt("");
+      setNotice("Course index generated. It is not saved yet; click Save course index when you are ready.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not generate the course index.");
     } finally { setBusy(false); setStage(""); }
@@ -326,8 +341,23 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         <select value={model} onChange={event => setModel(event.target.value)} disabled={!models.length || busy}>
           {models.length ? models.map(item => <option key={item.name} value={item.name}>{item.name}{item.parameterSize ? ` · ${item.parameterSize}` : ""}{item.size ? ` · ${sizeLabel(item.size)}` : ""}</option>) : <option value="">No models available</option>}
         </select>
-        <small>{modelStatus} Only models already installed in Ollama are listed.</small>
-        <button type="button" className="ts-secondary" onClick={() => void loadModels()} disabled={busy}>↻ Retry model connection</button>
+        <small>{modelStatus} The selector lists models installed on the active Ollama server.</small>
+        <button type="button" className="ts-secondary" onClick={() => void loadModels()} disabled={busy || installingModel}>↻ Refresh installed models</button>
+        <div className="ts-ai-model-install">
+          <label>Install another model
+            <select value={installChoice} onChange={event => setInstallChoice(event.target.value)} disabled={busy || installingModel}>
+              <option value="qwen3:4b">Qwen 3 · 4B</option>
+              <option value="gemma3:4b">Gemma 3 · 4B</option>
+              <option value="phi3:latest">Phi-3 · 3.8B</option>
+              <option value="mistral:7b">Mistral · 7B</option>
+              <option value="llama3.1:8b">Llama 3.1 · 8B</option>
+            </select>
+          </label>
+          <button type="button" className="ts-secondary" onClick={() => void installSelectedModel()} disabled={busy || installingModel}>
+            {installingModel ? "Downloading model…" : "＋ Install model"}
+          </button>
+        </div>
+        <small>Installation downloads the selected model to the Ollama server connected through your current Colab tunnel. Larger models need more GPU/RAM and disk space.</small>
       </label>
       <label>Teaching language
         <select value={language} onChange={event => setLanguage(event.target.value)} disabled={busy}>
