@@ -99,7 +99,7 @@ class CoursePlanResponse(ApiModel):
     provider: str = "ollama"
     model: str
     course_title: str
-    index_title: str
+    index_title: str = "Detailed Course Index"
     subject: str
     overview: str
     prerequisites: list[str] = Field(default_factory=list, max_length=20)
