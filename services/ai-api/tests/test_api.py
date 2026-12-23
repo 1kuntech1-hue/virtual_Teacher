@@ -148,3 +148,25 @@ def test_chapter_generation_requires_source() -> None:
         "model": "gemma3:4b",
     })
     assert response.status_code == 422
+
+def test_chapter_payload_normalizes_common_ollama_variations() -> None:
+    import json
+
+    payload = {
+        "chapter": {
+            "title": "Python foundations",
+            "lessons": [{
+                "title": "Variables",
+                "description": "Understand variables",
+                "content": "A lesson about variables.",
+                "contentType": "markdown",
+                "durationMinutes": "15 minutes",
+            }],
+        },
+    }
+    result = chat_service._validate_chapter_payload(json.dumps(payload))
+    lesson = result.chapter.lessons[0]
+    assert lesson.content_type == "Text"
+    assert lesson.sequence == 1
+    assert lesson.duration_minutes == 10
+    assert result.chapter.sequence == 1
