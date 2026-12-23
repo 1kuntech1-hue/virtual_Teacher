@@ -64,8 +64,6 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [models, setModels] = useState<Model[]>([]);
   const [model, setModel] = useState("");
   const [modelStatus, setModelStatus] = useState("Checking local Ollama models…");
-  const [installChoice, setInstallChoice] = useState("qwen3:4b");
-  const [installingModel, setInstallingModel] = useState(false);
   const [sourceMode, setSourceMode] = useState<"topic" | "notes" | "hybrid">(initialSourceMode);
   const [subject, setSubject] = useState("");
   const [sourceText, setSourceText] = useState("");
@@ -104,21 +102,6 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       setModelStatus(cause instanceof Error ? cause.message : "Could not connect to the local AI service.");
     }
   }, [tenantId, model]);
-
-  async function installSelectedModel() {
-    if (!installChoice || installingModel) return;
-    setInstallingModel(true); setError(""); setNotice("");
-    setModelStatus(`Downloading ${installChoice} into the active Ollama server… This can take several minutes.`);
-    try {
-      await request<{ model: string; status: string }>(COURSE_API + "/ai/models/pull", tenantId, "POST", { model: installChoice });
-      await loadModels(installChoice);
-      setModel(installChoice);
-      setNotice(`${installChoice} is installed and selected. You can now use it for course generation.`);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : `Could not install ${installChoice}.`);
-      setModelStatus("Model installation failed. Check the Colab Ollama runtime and tunnel.");
-    } finally { setInstallingModel(false); }
-  }
 
   useEffect(() => { void Promise.resolve().then(loadModels); }, [loadModels]);
 
@@ -342,22 +325,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           {models.length ? models.map(item => <option key={item.name} value={item.name}>{item.name}{item.parameterSize ? ` · ${item.parameterSize}` : ""}{item.size ? ` · ${sizeLabel(item.size)}` : ""}</option>) : <option value="">No models available</option>}
         </select>
         <small>{modelStatus} The selector lists models installed on the active Ollama server.</small>
-        <button type="button" className="ts-secondary" onClick={() => void loadModels()} disabled={busy || installingModel}>↻ Refresh installed models</button>
-        <div className="ts-ai-model-install">
-          <label>Install another model
-            <select value={installChoice} onChange={event => setInstallChoice(event.target.value)} disabled={busy || installingModel}>
-              <option value="qwen3:4b">Qwen 3 · 4B</option>
-              <option value="gemma3:4b">Gemma 3 · 4B</option>
-              <option value="phi3:latest">Phi-3 · 3.8B</option>
-              <option value="mistral:7b">Mistral · 7B</option>
-              <option value="llama3.1:8b">Llama 3.1 · 8B</option>
-            </select>
-          </label>
-          <button type="button" className="ts-secondary" onClick={() => void installSelectedModel()} disabled={busy || installingModel}>
-            {installingModel ? "Downloading model…" : "＋ Install model"}
-          </button>
-        </div>
-        <small>Installation downloads the selected model to the Ollama server connected through your current Colab tunnel. Larger models need more GPU/RAM and disk space.</small>
+        <button type="button" className="ts-secondary" onClick={() => void loadModels()} disabled={busy}>↻ Refresh installed models</button>
       </label>
       <label>Teaching language
         <select value={language} onChange={event => setLanguage(event.target.value)} disabled={busy}>
