@@ -1323,3 +1323,15 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 
 .ts-ai-paper-tools .ts-text-button.is-selected{font-weight:800;color:#14532d;text-decoration:underline;text-underline-offset:4px}
 .ts-ai-generation-instructions{margin:8px 0 14px}
+
+
+/* Course book / A4 pagination */
+@media print {
+  .ts-course-document .ts-a4-page { break-after: page; page-break-after: always; }
+  .ts-course-document .ts-a4-index-item { break-inside: avoid; page-break-inside: avoid; }
+  .ts-course-document .ts-a4-chapter { break-before: page; page-break-before: always; break-inside: auto; }
+  .ts-course-document .ts-a4-lesson { break-before: page; page-break-before: always; break-inside: auto; }
+  .ts-course-document .ts-a4-title { break-after: page; page-break-after: always; }
+  .ts-ai-generated .ts-a4-lesson { break-before: page; page-break-before: always; break-inside: auto; }
+}
+.ts-ai-review-progress { margin-top: 1rem; }
