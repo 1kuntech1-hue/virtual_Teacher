@@ -91,7 +91,7 @@ class PlannedChapter(ApiModel):
     title: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=1000)
     learning_objectives: list[str] = Field(default_factory=list, max_length=12)
-    sections: list[PlannedSection] = Field(min_length=1, max_length=15)
+    sections: list[PlannedSection] = Field(default_factory=list, max_length=15)
     sequence: int = Field(ge=1, le=30)
 
 
@@ -114,7 +114,7 @@ class ChapterGenerationRequest(ApiModel):
     chapter_title: str = Field(min_length=1, max_length=160)
     chapter_description: str = Field(default="", max_length=1000)
     chapter_sequence: int = Field(ge=1, le=30)
-    course_context: str = Field(min_length=1, max_length=12000)
+    course_context: str = Field(min_length=1, max_length=40000)
     source_mode: Literal["topic", "notes", "hybrid"] = "topic"
     source_text: str = Field(min_length=1, max_length=40000)
     target_audience: str | None = Field(default=None, max_length=200)
