@@ -1335,3 +1335,15 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
   .ts-ai-generated .ts-a4-lesson { break-before: page; page-break-before: always; break-inside: auto; }
 }
 .ts-ai-review-progress { margin-top: 1rem; }
+
+/* Saved chapters are presented as the growing course book. */
+.ts-ai-saved-book { margin-top: 1.25rem; padding: 1.25rem; border: 1px solid var(--ts-border, #d8dee8); border-radius: 14px; background: var(--ts-panel, #fff); }
+.ts-ai-saved-book > h4 { margin: .25rem 0 1rem; }
+.ts-ai-saved-book-chapter { padding: 1rem 0; border-top: 1px solid var(--ts-border, #d8dee8); }
+.ts-ai-saved-book-chapter h5 { margin: 0 0 .5rem; font-size: 1rem; }
+.ts-ai-saved-book-lesson { margin: 1rem 0; padding: 0 0 1rem 1rem; border-left: 3px solid var(--ts-accent, #64748b); }
+.ts-ai-saved-book-lesson > div { white-space: pre-wrap; line-height: 1.7; }
+@media print {
+  .ts-ai-saved-book-chapter { break-before: page; page-break-before: always; }
+  .ts-ai-saved-book-lesson { break-before: page; page-break-before: always; break-inside: auto; }
+}
