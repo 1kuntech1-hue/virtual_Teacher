@@ -95,6 +95,9 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [restoringPlan, setRestoringPlan] = useState(true);
   const [savedContentChapters, setSavedContentChapters] = useState<SavedChapter[]>([]);
   const activeController = useRef<AbortController | null>(null);
+  const pauseAfterChapterRef = useRef(false);
+  const resumeBatchRef = useRef<(() => void) | null>(null);
+  const [batchPaused, setBatchPaused] = useState(false);
 
   const loadModels = useCallback(async (preferredName?: string) => {
     setModelStatus("Checking local Ollama models…");
@@ -133,6 +136,10 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   function stopInference() {
     activeController.current?.abort();
     activeController.current = null;
+    pauseAfterChapterRef.current = false;
+    resumeBatchRef.current?.();
+    resumeBatchRef.current = null;
+    setBatchPaused(false);
     setStage("Stopping inference…");
   }
 
@@ -226,6 +233,13 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         }
         savedCount += 1;
         setBatchProgress({ completed: savedCount, total: plan.chapters.length - selectedChapter });
+        if (pauseAfterChapterRef.current && index < plan.chapters.length - 1) {
+          setBatchPaused(true);
+          await new Promise<void>(resolve => { resumeBatchRef.current = resolve; });
+          resumeBatchRef.current = null;
+          pauseAfterChapterRef.current = false;
+          setBatchPaused(false);
+        }
       }
       setBatchReviewSummaries(summaries);
       await refreshSavedContent();
@@ -442,7 +456,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       {sourceMode !== "topic" && <label>Teacher notes<textarea value={sourceText} onChange={event => { setPlanSavedAt(""); setSourceText(event.target.value); }} rows={5} maxLength={40000} placeholder="Paste your notes or teaching material…" required={!outlineText.trim()} disabled={busy}/></label>}
       <button className="ts-primary" type="submit" disabled={busy || !model || (sourceMode === "topic" ? !subject.trim() : !subject.trim() && !outlineText.trim() && !sourceText.trim())}>{busy && stage.startsWith("Course Planner") ? "Generating index…" : "Generate course index"}</button>
     </form>
-    {!plan && stage && <div className="ts-ai-progress-panel" role="status"><strong>{stage}</strong>{busy && <span className="ts-ai-progress-track"><span /></span>}{busy && <button type="button" className="ts-secondary" onClick={stopInference}>Stop inference</button>}</div>}
+    {!plan && stage && <div className="ts-ai-progress-panel" role="status"><strong>{stage}</strong>{busy && <span className="ts-ai-progress-track"><span /></span>}{busy && batchProgress && !batchPaused && <button type="button" className="ts-secondary" onClick={() => { pauseAfterChapterRef.current = true; setNotice("Pause requested. The current chapter will finish and save, then the next chapter will wait."); }}>Pause after current chapter</button>}{batchPaused && <button type="button" className="ts-secondary" onClick={() => { setBatchPaused(false); const resume = resumeBatchRef.current; resumeBatchRef.current = null; resume?.(); }}>Resume chapters</button>}{busy && <button type="button" className="ts-secondary" onClick={stopInference}>Stop inference</button>}</div>}
     {!plan && error && <p className="ts-alert error" role="alert">{error}</p>}
     {!plan && notice && <p className="ts-alert success" role="status">{notice}</p>}
 
