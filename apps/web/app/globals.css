@@ -1320,3 +1320,6 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .ts-ai-paper .ts-a4-lesson small{display:block;margin-top:10px;color:#64748b}
 .ts-ai-paper .ts-a4-lesson label{display:grid;gap:5px;margin:10px 0}
 .ts-ai-paper .ts-a4-lesson input,.ts-ai-paper .ts-a4-lesson textarea{width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#172033}
+
+.ts-ai-paper-tools .ts-text-button.is-selected{font-weight:800;color:#14532d;text-decoration:underline;text-underline-offset:4px}
+.ts-ai-generation-instructions{margin:8px 0 14px}
