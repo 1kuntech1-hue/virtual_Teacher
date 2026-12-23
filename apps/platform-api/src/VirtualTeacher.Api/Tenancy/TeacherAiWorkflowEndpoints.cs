@@ -15,7 +15,9 @@ public sealed record TeacherCoursePlanRequest(
     string SourceText,
     string? TargetAudience,
     string TeachingLanguage,
-    string Model);
+    string Model,
+    string? IndexTitle = null,
+    string CurriculumDepth = "comprehensive");
 
 public sealed record TeacherChapterGenerationRequest(
     string Subject,
@@ -154,15 +156,27 @@ public static class TeacherAiWorkflowEndpoints
             {
                 ["model"] = ["Choose an installed Ollama model."]
             });
+        if (request.CurriculumDepth is not ("standard" or "comprehensive"))
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["curriculumDepth"] = ["Choose standard or comprehensive curriculum depth."]
+            });
+        if (request.IndexTitle?.Length > 160)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["indexTitle"] = ["The course index name must be 160 characters or fewer."]
+            });
 
         var course = await db.Courses.AsNoTracking().SingleAsync(x => x.Id == courseId, ct);
         var payload = new
         {
             courseTitle = course.Title,
+            indexTitle = string.IsNullOrWhiteSpace(request.IndexTitle) ? $"{course.Title} — Detailed Course Index" : request.IndexTitle.Trim(),
             subject = request.Subject,
             sourceMode = request.SourceMode,
             sourceText = request.SourceText,
             targetAudience = request.TargetAudience,
+            curriculumDepth = request.CurriculumDepth,
             teachingLanguage = request.TeachingLanguage,
             model = request.Model
         };
