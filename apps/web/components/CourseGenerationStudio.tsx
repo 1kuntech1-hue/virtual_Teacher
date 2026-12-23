@@ -16,6 +16,7 @@ type SavedPlanDraft = {
   language?: string;
   model?: string;
   curriculumDepth?: "standard" | "comprehensive";
+  generationInstructions?: string;
   updatedAtUtc?: string;
 };
 type CoursePlan = {
@@ -68,8 +69,10 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [modelStatus, setModelStatus] = useState("Checking local Ollama models…");
   const [sourceMode, setSourceMode] = useState<"topic" | "notes" | "hybrid">(initialSourceMode);
   const [subject, setSubject] = useState("");
-  const [indexTitle, setIndexTitle] = useState(`${courseTitle} — Detailed Course Index`);
-  const [curriculumDepth, setCurriculumDepth] = useState<"standard" | "comprehensive">("comprehensive");
+  const [indexTitle, setIndexTitle] = useState(`${courseTitle} — Course Index`);
+  const [curriculumDepth] = useState<"standard" | "comprehensive">("comprehensive");
+  const [generationInstructions, setGenerationInstructions] = useState("");
+  const [editingIndex, setEditingIndex] = useState(false);
   const [sourceText, setSourceText] = useState("");
   const [outlineText, setOutlineText] = useState("");
   const [audience, setAudience] = useState("Beginner learners");
@@ -118,8 +121,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       setPlan(restored);
       setSourceMode(creationMode === "full" ? "topic" : (saved.sourceMode === "notes" || saved.sourceMode === "hybrid" ? saved.sourceMode : "hybrid"));
       setSubject(saved.subject ?? restored.subject ?? "");
-      setIndexTitle(restored.indexTitle ?? `${courseTitle} — Detailed Course Index`);
-      setCurriculumDepth(saved.curriculumDepth === "standard" ? "standard" : "comprehensive");
+      setIndexTitle(restored.indexTitle ?? `${courseTitle} — Course Index`);
+      setGenerationInstructions(saved.generationInstructions ?? "");
       setSourceText(saved.sourceText ?? "");
       setOutlineText(saved.outlineText ?? "");
       setAudience(saved.audience ?? "Beginner learners");
@@ -139,7 +142,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     setBusy(true); setError(""); setNotice("");
     try {
       const saved = await request<{ updatedAtUtc: string }>(`${COURSE_API}/${courseId}/ai/plan-draft`, tenantId, "PUT", {
-        plan, sourceMode, subject, sourceText, outlineText, audience, language, model, curriculumDepth,
+        plan, sourceMode, subject, sourceText, outlineText, audience, language, model, curriculumDepth, generationInstructions,
       });
       setPlanSavedAt(saved.updatedAtUtc);
       setNotice("Course index and source material saved. You can safely leave this page and continue later.");
@@ -163,9 +166,9 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     const combinedSource = sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim();
     try {
       const result = await request<CoursePlan>(`${COURSE_API}/${courseId}/ai/plan`, tenantId, "POST", {
-        subject, indexTitle: indexTitle.trim() || `${courseTitle} — Detailed Course Index`, curriculumDepth, sourceMode, sourceText: combinedSource, targetAudience: audience, teachingLanguage: language, model,
+        subject, indexTitle: `${courseTitle} — Course Index`, curriculumDepth, sourceMode, sourceText: combinedSource, targetAudience: audience, teachingLanguage: language, model, generationInstructions,
       });
-      setPlan(result); setIndexTitle(result.indexTitle || indexTitle); setSelectedChapter(0);
+      setPlan(result); setIndexTitle(result.indexTitle || `${courseTitle} — Course Index`); setSelectedChapter(0); setEditingIndex(false);
       setPlanSavedAt("");
       setNotice("Course index generated. It is not saved yet; click Save course index when you are ready.");
     } catch (cause) {
@@ -186,7 +189,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         const result = await request<{ chapter: GeneratedChapter }>(`${COURSE_API}/${courseId}/ai/chapter`, tenantId, "POST", {
           subject: plan.subject, chapterTitle: planned.title, chapterDescription: planned.description,
           chapterSequence: planned.sequence, courseContext: JSON.stringify(plan), sourceMode, sourceText: (sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n")) || plan.subject,
-          targetAudience: audience, teachingLanguage: language, model,
+          targetAudience: audience, teachingLanguage: language, model, generationInstructions,
         });
         setStage(`Quality Reviewer Agent checking Chapter ${planned.sequence}…`);
         const reviewed = await request<ChapterReview>(`${COURSE_API}/${courseId}/ai/chapter/review`, tenantId, "POST", {
@@ -230,6 +233,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         targetAudience: audience,
         teachingLanguage: language,
         model,
+        generationInstructions,
       });
       setGenerated(result.chapter);
       setNotice("Chapter draft generated. Run the quality review, then save it to your course.");
@@ -389,75 +393,54 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
     {restoringPlan && <p className="ts-ai-progress" role="status">Checking for a saved course index…</p>}
     <form className="ts-ai-source" onSubmit={createPlan}>
-      <h4>1. {creationMode === "full" ? "Full AI creation · Topic" : "AI + my input · Choose your source"}</h4>
-      <label>Course index name<input value={indexTitle} onChange={event => { setPlanSavedAt(""); setIndexTitle(event.target.value); }} maxLength={160} placeholder="e.g. Python Programming — Detailed Curriculum" required disabled={busy}/><small>This is the title printed above the detailed numbered syllabus.</small></label>
-      <label>Curriculum detail<select value={curriculumDepth} onChange={event => { setPlanSavedAt(""); setCurriculumDepth(event.target.value as "standard" | "comprehensive"); }} disabled={busy}><option value="standard">Standard · 5–10 chapters</option><option value="comprehensive">Comprehensive · 8–15 chapters with detailed subsections</option></select><small>Comprehensive is recommended for full courses such as Python, data science and AI.</small></label>
-      {creationMode === "full" ? <p className="ts-ai-mode-note">The AI will create the curriculum from the topic you provide.</p> : <div className="ts-ai-source-options">
-        <button type="button" className={sourceMode === "notes" ? "selected" : ""} onClick={() => { setPlanSavedAt(""); setSourceMode("notes"); }} disabled={busy}><strong>My notes</strong><span>Use your syllabus and notes as the primary source.</span></button>
-        <button type="button" className={sourceMode === "hybrid" ? "selected" : ""} onClick={() => { setPlanSavedAt(""); setSourceMode("hybrid"); }} disabled={busy}><strong>Notes + AI</strong><span>Use your material and let AI add supporting topics.</span></button>
+      <label>{sourceMode === "topic" ? "What should the course cover?" : "Course subject"}<input value={subject} onChange={event => { setPlanSavedAt(""); setSubject(event.target.value); }} placeholder="e.g. Python programming, data science, Class 10 mathematics" maxLength={100} disabled={busy} required={sourceMode === "topic"}/></label>
+      {creationMode !== "full" && <div className="ts-ai-source-options">
+        <button type="button" className={sourceMode === "notes" ? "selected" : ""} onClick={() => { setPlanSavedAt(""); setSourceMode("notes"); }} disabled={busy}><strong>My notes</strong><span>Build from my syllabus and notes.</span></button>
+        <button type="button" className={sourceMode === "hybrid" ? "selected" : ""} onClick={() => { setPlanSavedAt(""); setSourceMode("hybrid"); }} disabled={busy}><strong>Notes + AI</strong><span>Use my material and add relevant topics.</span></button>
       </div>}
-      <label>{sourceMode === "topic" ? "Topic name" : "Subject or course topic"}<input value={subject} onChange={event => { setPlanSavedAt(""); setSubject(event.target.value); }} placeholder="e.g. Generative AI, Python Programming, Class 10 Mathematics" maxLength={100} disabled={busy} required={sourceMode === "topic"}/></label>
-      {sourceMode !== "topic" && <label>Existing course structure (optional)
-        <textarea value={outlineText} onChange={event => { setPlanSavedAt(""); setOutlineText(event.target.value); }} rows={5} maxLength={20000} placeholder={"Paste your existing chapter-wise structure here, for example:\n1. Introduction to Generative AI\n2. Large Language Models\n3. Prompt Engineering\n4. RAG and AI Agents"} disabled={busy}/>
-        <small>Use this when you already have chapter names or a syllabus outline. The AI will organise and refine it into an editable course index.</small>
-      </label>}
-      {sourceMode !== "topic" && <label className="ts-ai-file">Upload text notes (.txt or .md)
-        <input type="file" accept=".txt,.md,text/plain,text/markdown" disabled={busy} onChange={async (event: ChangeEvent<HTMLInputElement>) => {
-          const file = event.target.files?.[0];
-          if (!file) return;
-          const text = await file.text();
-          setPlanSavedAt(""); setSourceText(text.slice(0, 40000));
-          setNotice(text.length > 40000 ? "File text was limited to the 40,000 character input maximum." : `Loaded ${file.name} into the notes field.`);
-        }}/>
-      </label>}
-      <label>{sourceMode === "topic" ? "Additional course brief (optional)" : "Detailed notes / syllabus / source material"}
-        <textarea value={sourceText} onChange={event => { setPlanSavedAt(""); setSourceText(event.target.value); }} rows={6} maxLength={40000} placeholder={sourceMode === "topic" ? "Optional: add learning goals, target skills or other course instructions." : "Paste detailed notes, syllabus, textbook extracts or study material here…"} required={sourceMode !== "topic" && !outlineText.trim()} disabled={busy}/>
-        <small>{sourceHint} You can provide a chapter outline, detailed notes, or both. Current file upload supports .txt and .md; PDF/DOCX/PPTX ingestion is not implemented yet.</small>
-      </label>
-      <button className="ts-primary" type="submit" disabled={busy || !model || !subject.trim() || (sourceMode !== "topic" && !sourceText.trim() && !outlineText.trim())}>{busy && stage.startsWith("Course Planner") ? "Planning…" : "Generate course index →"}</button>
+      {sourceMode !== "topic" && <label>My syllabus / chapter outline<textarea value={outlineText} onChange={event => { setPlanSavedAt(""); setOutlineText(event.target.value); }} rows={4} maxLength={20000} placeholder="Paste an existing syllabus or chapter outline…" disabled={busy}/></label>}
+      {sourceMode !== "topic" && <label className="ts-ai-file">Upload notes (.txt or .md)<input type="file" accept=".txt,.md,text/plain,text/markdown" disabled={busy} onChange={async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; const text = await file.text(); setPlanSavedAt(""); setSourceText(text.slice(0, 40000)); setNotice(text.length > 40000 ? "File text was limited to 40,000 characters." : `Loaded ${file.name}.`); }}/></label>}
+      {sourceMode !== "topic" && <label>Teacher notes<textarea value={sourceText} onChange={event => { setPlanSavedAt(""); setSourceText(event.target.value); }} rows={5} maxLength={40000} placeholder="Paste your notes or teaching material…" required={!outlineText.trim()} disabled={busy}/></label>}
+      <label>Teaching pattern / instructions for this generation<textarea value={generationInstructions} onChange={event => { setPlanSavedAt(""); setGenerationInstructions(event.target.value); }} rows={3} maxLength={4000} placeholder="Example: explain from basics, use real-life examples, add step-by-step demonstrations, diagrams described in words, practice questions and recap. You can change this before generating each chapter."/></label>
+      <button className="ts-primary" type="submit" disabled={busy || !model || (sourceMode === "topic" ? !subject.trim() : !subject.trim() && !outlineText.trim() && !sourceText.trim())}>{busy && stage.startsWith("Course Planner") ? "Generating index…" : "Generate course index"}</button>
     </form>
-
     {!plan && stage && <p className="ts-ai-progress" role="status">{stage}</p>}
     {!plan && error && <p className="ts-alert error" role="alert">{error}</p>}
     {!plan && notice && <p className="ts-alert success" role="status">{notice}</p>}
 
-    {plan && <div className="ts-ai-plan">
-      <div className="ts-ai-plan-head"><div><p className="ts-kicker">2. REVIEW THE COURSE INDEX</p><h4>{plan.courseTitle}</h4><p>{plan.overview}</p><label>Index title<input value={indexTitle} onChange={event => { setPlanSavedAt(""); setIndexTitle(event.target.value); setPlan(current => current ? { ...current, indexTitle: event.target.value } : current); }} maxLength={160}/></label></div><span>{plan.chapters.length} chapters</span></div>
-      <aside className="ts-ai-guardrails"><strong>Curriculum guardrails</strong><span>Up to 20 editable chapters in the builder · Up to 15 subsections per chapter · Numbering is maintained automatically · Teacher reviews and saves the index before lesson generation · Nothing is published automatically.</span></aside>
-      {plan.learningOutcomes.length > 0 && <div className="ts-ai-outcomes"><strong>Learning outcomes</strong><ul>{plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
-      <div className="ts-ai-chapter-layout">
-        <div className="ts-ai-chapter-nav">{plan.chapters.map((chapter, index) => <button type="button" key={index} className={selectedChapter === index ? "active" : ""} onClick={() => { setSelectedChapter(index); setGenerated(null); setReview(null); }} disabled={busy}><span>{chapter.sequence}</span><strong>{chapter.title}</strong></button>)}</div>
-        {currentChapter && <div className="ts-ai-chapter-editor">
-          <label>Chapter title<input value={currentChapter.title} onChange={event => updatePlannedChapter(selectedChapter, { title: event.target.value })} maxLength={160} disabled={busy}/></label>
-          <label>Chapter description<textarea rows={2} value={currentChapter.description} onChange={event => updatePlannedChapter(selectedChapter, { description: event.target.value })} maxLength={1000} disabled={busy}/></label>
-          <label>Learning objectives (one per line)
-            <textarea rows={4} value={currentChapter.learningObjectives.join("\n")} onChange={event => updatePlannedChapter(selectedChapter, { learningObjectives: event.target.value.split("\n").map(item => item.trim()).filter(Boolean) })} disabled={busy}/>
-          </label>
-          <div className="ts-ai-subsections">
-            <div className="ts-ai-subsections-head"><strong>Detailed subsections</strong><span>{(currentChapter.sections ?? []).length}/15</span></div>
-            {(currentChapter.sections ?? []).map((section, sectionIndex) => <article className="ts-ai-subsection-editor" key={sectionIndex}>
-              <label><span>{currentChapter.sequence}.{section.sequence} · Subsection title</span><input value={section.title} maxLength={180} onChange={event => updatePlannedSection(selectedChapter, sectionIndex, { title: event.target.value })} disabled={busy}/></label>
-              <label>Description<textarea rows={2} value={section.description} maxLength={1000} onChange={event => updatePlannedSection(selectedChapter, sectionIndex, { description: event.target.value })} disabled={busy}/></label>
-              <label>Learning objectives (one per line)<textarea rows={2} value={(section.learningObjectives ?? []).join("\n")} onChange={event => updatePlannedSection(selectedChapter, sectionIndex, { learningObjectives: event.target.value.split("\n").map(item => item.trim()).filter(Boolean) })} disabled={busy}/></label>
-              <button type="button" className="ts-text-button" onClick={() => removePlannedSection(selectedChapter, sectionIndex)} disabled={busy}>Remove subsection</button>
-            </article>)}
-            <button type="button" className="ts-secondary" onClick={() => addPlannedSection(selectedChapter)} disabled={busy || (currentChapter.sections ?? []).length >= 15}>＋ Add subsection</button>
-          </div>
-          <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={addPlannedChapter} disabled={busy || plan.chapters.length >= 20}>＋ Add chapter</button><button type="button" className="ts-secondary" onClick={removePlannedChapter} disabled={busy || plan.chapters.length <= 1}>Remove chapter</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(-1)} disabled={busy || selectedChapter === 0}>Move up</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(1)} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Move down</button><button type="button" className="ts-primary" onClick={() => void generateChapter()} disabled={busy || !model || !planSavedAt}>{busy && stage.startsWith("Lesson Teacher") ? "Generating…" : `Generate Chapter ${currentChapter.sequence}`}</button><button type="button" className="ts-secondary" onClick={() => setSelectedChapter(index => Math.min(index + 1, plan.chapters.length - 1))} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Next chapter →</button></div>
-        </div>}
+    {plan && <div className="ts-ai-plan ts-ai-document-workspace">
+      <div className="ts-ai-plan-head"><div><p className="ts-kicker">COURSE INDEX</p><h4>{plan.courseTitle}</h4><p>{plan.overview}</p></div><span>{plan.chapters.length} chapters</span></div>
+      {plan.learningOutcomes.length > 0 && <section className="ts-ai-outcomes"><strong>Learning outcomes</strong><ul>{plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></section>}
+      <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={() => setEditingIndex(value => !value)} disabled={busy}>{editingIndex ? "View document" : "Edit course index"}</button><button type="button" className="ts-secondary" onClick={() => { setPlan(null); setGenerated(null); setReview(null); setPlanSavedAt(""); }} disabled={busy}>Generate a new index</button></div>
+      <div className="ts-ai-paper">
+        <header><p>VIRTUAL TEACHER · COURSE SYLLABUS</p><h2>{plan.indexTitle || indexTitle}</h2><p>{plan.overview}</p></header>
+        {plan.chapters.map((chapter, index) => <article className="ts-ai-paper-chapter" key={index}>
+          {editingIndex ? <>
+            <label>Chapter {chapter.sequence}<input value={chapter.title} onChange={event => updatePlannedChapter(index, { title: event.target.value })} maxLength={160} disabled={busy}/></label>
+            <textarea aria-label="Chapter description" rows={2} value={chapter.description} onChange={event => updatePlannedChapter(index, { description: event.target.value })} placeholder="Chapter description" disabled={busy}/>
+          </> : <h3>{chapter.sequence}. {chapter.title}</h3>}
+          {!editingIndex && chapter.description && <p>{chapter.description}</p>}
+          {(chapter.sections ?? []).map((section, sectionIndex) => <div className="ts-ai-paper-topic" key={sectionIndex}>
+            {editingIndex ? <><label>{chapter.sequence}.{section.sequence}<input value={section.title} onChange={event => updatePlannedSection(index, sectionIndex, { title: event.target.value })} maxLength={180} disabled={busy}/></label><textarea rows={2} value={section.description} onChange={event => updatePlannedSection(index, sectionIndex, { description: event.target.value })} placeholder="Topic description" disabled={busy}/><button type="button" className="ts-text-button" onClick={() => removePlannedSection(index, sectionIndex)} disabled={busy}>Remove topic</button></> : <><strong>{chapter.sequence}.{section.sequence} {section.title}</strong>{section.description && <p>{section.description}</p>}</>}
+            {!editingIndex && <button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); setGenerationInstructions(""); setNotice(`Add instructions above, then generate Chapter ${chapter.sequence} to create detailed lessons for this topic.`); }} disabled={busy}>Prepare detailed content for this topic</button>}
+          </div>)}
+          {editingIndex && <button type="button" className="ts-text-button" onClick={() => addPlannedSection(index)} disabled={busy || (chapter.sections ?? []).length >= 15}>＋ Add topic</button>}
+          <div className="ts-ai-paper-tools"><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); setGenerationInstructions(""); }}>Select chapter {chapter.sequence}</button><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); void generateChapter(); }} disabled={busy || !planSavedAt}>Generate this chapter in detail</button></div>
+        </article>)}
       </div>
+      {editingIndex && <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={addPlannedChapter} disabled={busy || plan.chapters.length >= 20}>＋ Add chapter</button><button type="button" className="ts-secondary" onClick={removePlannedChapter} disabled={busy || plan.chapters.length <= 1}>Remove selected chapter</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(-1)} disabled={busy || selectedChapter === 0}>Move selected up</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(1)} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Move selected down</button></div>}
+      <label className="ts-ai-generation-instructions">Teaching pattern / instructions for the next chapter<textarea value={generationInstructions} onChange={event => setGenerationInstructions(event.target.value)} rows={3} maxLength={4000} placeholder="Tell the AI how to explain this chapter: teaching style, examples, notes format, exercises, language level, diagrams, recap, etc."/></label>
       <div className="ts-ai-actions ts-ai-index-actions">
         <button type="button" className="ts-primary" onClick={() => void saveCourseIndex()} disabled={busy || !plan}>Save course index</button>
-        <button type="button" className="ts-secondary" onClick={() => void generateRemainingChapters()} disabled={busy || !model || !planSavedAt}>Generate remaining chapters sequentially as drafts</button>
-        {planSavedAt && <button type="button" className="ts-secondary" onClick={onOpenDocument}>Open A4 course document ↗</button>}
+        <button type="button" className="ts-secondary" onClick={() => void generateChapter()} disabled={busy || !model || !planSavedAt}>Generate selected chapter</button>
+        <button type="button" className="ts-secondary" onClick={() => void generateRemainingChapters()} disabled={busy || !model || !planSavedAt}>Generate remaining chapters</button>
+        {planSavedAt && <button type="button" className="ts-secondary" onClick={onOpenDocument}>Open course document ↗</button>}
       </div>
-      {!planSavedAt && <p className="ts-ai-mode-note">Save the course index before generating chapters. If you edit the index or source material, save it again so the A4 document stays in sync.</p>}
-      {planSavedAt && <small className="ts-ai-saved-label">Saved to this course · {new Date(planSavedAt).toLocaleString()}</small>}
-      {(stage || batchProgress) && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Batch generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}</div>}
-      {error && <p className="ts-alert error" role="alert">{error}</p>}
-      {notice && <p className="ts-alert success" role="status">{notice}</p>}
+      {!planSavedAt && <p className="ts-ai-mode-note">Save your index before generating lesson content.</p>}
+      {planSavedAt && <small className="ts-ai-saved-label">Saved · {new Date(planSavedAt).toLocaleString()}</small>}
+      {(stage || batchProgress) && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}</div>}
+      {error && <p className="ts-alert error" role="alert">{error}</p>}{notice && <p className="ts-alert success" role="status">{notice}</p>}
     </div>}
-
     {batchReviewSummaries.length > 0 && <div className="ts-ai-review"><p className="ts-kicker">BATCH QUALITY REVIEW</p><h4>Reviewer Agent summaries</h4><ul>{batchReviewSummaries.map((summary, index) => <li key={index}>{summary}</li>)}</ul></div>}
 
     {generated && <div className="ts-ai-generated">
