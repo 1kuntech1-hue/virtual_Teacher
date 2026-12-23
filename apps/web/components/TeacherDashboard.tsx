@@ -361,13 +361,13 @@ export default function TeacherDashboard() {
         {builderPanel === "mode" && <div className="ts-build-mode">
           <div className="ts-build-mode-head"><span className={selectedCourse.status === "Published" ? "ts-status published" : "ts-status"}>{selectedCourse.status}</span><h3>{selectedCourse.title}</h3><p>How would you like to build this course?</p></div>
           <div className="ts-build-mode-grid">
-            <button type="button" onClick={() => setBuilderMode("manual")}><span>01</span><strong>Build manually</strong><small>You create the chapters, lessons and learning material yourself.</small><em>Open manual builder →</em></button>
-            <button type="button" onClick={() => setBuilderMode("ai-guided")}><span>02</span><strong>AI + my input</strong><small>Provide your syllabus, chapter structure or notes. AI helps organise and write the course.</small><em>Build with my material →</em></button>
-            <button type="button" onClick={() => setBuilderMode("ai-full")}><span>03</span><strong>Full AI creation</strong><small>Give AI a topic and let it propose the course index and lesson drafts for your review.</small><em>Generate with AI →</em></button>
+            <button type="button" onClick={() => { setBuilderMode("manual"); setBuilderPanel("content"); }}><span>01</span><strong>Build manually</strong><small>You create the chapters, lessons and learning material yourself.</small><em>Open manual builder →</em></button>
+            <button type="button" onClick={() => { setBuilderMode("ai-guided"); setBuilderPanel("index"); }}><span>02</span><strong>AI + my input</strong><small>Provide your syllabus, chapter structure or notes. AI helps organise and write the course.</small><em>Build with my material →</em></button>
+            <button type="button" onClick={() => { setBuilderMode("ai-full"); setBuilderPanel("index"); }}><span>03</span><strong>Full AI creation</strong><small>Give AI a topic and let it propose the course index and lesson drafts for your review.</small><em>Generate with AI →</em></button>
           </div>
         </div>}
         {builderPanel === "content" && builderMode === "manual" && <>
-        <button type="button" className="ts-text-button" onClick={() => setBuilderMode("choose")}>← Change course-building mode</button>
+        <button type="button" className="ts-text-button" onClick={() => { setBuilderMode("choose"); setBuilderPanel("mode"); }}>← Change course-building mode</button>
 
         <div className="ts-builder-grid">
           <div className="ts-builder-panel"><div className="ts-section-heading"><h3>Course structure</h3><span>{chapters.length} chapters</span></div>{chapters.map(chapter => <button key={chapter.id} className={selectedChapterId === chapter.id ? "ts-chapter active" : "ts-chapter"} onClick={() => { setSelectedChapterId(chapter.id); if (tenant) void api<Lesson[]>(`${contentBase}/chapters/${chapter.id}/lessons`, tenant.id).then(setLessons).catch(e => setError(e.message)); }}><span>{chapter.sequence}</span><strong>{chapter.title}</strong></button>)}<form className="ts-inline-form" onSubmit={createChapter}><h4>Add a chapter</h4><input value={chapterTitle} onChange={e => setChapterTitle(e.target.value)} placeholder="Chapter name" required/><input value={chapterDescription} onChange={e => setChapterDescription(e.target.value)} placeholder="Short description (optional)"/><button disabled={busy}>＋ Add chapter</button></form></div>
@@ -375,7 +375,7 @@ export default function TeacherDashboard() {
         </div>
         </>}
         {builderPanel === "index" && (builderMode === "ai-guided" || builderMode === "ai-full") && <div className="ts-ai-workspace">
-          <button type="button" className="ts-text-button" onClick={() => setBuilderMode("choose")}>← Back to course-building choices</button>
+          <button type="button" className="ts-text-button" onClick={() => { setBuilderMode("choose"); setBuilderPanel("mode"); }}>← Back to course-building choices</button>
           <CourseGenerationStudio
             courseId={selectedCourseId}
             tenantId={tenant.id}
