@@ -76,6 +76,7 @@ class CoursePlanRequest(ApiModel):
     source_text: str = Field(min_length=1, max_length=40000)
     target_audience: str | None = Field(default=None, max_length=200)
     curriculum_depth: Literal["standard", "comprehensive"] = "comprehensive"
+    generation_instructions: str | None = Field(default=None, max_length=4000)
     teaching_language: str = Field(default="English", min_length=2, max_length=40)
     model: str = Field(min_length=1, max_length=160)
 
@@ -118,6 +119,7 @@ class ChapterGenerationRequest(ApiModel):
     source_mode: Literal["topic", "notes", "hybrid"] = "topic"
     source_text: str = Field(min_length=1, max_length=40000)
     target_audience: str | None = Field(default=None, max_length=200)
+    generation_instructions: str | None = Field(default=None, max_length=4000)
     teaching_language: str = Field(default="English", min_length=2, max_length=40)
     model: str = Field(min_length=1, max_length=160)
 
