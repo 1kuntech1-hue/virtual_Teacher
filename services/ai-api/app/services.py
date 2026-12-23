@@ -297,28 +297,68 @@ and info for minor polish. This is advisory review, not an automatic approval. R
         payload = {
             "model": model or self.settings.ollama_model,
             "messages": messages,
-            "stream": False,
+            # Stream Ollama's response internally. The public AI API still returns
+            # one complete JSON response, but streamed bytes keep Cloudflare's
+            # tunnel active while a slower Colab model is generating.
+            "stream": True,
         }
         if json_mode:
             payload["format"] = "json"
             payload["options"] = {"temperature": 0.2}
+
+        chunks: list[str] = []
+        final_data: dict = {}
         try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.post(url, json=payload)
-                response.raise_for_status()
-                data = response.json()
+            async with httpx.AsyncClient(timeout=httpx.Timeout(timeout, connect=20.0)) as client:
+                async with client.stream("POST", url, json=payload) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line.strip():
+                            continue
+                        try:
+                            item = json.loads(line)
+                        except json.JSONDecodeError as exc:
+                            raise ModelUnavailableError(
+                                "Ollama returned an invalid streaming response."
+                            ) from exc
+                        if not isinstance(item, dict):
+                            continue
+                        message = item.get("message")
+                        if isinstance(message, dict):
+                            content = message.get("content")
+                            if isinstance(content, str):
+                                chunks.append(content)
+                        final_data = item
         except httpx.TimeoutException as exc:
             raise ModelUnavailableError(
                 f"Ollama did not finish this generation within {int(timeout)} seconds. "
-                "Retry with gemma:2b or phi3:latest, or shorten the source notes."
+                "Retry with a smaller model or shorten the source notes."
             ) from exc
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            if status == 524:
+                detail = (
+                    "Cloudflare timed out waiting for Colab's Ollama response (HTTP 524). "
+                    "Streaming is enabled; if this continues, the model may be taking too "
+                    "long before its first token or the tunnel may be enforcing a hard limit."
+                )
+            else:
+                detail = f"Ollama endpoint returned HTTP {status}."
+            raise ModelUnavailableError(detail) from exc
         except (httpx.HTTPError, ValueError) as exc:
             raise ModelUnavailableError(
-                "Could not reach Ollama. Start Ollama and check OLLAMA_BASE_URL."
+                "Could not complete the Ollama request. Check OLLAMA_BASE_URL and the Colab tunnel."
             ) from exc
-        if not isinstance(data, dict):
-            raise ModelUnavailableError("Ollama returned an invalid response")
-        return data
+
+        if not final_data:
+            raise ModelUnavailableError("Ollama returned an empty streaming response.")
+        message = final_data.get("message")
+        if not isinstance(message, dict):
+            message = {}
+        final_data["message"] = {**message, "content": "".join(chunks)}
+        if not final_data["message"]["content"].strip():
+            raise ModelUnavailableError("Ollama returned an empty response.")
+        return final_data
 
     @staticmethod
     def _build_prompt(request: ChatRequest) -> str:
