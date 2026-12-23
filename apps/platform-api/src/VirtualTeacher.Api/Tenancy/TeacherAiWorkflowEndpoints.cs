@@ -29,7 +29,15 @@ public sealed record TeacherChapterGenerationRequest(
     string TeachingLanguage,
     string Model);
 
-public sealed record SaveTeacherCoursePlanRequest(JsonElement Plan);
+public sealed record SaveTeacherCoursePlanRequest(
+    JsonElement Plan,
+    string? SourceMode,
+    string? Subject,
+    string? SourceText,
+    string? OutlineText,
+    string? Audience,
+    string? Language,
+    string? Model);
 
 public sealed record TeacherChapterReviewRequest(
     JsonElement Chapter,
@@ -66,7 +74,21 @@ public static class TeacherAiWorkflowEndpoints
         var access = await ValidateDraftCourse(courseId, db, tenant, http, ct, requireDraft: false);
         if (access is not null) return access;
         var saved = await db.TeacherCoursePlans.AsNoTracking().SingleOrDefaultAsync(x => x.CourseId == courseId, ct);
-        return saved is null ? Results.NoContent() : Results.Content(saved.PlanJson, "application/json");
+        if (saved is null) return Results.NoContent();
+
+        // Older versions stored only the generated plan. Wrap those records so the
+        // frontend can read both legacy and complete course-document records uniformly.
+        using var document = JsonDocument.Parse(saved.PlanJson);
+        if (document.RootElement.ValueKind == JsonValueKind.Object &&
+            document.RootElement.TryGetProperty("plan", out _))
+            return Results.Content(saved.PlanJson, "application/json");
+
+        var legacy = JsonSerializer.Serialize(new
+        {
+            plan = document.RootElement,
+            updatedAtUtc = saved.UpdatedAtUtc
+        }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        return Results.Content(legacy, "application/json");
     }
 
     public static async Task<IResult> SavePlan(
@@ -77,9 +99,21 @@ public static class TeacherAiWorkflowEndpoints
         if (access is not null) return access;
         if (request.Plan.ValueKind != JsonValueKind.Object)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["plan"] = ["A valid course plan is required."] });
-        var json = request.Plan.GetRawText();
+        var updatedAtUtc = DateTimeOffset.UtcNow;
+        var json = JsonSerializer.Serialize(new
+        {
+            plan = request.Plan,
+            sourceMode = request.SourceMode,
+            subject = request.Subject,
+            sourceText = request.SourceText,
+            outlineText = request.OutlineText,
+            audience = request.Audience,
+            language = request.Language,
+            model = request.Model,
+            updatedAtUtc
+        }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         if (json.Length > 200000)
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["plan"] = ["The saved course plan is too large (maximum 200 KB)."] });
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["plan"] = ["The saved course document is too large (maximum 200 KB)."] });
         var saved = await db.TeacherCoursePlans.SingleOrDefaultAsync(x => x.CourseId == courseId, ct);
         if (saved is null)
         {
@@ -87,7 +121,7 @@ public static class TeacherAiWorkflowEndpoints
             db.TeacherCoursePlans.Add(saved);
         }
         saved.PlanJson = json;
-        saved.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        saved.UpdatedAtUtc = updatedAtUtc;
         await db.SaveChangesAsync(ct);
         return Results.Ok(new { saved.CourseId, saved.UpdatedAtUtc });
     }
