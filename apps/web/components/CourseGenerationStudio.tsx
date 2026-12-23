@@ -103,7 +103,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     }
   }, [tenantId, model]);
 
-  useEffect(() => { void Promise.resolve().then(loadModels); }, [loadModels]);
+  useEffect(() => { void Promise.resolve().then(() => loadModels()); }, [loadModels]);
 
   useEffect(() => {
     let active = true;
