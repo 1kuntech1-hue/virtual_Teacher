@@ -70,7 +70,7 @@ class AvailableModelsResponse(ApiModel):
 
 class CoursePlanRequest(ApiModel):
     course_title: str = Field(min_length=1, max_length=160)
-    index_title: str = Field(min_length=1, max_length=160)
+    index_title: str = Field(default="Detailed Course Index", min_length=1, max_length=160)
     subject: str | None = Field(default=None, max_length=100)
     source_mode: Literal["topic", "notes", "hybrid"] = "topic"
     source_text: str = Field(min_length=1, max_length=40000)
