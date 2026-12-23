@@ -376,6 +376,7 @@ export default function TeacherDashboard() {
         {builderPanel === "index" && (builderMode === "ai-guided" || builderMode === "ai-full") && <div className="ts-ai-workspace">
           <button type="button" className="ts-text-button" onClick={() => { setBuilderMode("choose"); setBuilderPanel("mode"); }}>← Back to course-building choices</button>
           <CourseGenerationStudio
+            key={selectedCourseId}
             courseId={selectedCourseId}
             tenantId={tenant.id}
             courseTitle={selectedCourse.title}
