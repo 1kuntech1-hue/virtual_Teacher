@@ -116,7 +116,8 @@ export default function TeacherAvatarStudio({
   const [selectedModel, setSelectedModel] = useState("");
   const [modelLoading, setModelLoading] = useState(true);
   const [modelError, setModelError] = useState("");
-  const [teacherInstructions, setTeacherInstructions] = useState(DEFAULT_TEACHING_INSTRUCTIONS);\n  const [promptLoaded, setPromptLoaded] = useState(false);
+  const [teacherInstructions, setTeacherInstructions] = useState(DEFAULT_TEACHING_INSTRUCTIONS);
+  const [promptLoaded, setPromptLoaded] = useState(false);
   const [teachingPlan, setTeachingPlan] = useState<TeachingPlan | null>(null);
   const [activeTeachingSegment, setActiveTeachingSegment] = useState(0);
   const [activeBoardActionIndex, setActiveBoardActionIndex] = useState(0);
