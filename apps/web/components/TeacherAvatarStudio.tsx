@@ -53,7 +53,7 @@ type CourseLesson = {
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
 const BASE = "/api/v1/teacher/avatar";
 const COURSE_BASE = "/api/v1/tenant/teacher/courses";
-const CONSENT_COPY = "I confirm that I own this photo/video or have permission to use it. I explicitly consent to Virtual Teacher storing this media in private application storage and using it to create a synthetic teaching avatar and lesson videos after an avatar-generation provider is configured. I understand that I can revoke this consent and delete my uploaded media.";
+const DEFAULT_TEACHING_INSTRUCTIONS = `Teach the student; do not read the published lesson word for word. First understand the complete lesson and identify its essential concepts, learning objectives, important facts, and likely misconceptions. Omit administrative wording, repetition, generic filler, and material students can read independently, but never omit essential definitions, formulas, rules, caveats, or safety warnings. Explain one concept at a time in natural spoken language. Use multiple genuinely different examples for difficult concepts, including simple, worked, practical, and real-world examples where appropriate. If the student struggles, explain again in a different way with an analogy or simpler demonstration. Use the smart board when a diagram, formula, code example, comparison, or step-by-step visual will improve understanding. Match facial expression and gesture cues to the teaching moment. Ask short questions to check understanding. Keep the published lesson as the factual source of truth and never invent facts.`;\nconst CONSENT_COPY = "I confirm that I own this photo/video or have permission to use it. I explicitly consent to Virtual Teacher storing this media in private application storage and using it to create a synthetic teaching avatar and lesson videos after an avatar-generation provider is configured. I understand that I can revoke this consent and delete my uploaded media.";
 
 async function securityToken(): Promise<string> {
   const response = await fetch(API + "/api/v1/auth/csrf", { credentials: "include", cache: "no-store" });
@@ -127,6 +127,41 @@ export default function TeacherAvatarStudio({
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [load]);
+
+  useEffect(() => {
+    let active = true;
+    void fetch(AI_API + "/api/v1/models", { cache: "no-store" })
+      .then(async response => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(data?.detail || "Could not load installed Ollama models.");
+        return data as AvailableModels;
+      })
+      .then(data => {
+        if (!active) return;
+        const names = (data.models ?? []).map(item => item.name).filter(Boolean);
+        setAvailableModels(names);
+        try {
+          const saved = window.localStorage.getItem("vt-ollama-model") ?? "";
+          if (saved && names.includes(saved)) setSelectedModel(saved);
+        } catch { /* Manual selection remains available for this session. */ }
+        if (!names.length) setModelError("No installed Ollama models were found.");
+      })
+      .catch(cause => { if (active) setModelError(cause instanceof Error ? cause.message : "Could not connect to the AI service."); })
+      .finally(() => { if (active) setModelLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("vt-teaching-instructions");
+      if (saved !== null) setTeacherInstructions(saved);
+    } catch { /* The default prompt remains editable in this session. */ }
+  }, []);
+
+  useEffect(() => {
+    try { window.localStorage.setItem("vt-teaching-instructions", teacherInstructions); }
+    catch { /* Keep prompt edits available for this session. */ }
+  }, [teacherInstructions]);
 
   useEffect(() => {
     let active = true;
@@ -260,6 +295,60 @@ export default function TeacherAvatarStudio({
     setSelectedLessonId(id);
   }
 
+  async function prepareTeachingPlan() {
+    if (!selectedCourse || !selectedLesson) {
+      setError("Choose a published lesson to prepare its teaching plan.");
+      return;
+    }
+    if (!selectedModel) {
+      setError("Choose an installed Ollama model first. Models are never selected automatically.");
+      return;
+    }
+    if (!selectedLesson.content?.trim()) {
+      setError("This published lesson has no readable content.");
+      return;
+    }
+    setPlanBusy(true);
+    setError("");
+    setNotice("");
+    setTeachingPlan(null);
+    setActiveTeachingSegment(0);
+    setActiveBoardActionIndex(0);
+    try {
+      const response = await fetch(AI_API + "/api/v1/teaching/prepare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          courseTitle: selectedCourse.title,
+          subject: selectedCourse.title,
+          lessonTitle: selectedLesson.title,
+          lessonDescription: selectedLesson.description || "",
+          lessonContent: selectedLesson.content,
+          targetAudience: "General learners",
+          learnerLevel: "Beginner",
+          teachingLanguage: language,
+          teacherInstructions,
+          model: selectedModel,
+          maxSegments: 12
+        })
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.detail || data?.error || "Teaching plan generation failed (" + response.status + ").");
+      setTeachingPlan(data as TeachingPlan);
+      setNotice("Teaching plan prepared from the published lesson. Review it before using it with students.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not prepare the teaching plan.");
+    } finally {
+      setPlanBusy(false);
+    }
+  }
+
+  function chooseTeachingSegment(index: number) {
+    setActiveTeachingSegment(index);
+    setActiveBoardActionIndex(0);
+  }
+
   async function copySelectedScript() {
     if (!selectedLesson) return;
     try {
@@ -373,6 +462,74 @@ export default function TeacherAvatarStudio({
               })}
             </div> : <p className="ts-avatar-empty">This course has no published lessons yet. Publish lessons from Course Builder first.</p>}
             {selectedLesson && <article className="ts-avatar-script-preview"><div><span>LESSON SCRIPT PREVIEW</span><button type="button" className="ts-text-button" onClick={() => void copySelectedScript()}>Copy script</button></div><h5>{selectedLesson.title}</h5><p>{selectedLesson.description}</p><pre>{selectedLesson.content || "No lesson content is available."}</pre></article>}
+            <section className="ts-avatar-teaching-planner">
+              <div className="ts-avatar-card-heading"><div><span>04 / INTELLIGENT TEACHING PREPARATION</span><h4>Prepare how the teacher will teach</h4><p>The AI studies the selected published lesson and creates a focused teaching plan. It does not simply read the book aloud.</p></div><b>TEACHING BRAIN</b></div>
+              <div className="ts-avatar-model-row">
+                <label>Installed Ollama model
+                  <select value={selectedModel} onChange={event => {
+                    const value = event.target.value;
+                    setSelectedModel(value);
+                    try { window.localStorage.setItem("vt-ollama-model", value); } catch { /* Manual choice remains in state. */ }
+                  }}>
+                    <option value="">{modelLoading ? "Loading installed models…" : "Choose a model manually…"}</option>
+                    {availableModels.map(model => <option key={model} value={model}>{model}</option>)}
+                  </select>
+                </label>
+                <button type="button" className="ts-primary" disabled={planBusy || modelLoading || !selectedModel || !selectedLesson} onClick={() => void prepareTeachingPlan()}>
+                  {planBusy ? "Understanding lesson…" : "Prepare teaching plan"}
+                </button>
+              </div>
+              {modelError && <p className="ts-avatar-inline-hint">{modelError} Check that the AI API and Ollama are running.</p>}
+              <label className="ts-avatar-teaching-prompt">Teacher instructions · editable
+                <textarea value={teacherInstructions} onChange={event => setTeacherInstructions(event.target.value)} rows={6}/>
+                <small>These instructions are saved in this browser and sent with each teaching-plan request. The published lesson remains the factual source.</small>
+              </label>
+              {teachingPlan && <>
+                <div className="ts-avatar-plan-summary">
+                  <span>AI TEACHING PLAN · {teachingPlan.model}</span>
+                  <strong>{teachingPlan.teachingGoal}</strong>
+                  <small>{teachingPlan.segments.length} teaching moments · Teacher review required</small>
+                </div>
+                {teachingPlan.omittedMaterial.length > 0 && <details className="ts-avatar-omissions"><summary>Material not spoken aloud ({teachingPlan.omittedMaterial.length})</summary><ul>{teachingPlan.omittedMaterial.map((item, index) => <li key={index}>{item}</li>)}</ul></details>}
+                <div className="ts-avatar-teaching-layout">
+                  <div className="ts-avatar-segment-list">
+                    {teachingPlan.segments.map((segment, index) => <button type="button" key={segment.sequence} className={index === activeTeachingSegment ? "active" : ""} onClick={() => chooseTeachingSegment(index)}>
+                      <span>{String(index + 1).padStart(2, "0")}</span><div><strong>{segment.purpose}</strong><small>{segment.expression} · {segment.gesture}</small></div>
+                    </button>)}
+                  </div>
+                  <div className="ts-avatar-teaching-detail">
+                    {currentTeachingSegment && <>
+                      <div className="ts-avatar-expression-row"><span>Expression: <b>{currentTeachingSegment.expression}</b></span><span>Gesture: <b>{currentTeachingSegment.gesture}</b></span></div>
+                      <h5>{currentTeachingSegment.purpose}</h5>
+                      <p>{currentTeachingSegment.spokenText}</p>
+                      {currentTeachingSegment.checkUnderstanding && <div className="ts-avatar-checkpoint">Pause here and check whether the student understands before continuing.</div>}
+                      <div className="ts-avatar-segment-navigation">
+                        <button type="button" disabled={activeTeachingSegment === 0} onClick={() => chooseTeachingSegment(activeTeachingSegment - 1)}>Previous moment</button>
+                        <span>{activeTeachingSegment + 1} / {teachingPlan.segments.length}</span>
+                        <button type="button" disabled={activeTeachingSegment >= teachingPlan.segments.length - 1} onClick={() => chooseTeachingSegment(activeTeachingSegment + 1)}>Next moment</button>
+                      </div>
+                    </>}
+                  </div>
+                </div>
+                <div className="ts-avatar-smartboard">
+                  <div className="ts-avatar-smartboard-heading"><div><span>VIRTUAL CLASSROOM</span><strong>Smart board</strong></div><small>{currentTeachingSegment?.boardActions.length ?? 0} board actions in this teaching moment</small></div>
+                  {currentTeachingSegment?.boardActions.length ? <>
+                    <div className="ts-avatar-board-tabs">{currentTeachingSegment.boardActions.map((action, index) => <button type="button" key={index} className={index === activeBoardActionIndex ? "active" : ""} onClick={() => setActiveBoardActionIndex(index)}>{action.title || action.action.replaceAll("_", " ")}</button>)}</div>
+                    <div className="ts-avatar-board-canvas">
+                      {currentBoardAction?.action === "draw_diagram" ? <div className="ts-avatar-board-diagram">
+                        {boardDiagramNodes.length > 1 ? boardDiagramNodes.map((node, index) => <div className="ts-avatar-board-diagram-step" key={index}><span>{node.replace(/^\\w+\\[(.*)\\]$/, "$1")}</span>{index < boardDiagramNodes.length - 1 && <b>→</b>}</div>) : <pre>{currentBoardAction.content}</pre>}
+                      </div> : currentBoardAction?.action === "show_code" ? <pre className="code">{currentBoardAction.content}</pre> :
+                      currentBoardAction?.action === "show_formula" ? <div className="formula">{currentBoardAction.content}</div> :
+                      currentBoardAction?.action === "show_image" ? <div className="visual-brief"><b>Visual to create</b><p>{currentBoardAction.visualBrief || currentBoardAction.content}</p><small>No image is claimed to have been generated yet.</small></div> :
+                      currentBoardAction?.action === "clear_board" ? <div className="empty">The board is cleared for the next explanation.</div> :
+                      <div className={currentBoardAction?.action === "highlight" ? "highlight" : "board-text"}>{currentBoardAction?.content}</div>}
+                    </div>
+                    {currentBoardAction?.visualBrief && currentBoardAction.action !== "show_image" && <p className="ts-avatar-board-brief">Teaching visual guidance: {currentBoardAction.visualBrief}</p>}
+                  </> : <div className="ts-avatar-board-empty">No board action is needed for this teaching moment. The teacher can explain it verbally.</div>}
+                </div>
+                <div className="ts-avatar-plan-closing"><b>Understanding check</b><p>{teachingPlan.closingQuestion}</p></div>
+              </>}
+            </section>
             <div className="ts-avatar-video-action"><div><strong>{selectedLessonIds.length} lesson{selectedLessonIds.length === 1 ? "" : "s"} selected for video preparation</strong><small>Lesson text comes from the published course. Video rendering starts only after a real avatar provider is connected.</small></div><button type="button" disabled title="Avatar video provider is not configured yet">Generate teaching videos</button></div>
           </>}
         </section>
