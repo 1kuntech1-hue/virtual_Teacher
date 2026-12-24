@@ -179,10 +179,15 @@ export default function TeacherDashboard() {
   const [stickyNotesSaved, setStickyNotesSaved] = useState(false);
 
   useEffect(() => {
-    try {
-      setStickyNotes(selectedCourseId ? window.localStorage.getItem("vt-course-sticky-notes:" + selectedCourseId) ?? "" : "");
-      setStickyNotesSaved(false);
-    } catch { setStickyNotes(""); setStickyNotesSaved(false); }
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      try {
+        setStickyNotes(selectedCourseId ? window.localStorage.getItem("vt-course-sticky-notes:" + selectedCourseId) ?? "" : "");
+        setStickyNotesSaved(false);
+      } catch { setStickyNotes(""); setStickyNotesSaved(false); }
+    });
+    return () => { cancelled = true; };
   }, [selectedCourseId]);
 
   function saveStickyNotes() {
