@@ -425,15 +425,30 @@ export default function TeacherAvatarStudio({
       form.append("resolution", "480p");
       form.append("use_int8", "true");
       const response = await fetch(AI_API + "/api/v1/avatar/render", { method: "POST", body: form, cache: "no-store" });
-      if (!response.ok) {
-        const data = await response.json().catch(() => null);
-        throw new Error(data?.detail || "Avatar generation failed (" + response.status + ").");
+      const submitted = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(submitted?.detail || "Avatar generation failed (" + response.status + ").");
+      if (!submitted?.jobId) throw new Error("Avatar worker did not return a render job ID.");
+      setNotice("Avatar job submitted to Colab. Rendering can take several minutes; keep the Colab session running.");
+      let job: { status: string; error?: string; render_seconds?: number } | null = null;
+      for (let attempt = 0; attempt < 720; attempt++) {
+        await new Promise(resolve => window.setTimeout(resolve, 5000));
+        const statusResponse = await fetch(AI_API + "/api/v1/avatar/jobs/" + encodeURIComponent(submitted.jobId), { cache: "no-store" });
+        const statusData = await statusResponse.json().catch(() => null);
+        if (!statusResponse.ok) throw new Error(statusData?.detail || "Could not check avatar render status.");
+        job = statusData;
+        if (job?.status === "completed" || job?.status === "failed") break;
       }
-      const blob = await response.blob();
+      if (!job || job.status !== "completed") throw new Error(job?.error || "Avatar render did not finish within the two-hour preview window.");
+      const videoResponse = await fetch(AI_API + "/api/v1/avatar/jobs/" + encodeURIComponent(submitted.jobId) + "/video", { cache: "no-store" });
+      if (!videoResponse.ok) {
+        const data = await videoResponse.json().catch(() => null);
+        throw new Error(data?.detail || "Could not download the generated avatar video.");
+      }
+      const blob = await videoResponse.blob();
       if (!blob.size || !blob.type.includes("video")) throw new Error("Avatar worker returned an invalid video response.");
       if (renderVideoUrl) URL.revokeObjectURL(renderVideoUrl);
       setRenderVideoUrl(URL.createObjectURL(blob));
-      setRenderSeconds(response.headers.get("X-Render-Seconds") || "");
+      setRenderSeconds(job.render_seconds ? String(job.render_seconds) : "");
       setNotice("LongCat Avatar 1.6 generated a preview. Review identity, lip-sync, expressions and body movement before publishing.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not generate the avatar preview.");
