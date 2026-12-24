@@ -1404,3 +1404,19 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .ts-ai-markdown blockquote{margin:12px 0;padding:9px 13px;border-left:3px solid #94a3b8;background:#f8fafc;color:#475569}
 .ts-ai-markdown hr{border:0;border-top:1px solid #cbd5e1;margin:16px 0}
 @media print{.ts-ai-markdown table{break-inside:avoid}.ts-ai-markdown th{print-color-adjust:exact}}
+
+.ts-a4-book{width:min(100%,210mm);margin:0 auto}
+.ts-a4-book-sheet{position:relative;box-sizing:border-box;min-height:297mm;padding-bottom:25mm;break-after:page;page-break-after:always}
+.ts-a4-page-number{position:absolute;right:20mm;bottom:10mm;color:#64748b;font-size:10px}
+.ts-a4-page-count{margin:10px auto 20px;text-align:center;color:#64748b;font-size:12px}
+.ts-a4-book-sheet .ts-a4-section{margin:8px 0 18px}
+.ts-a4-book-sheet .ts-a4-section>pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.ts-a4-book-sheet .ts-a4-lesson-content{white-space:normal}
+.ts-a4-book-sheet .ts-a4-lesson-content pre{white-space:pre-wrap;overflow-wrap:anywhere}
+@media print{
+ .ts-a4-book{width:210mm;margin:0}
+ .ts-a4-book-sheet{width:210mm;min-height:297mm;margin:0;padding:18mm 18mm 25mm;border:0;box-shadow:none;break-after:page;page-break-after:always}
+ .ts-a4-page-number{right:18mm;bottom:10mm}
+ .ts-a4-page-count{display:none}
+ .ts-course-document .ts-document-footer{display:none!important}
+}
