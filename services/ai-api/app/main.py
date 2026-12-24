@@ -1,5 +1,6 @@
-import httpx
 from typing import Annotated
+
+import httpx
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
