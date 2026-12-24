@@ -167,10 +167,15 @@ export default function TeacherAvatarStudio({
   }, []);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("vt-teaching-instructions");
-      if (saved !== null) setTeacherInstructions(saved);
-    } catch { /* The default prompt remains editable in this session. */ }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const saved = window.localStorage.getItem("vt-teaching-instructions");
+        if (saved !== null) setTeacherInstructions(saved);
+      } catch { /* The default prompt remains editable in this session. */ }
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -193,7 +198,7 @@ export default function TeacherAvatarStudio({
     let active = true;
     void Promise.resolve().then(async () => {
       if (!active) return;
-      if (!selectedCourseId || !tenantId) {
+      setTeachingPlan(null);\n      if (!selectedCourseId || !tenantId) {
         setCourseChapters([]);
         setCourseLessons([]);
         setSelectedLessonIds([]);
