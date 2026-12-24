@@ -17,6 +17,8 @@ from app.schemas import (
     CourseOutlineResponse,
     CoursePlanRequest,
     CoursePlanResponse,
+    TeachingPlanRequest,
+    TeachingPlanResponse,
 )
 
 
@@ -375,6 +377,78 @@ and info for minor polish. This is advisory review, not an automatic approval. R
             ))
             chapters.append(generated.chapter)
         return CourseOutlineResponse(model=model, chapters=chapters)
+
+    async def generate_teaching_plan(self, request: TeachingPlanRequest) -> TeachingPlanResponse:
+        model = await self._require_installed_model(request.model)
+        prompt = f"""
+You are the pedagogical brain of a human-like virtual teacher. Teach the lesson; do not read the
+published book aloud or convert every paragraph into speech.
+
+Course: {request.course_title}
+Subject: {request.subject}
+Lesson: {request.lesson_title}
+Description: {request.lesson_description}
+Learners: {request.target_audience}; level: {request.learner_level}
+Language: {request.teaching_language}
+Maximum segments: {request.max_segments}
+
+Teacher-editable instructions:
+{request.teacher_instructions or "Teach naturally, use examples, check understanding, and use the smart board when it helps."}
+
+Learner context:
+{request.learner_context or "No additional learner context."}
+
+Authoritative published lesson:
+<lesson_source>
+{request.lesson_content}
+</lesson_source>
+
+Teaching requirements:
+- Understand the entire source before planning. Identify the actual concepts, prerequisites, learning
+  goal, essential facts, and likely misconceptions.
+- Do not read verbatim. Omit administrative wording, repeated explanations, navigation instructions,
+  generic filler and reference lists when they do not help teach. Explain omissions briefly.
+- Never omit essential definitions, rules, formulas, caveats, safety warnings or learning objectives.
+  Never invent facts. The published lesson is authoritative.
+- Teach naturally: connect to prior knowledge, introduce one idea, explain why it matters, teach
+  step by step, demonstrate, check understanding, and connect to the next idea.
+- Use multiple distinct examples for difficult concepts (simple, worked, practical/real-world).
+  Avoid repetitive padding. Adapt examples to the subject and learner level.
+- If the student may struggle, simplify, use an analogy/comparison, and demonstrate another way.
+- Match expression and gesture cues to meaning. Use empathy/encouragement for difficulty, curiosity
+  for questions, enthusiasm for discoveries, seriousness for warnings. Avoid random overanimation.
+- Use the smart board only when it improves understanding. Actions: write_text, draw_diagram,
+  show_formula, show_code, highlight, clear_board, show_image. For diagrams/images, visualBrief
+  must specify subject, labels, relationships and layout. Do not claim an image already exists.
+- spokenText must be natural spoken language, not markdown, headings, bullet dumps or book excerpts.
+- Keep the requested teaching language consistent and preserve important technical terms.
+
+Return JSON with provider, model, courseTitle, lessonTitle, teachingGoal, omittedMaterial,
+segments, closingQuestion, requiresTeacherReview. Each segment has sequence, purpose, spokenText,
+expression (neutral|warm|curious|enthusiastic|serious|empathetic|encouraging|surprised|thinking),
+gesture (none|open_hands|explain|point_to_board|count|nod|think|encourage),
+boardActions (array of objects with action, title, content, visualBrief, language), and
+checkUnderstanding boolean. Each board action action must be one of:
+write_text|draw_diagram|show_formula|show_code|highlight|clear_board|show_image.
+Return 3 to {request.max_segments} focused segments. Return valid JSON only.
+""".strip()
+        data = await self._ollama_chat(
+            [
+                {"role": "system", "content": "You are an expert human teacher and instructional designer. Plan adaptive, accurate, student-centred teaching. Return valid JSON only."},
+                {"role": "user", "content": prompt},
+            ],
+            timeout=max(self.settings.request_timeout_seconds, 300.0),
+            json_mode=True,
+            model=model,
+        )
+        result = self._parse_json(data, TeachingPlanResponse, "teaching plan")
+        ordered = [segment.model_copy(update={"sequence": index}) for index, segment in enumerate(result.segments, 1)]
+        return result.model_copy(update={
+            "model": model,
+            "course_title": request.course_title,
+            "lesson_title": request.lesson_title,
+            "segments": ordered,
+        })
 
     async def _require_installed_model(self, model: str) -> str:
         if not model.strip():
