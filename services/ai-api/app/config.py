@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     ollama_model: str = "gemma3:4b"
     ollama_enabled: bool = True
     request_timeout_seconds: float = Field(default=300.0, gt=0, le=600)
+    cors_allowed_origins: str = "http://localhost:3000"
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
 
