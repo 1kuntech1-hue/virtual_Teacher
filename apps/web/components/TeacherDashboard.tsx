@@ -409,18 +409,33 @@ export default function TeacherDashboard() {
     finally { router.push("/teacher/login"); }
   }
 
+  const courseIndexContent = (savedCoursePlan?.plan?.chapters ?? []).map(chapter => [
+    "## Chapter " + chapter.sequence + ": " + chapter.title,
+    chapter.description ?? "",
+    ...(chapter.learningObjectives?.length ? ["**Learning objectives**", ...chapter.learningObjectives.map(item => "- " + item)] : []),
+    ...(chapter.sections?.length ? ["**Sub-topics**", ...chapter.sections.map(section => "- " + chapter.sequence + "." + section.sequence + " " + section.title + (section.description ? " — " + section.description : ""))] : []),
+  ].filter(Boolean).join("\n\n")).join("\n\n");
+
   const courseBookPages = selectedCourse ? [
     { kind: "cover" as const },
-    ...(savedCoursePlan?.plan?.chapters ?? []).map(chapter => ({ kind: "index" as const, chapter })),
+    ...splitDocumentContent(courseIndexContent).map((content, partIndex, parts) => ({
+      kind: "index" as const, content, partIndex, partCount: parts.length,
+    })),
     ...[
       ...(savedCoursePlan?.outlineText?.trim() ? [{ title: "Course outline / syllabus", content: savedCoursePlan.outlineText }] : []),
       ...(savedCoursePlan?.sourceText?.trim() ? [{ title: "Teacher notes / brief", content: savedCoursePlan.sourceText }] : []),
     ].flatMap(source => splitDocumentContent(source.content).map((content, partIndex, parts) => ({ kind: "source" as const, title: source.title, content, partIndex, partCount: parts.length }))),
-    ...chapters.flatMap(chapter => (readerLessons[chapter.id] ?? []).flatMap((lesson, lessonIndex) =>
-      splitDocumentContent(lesson.content || "Lesson content has not been added yet.").map((content, partIndex, parts) => ({
-        kind: "lesson" as const, chapter, lesson, lessonIndex, content, partIndex, partCount: parts.length,
-      }))
-    )),
+    ...chapters.flatMap(chapter => {
+      const chapterLessons = readerLessons[chapter.id] ?? [];
+      const chapterContent = chapterLessons.map((lesson, lessonIndex) =>
+        "### " + (lessonIndex + 1) + ". " + lesson.title + "\n\n" +
+        (lesson.description ? lesson.description + "\n\n" : "") +
+        (lesson.content || "Lesson content has not been added yet.")
+      ).join("\n\n");
+      return splitDocumentContent(chapterContent).map((content, partIndex, parts) => ({
+        kind: "lesson" as const, chapter, content, partIndex, partCount: parts.length,
+      }));
+    }),
   ] : [];
   const courseBookPageCount = courseBookPages.length;
 
@@ -443,9 +458,9 @@ export default function TeacherDashboard() {
             {savedCoursePlan?.plan?.learningOutcomes?.length ? <section className="ts-a4-section"><h2>Learning outcomes</h2><ul>{savedCoursePlan.plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></section> : null}
             {!savedCoursePlan?.plan && !chapters.length && <p className="ts-reader-empty">This course does not have a saved AI index or lesson content yet. Use Course builder to add material.</p>}
           </>}
-          {page.kind === "index" && <section className="ts-a4-section"><p className="ts-kicker">COURSE INDEX</p><h2>Chapter {page.chapter.sequence}: {page.chapter.title}</h2>{page.chapter.description && <p>{page.chapter.description}</p>}{page.chapter.learningObjectives?.length ? <><h3>Learning objectives</h3><ul>{page.chapter.learningObjectives.map((objective, i) => <li key={i}>{objective}</li>)}</ul></> : null}{page.chapter.sections?.length ? <ol className="ts-a4-subsection-list">{page.chapter.sections.map(section => <li key={section.sequence}><strong>{page.chapter.sequence}.{section.sequence} {section.title}</strong>{section.description && <p>{section.description}</p>}{section.learningObjectives?.length ? <ul>{section.learningObjectives.map((objective, i) => <li key={i}>{objective}</li>)}</ul> : null}</li>)}</ol> : null}</section>}
+          {page.kind === "index" && <section className="ts-a4-section"><p className="ts-kicker">COURSE INDEX{page.partCount > 1 ? " · CONTINUED" : ""}</p><LessonMarkdown content={page.content}/></section>}
           {page.kind === "source" && <section className="ts-a4-section"><p className="ts-kicker">TEACHER MATERIAL</p><h2>{page.title}{page.partCount > 1 ? " · continued" : ""}</h2><pre>{page.content}</pre></section>}
-          {page.kind === "lesson" && <section className="ts-a4-section"><p className="ts-kicker">CHAPTER {page.chapter.sequence} · LESSON MATERIAL</p>{page.partIndex === 0 && <><h2>{page.chapter.title}</h2><h3>{page.lessonIndex + 1}. {page.lesson.title}</h3>{page.lesson.description && <p>{page.lesson.description}</p>}</>}{page.partCount > 1 && page.partIndex > 0 && <h3>{page.lesson.title} · continued</h3>}<LessonMarkdown content={page.content}/>{page.partIndex === page.partCount - 1 && <small>{page.lesson.durationMinutes || 10} min · {page.lesson.isPublished ? "Published" : "Draft"}</small>}</section>}
+          {page.kind === "lesson" && <section className="ts-a4-section"><p className="ts-kicker">CHAPTER {page.chapter.sequence} · LESSON MATERIAL{page.partIndex > 0 ? " · CONTINUED" : ""}</p>{page.partIndex === 0 && <h2>{page.chapter.title}</h2>}<LessonMarkdown content={page.content}/></section>}
           <small className="ts-a4-page-number">Page {pageIndex + 1} of {courseBookPageCount}</small>
         </article>)}
       </div>
