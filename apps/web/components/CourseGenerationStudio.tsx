@@ -283,17 +283,25 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
   useEffect(() => { void Promise.resolve().then(() => loadModels()); }, [loadModels]);
   useEffect(() => {
-    try {
-      const savedDraft = localStorage.getItem("vt-generated-chapter:" + courseId);
-      if (savedDraft) {
-        const parsed = JSON.parse(savedDraft) as { chapter?: GeneratedChapter; focusTopic?: { title: string; description: string } | null };
-        if (parsed.chapter?.lessons?.length) {
-          setGenerated(parsed.chapter);
-          setFocusTopic(parsed.focusTopic ?? null);
-          setNotice("Your unsaved chapter draft was restored.");
+    const restoreDraft = () => {
+      try {
+        const savedDraft = localStorage.getItem("vt-generated-chapter:" + courseId);
+        if (savedDraft) {
+          const parsed = JSON.parse(savedDraft) as { chapter?: GeneratedChapter; focusTopic?: { title: string; description: string } | null };
+          if (parsed.chapter?.lessons?.length) {
+            setGenerated(parsed.chapter);
+            setFocusTopic(parsed.focusTopic ?? null);
+            setNotice("Your unsaved chapter draft is available.");
+          }
         }
-      }
-    } catch { /* An invalid or unavailable browser draft must not block the course builder. */ }
+      } catch { /* An invalid or unavailable browser draft must not block the course builder. */ }
+    };
+    const onDraftReady = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === courseId) restoreDraft();
+    };
+    restoreDraft();
+    window.addEventListener("vt-course-draft-ready", onDraftReady);
+    return () => window.removeEventListener("vt-course-draft-ready", onDraftReady);
   }, [courseId]);
   useEffect(() => {
     try {
@@ -473,7 +481,10 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         generationInstructions,
       }, controller.signal);
       // Keep an unsaved result available if the teacher switches to another workspace tab.
-      try { localStorage.setItem("vt-generated-chapter:" + courseId, JSON.stringify({ chapter: result.chapter, focusTopic: target })); } catch { /* Draft remains available in component state. */ }
+      try {
+        localStorage.setItem("vt-generated-chapter:" + courseId, JSON.stringify({ chapter: result.chapter, focusTopic: target }));
+        window.dispatchEvent(new CustomEvent("vt-course-draft-ready", { detail: courseId }));
+      } catch { /* Draft remains available in component state. */ }
       setGenerated(result.chapter); setEditingGenerated(false);
       setNotice(target ? `Detailed topic draft generated for "${target.title}". Review it, then add it to the existing chapter.` : "Chapter draft generated. Run the quality review, then save it to your course.");
     } catch (cause) {
@@ -502,18 +513,23 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         sourceText: `Previously completed lessons (do not repeat): ${priorTitles}\n\nProgress summary:\n${summary}\n\nTeacher source:\n${sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || plan.subject}`,
         targetAudience: audience, teachingLanguage: language, model, generationInstructions: continuationInstructions,
       }, controller.signal);
-      setGenerated(current => current ? ({
-        ...current,
+      const continuedChapter: GeneratedChapter = {
+        ...generated,
         lessons: [
-          ...current.lessons.map(lesson => ({
+          ...generated.lessons.map(lesson => ({
             ...lesson,
             content: lesson.content.replace(/(?:^|\n)\s*(?:#{1,4}\s*)?CONTINUATION SUMMARY[\s\S]*$/i, "").trim(),
           })),
           ...result.chapter.lessons.map((lesson, index) => ({
-            ...lesson, sequence: current.lessons.length + index + 1,
+            ...lesson, sequence: generated.lessons.length + index + 1,
           })),
         ],
-      }) : result.chapter);
+      };
+      try {
+        localStorage.setItem("vt-generated-chapter:" + courseId, JSON.stringify({ chapter: continuedChapter, focusTopic }));
+        window.dispatchEvent(new CustomEvent("vt-course-draft-ready", { detail: courseId }));
+      } catch { /* Keep the in-memory continuation if browser storage is unavailable. */ }
+      setGenerated(continuedChapter);
       setReview(null);
       setNotice("Continuation added to the chapter draft. Review the combined content before saving.");
     } catch (cause) {
