@@ -190,6 +190,12 @@ def test_teaching_plan_endpoint(monkeypatch) -> None:
                     spoken_text="Think of a variable as a labelled box that stores a value.",
                     expression="warm",
                     gesture="explain",
+                    gaze_target="smart_board",
+                    head_movement="turn_to_board",
+                    hand_gesture="point_right",
+                    body_movement="turn_to_board",
+                    gesture_intensity="moderate",
+                    board_interaction="point_at_board",
                     board_actions=[
                         TeachingBoardAction(
                             action="draw_diagram",
@@ -217,6 +223,12 @@ def test_teaching_plan_endpoint(monkeypatch) -> None:
     assert body["teachingGoal"].startswith("Explain variables")
     assert body["omittedMaterial"] == ["Repeated administrative introduction"]
     assert body["segments"][0]["boardActions"][0]["action"] == "draw_diagram"
+    assert body["segments"][0]["gazeTarget"] == "smart_board"
+    assert body["segments"][0]["headMovement"] == "turn_to_board"
+    assert body["segments"][0]["handGesture"] == "point_right"
+    assert body["segments"][0]["bodyMovement"] == "turn_to_board"
+    assert body["segments"][0]["gestureIntensity"] == "moderate"
+    assert body["segments"][0]["boardInteraction"] == "point_at_board"
     assert body["requiresTeacherReview"] is True
 
 
