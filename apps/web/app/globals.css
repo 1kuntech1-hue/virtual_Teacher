@@ -1361,3 +1361,34 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
   .ts-ai-saved-book-lesson { break-inside: auto; page-break-inside: auto; }
   .ts-ai-saved-book-lesson h6 { break-after: avoid; page-break-after: avoid; }
 }
+
+/* Course prompt presets, rendered Markdown, and numbered A4 lesson sheets */
+.ts-ai-prompt-editor{display:grid;gap:8px;margin:10px 0 16px}
+.ts-ai-generation-instructions select{width:100%;max-width:460px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#172033}
+.ts-ai-generation-instructions textarea{min-height:150px;line-height:1.6}
+.ts-ai-generation-instructions small{display:block;color:#64748b;font-weight:400;line-height:1.5}
+.ts-ai-markdown{font-size:13px;line-height:1.8;color:#334155;overflow-wrap:anywhere}
+.ts-ai-markdown h3,.ts-ai-markdown h4,.ts-ai-markdown h5{margin:16px 0 7px;color:#172033;line-height:1.35}
+.ts-ai-markdown h3{font-size:18px}.ts-ai-markdown h4{font-size:16px}.ts-ai-markdown h5{font-size:14px}
+.ts-ai-markdown p{margin:7px 0 11px}
+.ts-ai-markdown ul{margin:8px 0 13px;padding-left:23px}
+.ts-ai-markdown li{margin:4px 0}
+.ts-ai-markdown pre{margin:12px 0;padding:13px;overflow:auto;border-radius:8px;background:#f1f5f9;color:#0f172a;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+.ts-ai-markdown pre code{font:inherit}
+.ts-ai-markdown :not(pre)>code{padding:2px 5px;border-radius:4px;background:#eef2f7;color:#334155;font:12px ui-monospace,SFMono-Regular,Consolas,monospace}
+.ts-ai-markdown a{color:#2563eb;text-decoration:underline}
+.ts-ai-book-page{position:relative;box-sizing:border-box;min-height:297mm;padding-bottom:25mm;break-after:page;page-break-after:always}
+.ts-ai-page-number{position:absolute;right:18mm;bottom:10mm;color:#64748b;font-size:10px}
+.ts-ai-page-continuation{margin:0 0 12px;color:#64748b;font-size:11px;font-style:italic}
+.ts-ai-book-page-count{margin:10px auto 24px;text-align:center;color:var(--muted);font-size:12px}
+.ts-ai-book-page .ts-ai-markdown{padding-bottom:12mm}
+.teacher-studio[data-theme="dark"] .ts-ai-generation-instructions select{background:#0f172a;border-color:#475569;color:#e2e8f0}
+.teacher-studio[data-theme="dark"] .ts-ai-generation-instructions small{color:#94a3b8}
+@media(max-width:760px){.ts-ai-book-page{min-height:0;padding-bottom:48px}.ts-ai-page-number{right:24px;bottom:15px}}
+@media print{
+ .ts-ai-saved-book{width:210mm;margin:0}
+ .ts-ai-book-page{width:210mm;height:297mm;min-height:297mm;margin:0;padding:18mm 18mm 25mm;border:0;box-shadow:none;overflow:hidden;break-after:page;page-break-after:always}
+ .ts-ai-page-number{right:18mm;bottom:10mm}
+ .ts-ai-book-page-count{display:none}
+ .ts-ai-markdown pre{white-space:pre-wrap;overflow-wrap:anywhere}
+}
