@@ -413,14 +413,17 @@ export default function TeacherDashboard() {
     "## Chapter " + chapter.sequence + ": " + chapter.title,
     chapter.description ?? "",
     ...(chapter.learningObjectives?.length ? ["**Learning objectives**", ...chapter.learningObjectives.map(item => "- " + item)] : []),
-    ...(chapter.sections?.length ? ["**Sub-topics**", ...chapter.sections.map(section => "- " + chapter.sequence + "." + section.sequence + " " + section.title + (section.description ? " — " + section.description : ""))] : []),
+    ...(chapter.sections?.length ? ["**Sub-topics**", ...chapter.sections.flatMap(section => [
+      "- " + chapter.sequence + "." + section.sequence + " " + section.title + (section.description ? " — " + section.description : ""),
+      ...(section.learningObjectives?.map(objective => "  - " + objective) ?? []),
+    ])] : []),
   ].filter(Boolean).join("\n\n")).join("\n\n");
 
   const courseBookPages = selectedCourse ? [
     { kind: "cover" as const },
-    ...splitDocumentContent(courseIndexContent).map((content, partIndex, parts) => ({
+    ...(courseIndexContent.trim() ? splitDocumentContent(courseIndexContent).map((content, partIndex, parts) => ({
       kind: "index" as const, content, partIndex, partCount: parts.length,
-    })),
+    })) : []),
     ...[
       ...(savedCoursePlan?.outlineText?.trim() ? [{ title: "Course outline / syllabus", content: savedCoursePlan.outlineText }] : []),
       ...(savedCoursePlan?.sourceText?.trim() ? [{ title: "Teacher notes / brief", content: savedCoursePlan.sourceText }] : []),
