@@ -1570,3 +1570,15 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .teacher-studio[data-theme="dark"] .ts-avatar-status-row{border-color:#30415b}
 @media(max-width:900px){.ts-avatar-workspace{grid-template-columns:1fr}.ts-avatar-side-column{grid-template-columns:1fr 1fr}.ts-avatar-consent{grid-row:span 2}}
 @media(max-width:650px){.ts-avatar-hero{grid-template-columns:1fr}.ts-avatar-preview-card{max-width:440px;width:100%}.ts-avatar-progress{grid-template-columns:1fr 1fr}.ts-avatar-side-column{grid-template-columns:1fr}.ts-avatar-consent{grid-row:auto}.ts-avatar-form-grid,.ts-avatar-source-options{grid-template-columns:1fr}.ts-avatar-video-action{align-items:flex-start;flex-direction:column}.ts-avatar-card{padding:17px}.ts-avatar-course-summary{align-items:flex-start;flex-direction:column}}
+
+.ts-avatar-course-lesson-row{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #e5eaf1;border-radius:9px;background:#fff}
+.ts-avatar-course-lesson-row.selected{border-color:#9bb9e8;background:#f5f8ff}
+.ts-avatar-course-lesson-row>label{display:flex;align-items:center;gap:10px;min-width:0;flex:1;cursor:pointer}
+.ts-avatar-course-lesson-row input{width:15px;height:15px;flex:none;accent-color:#376bb2}
+.ts-avatar-course-lesson-row label>span{display:grid;gap:4px;min-width:0}
+.ts-avatar-course-lesson-row label b{color:#30425a;font-size:11px}
+.ts-avatar-course-lesson-row label small{color:#8592a4;font-size:10px;line-height:1.4}
+.ts-avatar-course-lesson-row>button{border:0;background:transparent;color:#3265a8;font-size:10px;font-weight:750;cursor:pointer}
+.teacher-studio[data-theme="dark"] .ts-avatar-course-lesson-row{background:#142035;border-color:#344761}
+.teacher-studio[data-theme="dark"] .ts-avatar-course-lesson-row label b{color:#e3ebf7}
+.teacher-studio[data-theme="dark"] .ts-avatar-course-lesson-row label small{color:#a8b7cb}
