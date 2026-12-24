@@ -15,6 +15,8 @@ from app.schemas import (
     CoursePlanRequest,
     CoursePlanResponse,
     PullModelRequest,
+    TeachingPlanRequest,
+    TeachingPlanResponse,
 )
 from app.services import ChatService, ModelUnavailableError
 
@@ -70,6 +72,19 @@ async def pull_model(request: PullModelRequest) -> dict[str, str]:
 async def chat(request: ChatRequest) -> ChatResponse:
     try:
         return await chat_service.answer(request)
+    except ModelUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post(
+    "/api/v1/teaching/prepare",
+    response_model=TeachingPlanResponse,
+    response_model_by_alias=True,
+    tags=["virtual-teacher"],
+)
+async def prepare_teaching_plan(request: TeachingPlanRequest) -> TeachingPlanResponse:
+    try:
+        return await chat_service.generate_teaching_plan(request)
     except ModelUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
