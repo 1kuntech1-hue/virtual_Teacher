@@ -1397,3 +1397,10 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .ts-ai-visual-aid strong{display:block;margin-bottom:4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
 .ts-ai-visual-aid p{margin:0;font-size:12px;line-height:1.6}
 .teacher-studio[data-theme="dark"] .ts-ai-visual-aid{background:#172554;border-color:#3b82f6;color:#dbeafe}
+
+.ts-ai-markdown table{width:100%;margin:12px 0;border-collapse:collapse;font-size:12px}
+.ts-ai-markdown th,.ts-ai-markdown td{padding:8px 9px;border:1px solid #cbd5e1;text-align:left;vertical-align:top}
+.ts-ai-markdown th{background:#f1f5f9;color:#1e293b;font-weight:750}
+.ts-ai-markdown blockquote{margin:12px 0;padding:9px 13px;border-left:3px solid #94a3b8;background:#f8fafc;color:#475569}
+.ts-ai-markdown hr{border:0;border-top:1px solid #cbd5e1;margin:16px 0}
+@media print{.ts-ai-markdown table{break-inside:avoid}.ts-ai-markdown th{print-color-adjust:exact}}
