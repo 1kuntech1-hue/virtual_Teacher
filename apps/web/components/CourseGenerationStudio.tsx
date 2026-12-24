@@ -73,12 +73,23 @@ const PROMPT_PRESETS: { id: string; label: string; prompt: string }[] = [
 ];
 
 function splitBookContent(content: string, limit = 1800): string[] {
-  const blocks = content.replace(/\r\n/g, "\n").split(/\n{2,}/).map(part => part.trim()).filter(Boolean);
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const blocks: string[] = [];
+  let currentLines: string[] = [];
+  let inCode = false;
+  const flush = () => { if (currentLines.length) { blocks.push(currentLines.join("\n").trim()); currentLines = []; } };
+  for (const line of lines) {
+    if (line.trim().startsWith("```")) inCode = !inCode;
+    if (!line.trim() && !inCode) flush();
+    else currentLines.push(line);
+  }
+  flush();
   const pages: string[] = [];
   let current = "";
   for (const block of blocks) {
+    const protectedBlock = block.startsWith("```") || block.startsWith("|");
     if (current && current.length + block.length + 2 > limit) { pages.push(current); current = ""; }
-    if (block.length > limit) {
+    if (block.length > limit && !protectedBlock) {
       const sentences = block.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [block];
       for (const sentence of sentences) {
         if (current && current.length + sentence.length + 1 > limit) { pages.push(current); current = ""; }
