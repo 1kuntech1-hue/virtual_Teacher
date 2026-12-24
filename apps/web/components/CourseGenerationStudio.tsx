@@ -282,7 +282,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         if (savedModel) setModel(savedModel);
       } catch { /* Model choice remains available for this session. */ }
     });
-    void loadModels();
+    void Promise.resolve().then(() => { if (!cancelled) void loadModels(); });
     return () => { cancelled = true; };
   }, [loadModels]);
   useEffect(() => {
