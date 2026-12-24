@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import type { ChangeEvent, FormEvent, ReactNode } from "react";
 
 type Model = { name: string; size?: number; parameterSize?: string; quantizationLevel?: string };
 type PlannedSection = { title: string; description: string; learningObjectives: string[]; sequence: number };
@@ -73,7 +73,7 @@ const PROMPT_PRESETS: { id: string; label: string; prompt: string }[] = [
 ];
 
 function splitBookContent(content: string, limit = 2600): string[] {
-  const blocks = content.replace(/\\r\\n/g, "\\n").split(/\\n{2,}/).map(part => part.trim()).filter(Boolean);
+  const blocks = content.replace(/\r\n/g, "\n").split(/\n{2,}/).map(part => part.trim()).filter(Boolean);
   const pages: string[] = [];
   let current = "";
   for (const block of blocks) {
@@ -84,27 +84,27 @@ function splitBookContent(content: string, limit = 2600): string[] {
         if (current && current.length + sentence.length + 1 > limit) { pages.push(current); current = ""; }
         current += (current ? " " : "") + sentence.trim();
       }
-    } else current += (current ? "\\n\\n" : "") + block;
+    } else current += (current ? "\n\n" : "") + block;
   }
   if (current) pages.push(current);
   return pages.length ? pages : [""];
 }
 
-function renderInlineMarkdown(line: string, key: string): React.ReactNode {
-  const pieces = line.split(/(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\x60[^\x60]+\x60|\\[[^\\]]+\\]\\([^)]*\\))/g);
+function renderInlineMarkdown(line: string, key: string): ReactNode {
+  const pieces = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\x60[^\x60]+\x60|\[[^\]]+\]\([^)]*\))/g);
   return pieces.map((piece, index) => {
     if (piece.startsWith("**") && piece.endsWith("**")) return <strong key={key + index}>{piece.slice(2, -2)}</strong>;
     if (piece.startsWith("*") && piece.endsWith("*")) return <em key={key + index}>{piece.slice(1, -1)}</em>;
-    if (piece.startsWith("`") && piece.endsWith("`")) return <code key={key + index}>{piece.slice(1, -1)}</code>;
-    const link = piece.match(/^\\[([^\\]]+)\\]\\((https?:\\/\\/[^)]+)\\)$/);
+    if (piece.startsWith("\x60") && piece.endsWith("\x60")) return <code key={key + index}>{piece.slice(1, -1)}</code>;
+    const link = piece.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
     if (link) return <a key={key + index} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a>;
     return piece;
   });
 }
 
 function LessonMarkdown({ content }: { content: string }) {
-  const lines = content.replace(/\\r\\n/g, "\\n").split("\\n");
-  const nodes: React.ReactNode[] = [];
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const nodes: ReactNode[] = [];
   let paragraph: string[] = [];
   let list: string[] = [];
   let code: string[] = [];
@@ -112,17 +112,17 @@ function LessonMarkdown({ content }: { content: string }) {
   const flushParagraph = () => { if (paragraph.length) { nodes.push(<p key={"p" + nodes.length}>{renderInlineMarkdown(paragraph.join(" "), "p" + nodes.length)}</p>); paragraph = []; } };
   const flushList = () => { if (list.length) { nodes.push(<ul key={"ul" + nodes.length}>{list.map((item, i) => <li key={i}>{renderInlineMarkdown(item, "li" + i)}</li>)}</ul>); list = []; } };
   lines.forEach((line, index) => {
-    if (line.trim().startsWith("```")) { flushParagraph(); flushList(); if (inCode) { nodes.push(<pre key={"code" + index}><code>{code.join("\\n")}</code></pre>); code = []; } inCode = !inCode; return; }
+    if (line.trim().startsWith("```")) { flushParagraph(); flushList(); if (inCode) { nodes.push(<pre key={"code" + index}><code>{code.join("\n")}</code></pre>); code = []; } inCode = !inCode; return; }
     if (inCode) { code.push(line); return; }
-    const heading = line.match(/^(#{1,4})\\s+(.+)$/);
-    const bullet = line.match(/^\\s*[-*+]\\s+(.+)$/);
-    const numbered = line.match(/^\\s*\\d+[.)]\\s+(.+)$/);
+    const heading = line.match(/^(#{1,4})\s+(.+)$/);
+    const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
     if (heading) { flushParagraph(); flushList(); const level = heading[1].length; const Tag = (level === 1 ? "h3" : level === 2 ? "h4" : "h5") as "h3" | "h4" | "h5"; nodes.push(<Tag key={"h" + index}>{renderInlineMarkdown(heading[2], "h" + index)}</Tag>); }
     else if (bullet || numbered) { flushParagraph(); list.push((bullet ?? numbered)![1]); }
     else if (!line.trim()) { flushParagraph(); flushList(); }
     else { flushList(); paragraph.push(line.trim()); }
   });
-  if (inCode) nodes.push(<pre key="code-end"><code>{code.join("\\n")}</code></pre>);
+  if (inCode) nodes.push(<pre key="code-end"><code>{code.join("\n")}</code></pre>);
   flushParagraph(); flushList();
   return <div className="ts-ai-markdown">{nodes}</div>;
 }
@@ -500,6 +500,13 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     setReview(null);
   }
 
+  const savedBookPages = savedContentChapters.flatMap(chapter => chapter.lessons.flatMap((lesson, lessonIndex) =>
+    splitBookContent(lesson.content).map((content, partIndex, parts) => ({
+      chapter, lesson, lessonIndex, partIndex, partCount: parts.length, content,
+    }))
+  ));
+  const totalBookPages = 1 + savedBookPages.length;
+
   return <section className="ts-ai-studio">
     <div className="ts-ai-heading">
       <div><p className="ts-kicker">AGENT-BASED COURSE CREATION</p><h3>AI Course Generator</h3><p>Course: {courseTitle}. Choose your local model, create the index, then generate one chapter or the remaining chapters sequentially.</p></div>
@@ -576,7 +583,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       {planSavedAt && <small className="ts-ai-saved-label">Saved · {new Date(planSavedAt).toLocaleString()}</small>}
       {(stage || batchProgress) && !generated && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}{busy && <button type="button" className="ts-secondary" onClick={stopInference}>Stop inference</button>}</div>}
       {error && <p className="ts-alert error" role="alert">{error}</p>}{notice && <p className="ts-alert success" role="status">{notice}</p>}
-      {savedContentChapters.length > 0 && <section className="ts-ai-saved-book"><header className="ts-ai-book-cover"><p className="ts-kicker">SAVED COURSE BOOK</p><h4>{plan.courseTitle}</h4><p>Contents</p><ol>{savedContentChapters.map(chapter => <li key={chapter.id}>Chapter {chapter.sequence}: {chapter.title}{chapter.lessons.length > 0 && <ol>{chapter.lessons.map((lesson, index) => <li key={lesson.id}>{chapter.sequence}.{index + 1} {lesson.title}</li>)}</ol>}</li>)}</ol></header>{savedContentChapters.map(chapter => <article className="ts-ai-saved-book-chapter" key={chapter.id} id={`saved-chapter-${chapter.id}`}><h5>Chapter {chapter.sequence}: {chapter.title}</h5>{chapter.description && <p>{chapter.description}</p>}{chapter.lessons.map((lesson, index) => <section className="ts-ai-saved-book-lesson" key={lesson.id}><h6>{chapter.sequence}.{index + 1} {lesson.title}</h6>{lesson.description && <p>{lesson.description}</p>}<LessonMarkdown content={lesson.content}/><small>{lesson.durationMinutes} minutes · Draft</small></section>)}</article>)}</section>}
+      {savedContentChapters.length > 0 && <><section className="ts-ai-saved-book"><header className="ts-ai-book-cover ts-ai-book-page"><p className="ts-kicker">SAVED COURSE BOOK</p><h4>{plan.courseTitle}</h4><p>Contents</p><ol>{savedContentChapters.map(chapter => <li key={chapter.id}>Chapter {chapter.sequence}: {chapter.title}{chapter.lessons.length > 0 && <ol>{chapter.lessons.map((lesson, index) => <li key={lesson.id}>{chapter.sequence}.{index + 1} {lesson.title}</li>)}</ol>}</li>)}</ol><small className="ts-ai-page-number">Page 1 of {totalBookPages}</small></header>{savedBookPages.map((page, pageIndex) => <article className="ts-ai-saved-book-chapter ts-ai-book-page" key={page.lesson.id + "-" + page.partIndex} id={page.partIndex === 0 ? `saved-chapter-${page.chapter.id}` : undefined}>{page.partIndex === 0 && <><h5>Chapter {page.chapter.sequence}: {page.chapter.title}</h5>{page.chapter.description && <p>{page.chapter.description}</p>}<section className="ts-ai-saved-book-lesson"><h6>{page.chapter.sequence}.{page.lessonIndex + 1} {page.lesson.title}</h6>{page.lesson.description && <p>{page.lesson.description}</p>}</section></>}{page.partCount > 1 && <p className="ts-ai-page-continuation">{page.lesson.title} · continued</p>}<LessonMarkdown content={page.content}/>{page.partIndex === page.partCount - 1 && <small>{page.lesson.durationMinutes} minutes · Draft</small>}<small className="ts-ai-page-number">Page {pageIndex + 2} of {totalBookPages}</small></article>)}</section><p className="ts-ai-book-page-count" aria-live="polite">A4 book · {totalBookPages} pages</p></>}}
     </div>}
     {batchReviewSummaries.length > 0 && <div className="ts-ai-review"><p className="ts-kicker">BATCH QUALITY REVIEW</p><h4>Reviewer Agent summaries</h4><ul>{batchReviewSummaries.map((summary, index) => <li key={index}>{summary}</li>)}</ul></div>}
 
