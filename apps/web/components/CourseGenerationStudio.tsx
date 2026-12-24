@@ -91,6 +91,7 @@ function splitBookContent(content: string, limit = 2600): string[] {
 }
 
 function renderInlineMarkdown(line: string, key: string): ReactNode {
+  line = line.replace(/\\(?=\\*\\*)/g, "");
   const pieces = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\x60[^\x60]+\x60|\[[^\]]+\]\([^)]*\))/g);
   return pieces.map((piece, index) => {
     if (piece.startsWith("**") && piece.endsWith("**")) return <strong key={key + index}>{piece.slice(2, -2)}</strong>;
@@ -111,13 +112,15 @@ function LessonMarkdown({ content }: { content: string }) {
   let inCode = false;
   const flushParagraph = () => { if (paragraph.length) { nodes.push(<p key={"p" + nodes.length}>{renderInlineMarkdown(paragraph.join(" "), "p" + nodes.length)}</p>); paragraph = []; } };
   const flushList = () => { if (list.length) { nodes.push(<ul key={"ul" + nodes.length}>{list.map((item, i) => <li key={i}>{renderInlineMarkdown(item, "li" + i)}</li>)}</ul>); list = []; } };
-  lines.forEach((line, index) => {
+  lines.forEach((rawLine, index) => {
+    const line = inCode ? rawLine : rawLine.replace(/^\\(?=#{1,4}\\s)/, "").replace(/\\(?=\\*\\*)/g, "");
     if (line.trim().startsWith("```")) { flushParagraph(); flushList(); if (inCode) { nodes.push(<pre key={"code" + index}><code>{code.join("\n")}</code></pre>); code = []; } inCode = !inCode; return; }
     if (inCode) { code.push(line); return; }
     const heading = line.match(/^(#{1,4})\s+(.+)$/);
     const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
     const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
-    if (heading) { flushParagraph(); flushList(); const level = heading[1].length; const Tag = (level === 1 ? "h3" : level === 2 ? "h4" : "h5") as "h3" | "h4" | "h5"; nodes.push(<Tag key={"h" + index}>{renderInlineMarkdown(heading[2], "h" + index)}</Tag>); }
+    if (line.trim().startsWith("[VISUAL AID:")) { flushParagraph(); flushList(); nodes.push(<aside className="ts-ai-visual-aid" key={"visual" + index}><strong>Suggested visual aid</strong><p>{line.trim().replace(/^\\[VISUAL AID:\\s*/i, "").replace(/\\]$/, "")}</p></aside>); }
+    else if (heading) { flushParagraph(); flushList(); const level = heading[1].length; const Tag = (level === 1 ? "h3" : level === 2 ? "h4" : "h5") as "h3" | "h4" | "h5"; nodes.push(<Tag key={"h" + index}>{renderInlineMarkdown(heading[2], "h" + index)}</Tag>); }
     else if (bullet || numbered) { flushParagraph(); list.push((bullet ?? numbered)![1]); }
     else if (!line.trim()) { flushParagraph(); flushList(); }
     else { flushList(); paragraph.push(line.trim()); }
@@ -362,6 +365,40 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     } finally { if (activeController.current === controller) activeController.current = null; setBusy(false); setStage(""); }
   }
 
+  async function continueGeneratedChapter() {
+    if (!generated || !plan) return;
+    const summary = generated.lessons.map(lesson => lesson.content).join("\n\n")
+      .match(/CONTINUATION SUMMARY[\\s\\S]*?(?=READY TO CONTINUE|$)/i)?.[0];
+    if (!summary) return;
+    const controller = new AbortController(); activeController.current = controller;
+    setBusy(true); setStage("Continuing from the saved progress summary…"); setError(""); setNotice("");
+    try {
+      const selectedPlanChapter = plan.chapters[selectedChapter];
+      const continuationInstructions = [
+        generationInstructions,
+        "CONTINUATION TASK: Continue ONLY from the pending subsection in this progress summary. Do not repeat any completed subsection or lesson. Preserve the same subject-specific teaching style, depth, language and formatting. Continue with new lessons for the pending material. Do not add a second continuation summary unless more work remains. If more work still remains, append an updated CONTINUATION SUMMARY and READY TO CONTINUE block. Add the final chapter summary, quiz and answer key only when all approved subsections are complete.",
+        summary,
+      ].join("\n\n");
+      const priorTitles = generated.lessons.map(lesson => lesson.title).join("; ");
+      const result = await request<{ chapter: GeneratedChapter }>(`${COURSE_API}/${courseId}/ai/chapter`, tenantId, "POST", {
+        subject: plan.subject, chapterTitle: selectedPlanChapter.title, chapterDescription: selectedPlanChapter.description,
+        chapterSequence: selectedPlanChapter.sequence, courseContext: JSON.stringify(plan), sourceMode,
+        sourceText: `Previously completed lessons (do not repeat): ${priorTitles}\n\nProgress summary:\n${summary}\n\nTeacher source:\n${sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || plan.subject}`,
+        targetAudience: audience, teachingLanguage: language, model, generationInstructions: continuationInstructions,
+      }, controller.signal);
+      setGenerated(current => current ? ({
+        ...current,
+        lessons: [...current.lessons, ...result.chapter.lessons.map((lesson, index) => ({
+          ...lesson, sequence: current.lessons.length + index + 1,
+        }))],
+      }) : result.chapter);
+      setReview(null);
+      setNotice("Continuation added to the chapter draft. Review the combined content before saving.");
+    } catch (cause) {
+      setError(cause instanceof DOMException && cause.name === "AbortError" ? "Continuation stopped by teacher." : cause instanceof Error ? cause.message : "Could not continue the chapter.");
+    } finally { if (activeController.current === controller) activeController.current = null; setBusy(false); setStage(""); }
+  }
+
   async function reviewChapter() {
     if (!generated) return;
     const controller = new AbortController(); activeController.current = controller;
@@ -601,7 +638,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         </article>)}
       </div>
       {stage.startsWith("Quality Reviewer") && <div className="ts-ai-progress-panel ts-ai-review-progress" role="status" aria-live="polite"><strong>{stage}</strong><span className="ts-ai-progress-track"><span /></span></div>}
-      <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={() => void reviewChapter()} disabled={busy}>{busy && stage.startsWith("Quality Reviewer") ? "Reviewing…" : "Run quality review"}</button><button type="button" className="ts-primary" onClick={() => void saveChapter()} disabled={busy}>Save drafts to course</button></div>
+      <div className="ts-ai-actions">{generated.lessons.some(lesson => /CONTINUATION SUMMARY/i.test(lesson.content)) && <button type="button" className="ts-secondary" onClick={() => void continueGeneratedChapter()} disabled={busy}>Continue from progress summary</button>}<button type="button" className="ts-secondary" onClick={() => void reviewChapter()} disabled={busy}>{busy && stage.startsWith("Quality Reviewer") ? "Reviewing…" : "Run quality review"}</button><button type="button" className="ts-primary" onClick={() => void saveChapter()} disabled={busy}>Save drafts to course</button></div>
     </div>}
 
     {review && <div className="ts-ai-review"><p className="ts-kicker">4. QUALITY REVIEW</p><h4>Reviewer Agent feedback</h4><p>{review.overallAssessment}</p><span className={review.readyForTeacherApproval ? "ts-ai-review-ready" : "ts-ai-review-check"}>{review.readyForTeacherApproval ? "No blocking issues identified" : "Review the findings before approval"}</span>
