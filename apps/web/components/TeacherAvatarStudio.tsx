@@ -476,7 +476,7 @@ export default function TeacherAvatarStudio({
                     <label><input type="checkbox" checked={selectedLessonIds.includes(lesson.id)} onChange={() => toggleLesson(lesson.id)}/>
                       <span><b>{lesson.title}</b><small>{lesson.description || "Published lesson"} · {lesson.durationMinutes ?? 10} min</small></span>
                     </label>
-                    <button type="button" onClick={() => setSelectedLessonId(lesson.id)}>Preview</button>
+                    <button type="button" onClick={() => { setSelectedLessonId(lesson.id); setTeachingPlan(null); }}>Preview</button>
                   </div>)}
                 </div>;
               })}
