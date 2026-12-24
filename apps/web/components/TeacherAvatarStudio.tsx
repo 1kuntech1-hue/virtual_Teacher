@@ -129,24 +129,30 @@ export default function TeacherAvatarStudio({
   }, [load]);
 
   useEffect(() => {
-    if (!file) { setPreviewUrl(""); return; }
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
+    let active = true;
+    let url = "";
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (file) { url = URL.createObjectURL(file); setPreviewUrl(url); }
+      else setPreviewUrl("");
+    });
+    return () => { active = false; if (url) URL.revokeObjectURL(url); };
   }, [file]);
 
   useEffect(() => {
-    if (!selectedCourseId || !tenantId) {
-      setCourseChapters([]);
-      setCourseLessons([]);
-      setSelectedLessonIds([]);
-      setSelectedLessonId("");
-      return;
-    }
     let active = true;
-    setCourseLoading(true);
-    setError("");
-    async function loadPublishedCourse() {
+    void Promise.resolve().then(async () => {
+      if (!active) return;
+      if (!selectedCourseId || !tenantId) {
+        setCourseChapters([]);
+        setCourseLessons([]);
+        setSelectedLessonIds([]);
+        setSelectedLessonId("");
+        setCourseLoading(false);
+        return;
+      }
+      setCourseLoading(true);
+      setError("");
       try {
         const chapters = await request<CourseChapter[]>(COURSE_BASE + "/" + selectedCourseId + "/content/chapters", "GET", undefined, tenantId);
         const ordered = chapters.sort((a, b) => a.sequence - b.sequence);
@@ -163,8 +169,7 @@ export default function TeacherAvatarStudio({
       } finally {
         if (active) setCourseLoading(false);
       }
-    }
-    void loadPublishedCourse();
+    });
     return () => { active = false; };
   }, [selectedCourseId, tenantId]);
 
@@ -354,11 +359,12 @@ export default function TeacherAvatarStudio({
                 const lessons = courseLessons.filter(lesson => lesson.chapterId === chapter.id);
                 if (!lessons.length) return null;
                 return <div className="ts-avatar-course-chapter" key={chapter.id}><strong>Chapter {chapter.sequence} · {chapter.title}</strong>
-                  {lessons.map(lesson => <label className={selectedLessonIds.includes(lesson.id) ? "selected" : ""} key={lesson.id}>
-                    <input type="checkbox" checked={selectedLessonIds.includes(lesson.id)} onChange={() => toggleLesson(lesson.id)}/>
-                    <span><b>{lesson.title}</b><small>{lesson.description || "Published lesson"} · {lesson.durationMinutes ?? 10} min</small></span>
-                    <button type="button" onClick={event => { event.preventDefault(); setSelectedLessonId(lesson.id); }}>Preview</button>
-                  </label>)}
+                  {lessons.map(lesson => <div className={selectedLessonIds.includes(lesson.id) ? "ts-avatar-course-lesson-row selected" : "ts-avatar-course-lesson-row"} key={lesson.id}>
+                    <label><input type="checkbox" checked={selectedLessonIds.includes(lesson.id)} onChange={() => toggleLesson(lesson.id)}/>
+                      <span><b>{lesson.title}</b><small>{lesson.description || "Published lesson"} · {lesson.durationMinutes ?? 10} min</small></span>
+                    </label>
+                    <button type="button" onClick={() => setSelectedLessonId(lesson.id)}>Preview</button>
+                  </div>)}
                 </div>;
               })}
             </div> : <p className="ts-avatar-empty">This course has no published lessons yet. Publish lessons from Course Builder first.</p>}
