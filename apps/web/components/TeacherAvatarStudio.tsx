@@ -543,7 +543,7 @@ export default function TeacherAvatarStudio({
                     <div className="ts-avatar-board-tabs">{currentTeachingSegment.boardActions.map((action, index) => <button type="button" key={index} className={index === activeBoardActionIndex ? "active" : ""} onClick={() => setActiveBoardActionIndex(index)}>{action.title || action.action.replaceAll("_", " ")}</button>)}</div>
                     <div className="ts-avatar-board-canvas">
                       {currentBoardAction?.action === "draw_diagram" ? <div className="ts-avatar-board-diagram">
-                        {boardDiagramNodes.length > 1 ? boardDiagramNodes.map((node, index) => <div className="ts-avatar-board-diagram-step" key={index}><span>{node.replace(/^\\w+\\[(.*)\\]$/, "$1")}</span>{index < boardDiagramNodes.length - 1 && <b>→</b>}</div>) : <pre>{currentBoardAction.content}</pre>}
+                        {boardDiagramNodes.length > 1 ? boardDiagramNodes.map((node, index) => <div className="ts-avatar-board-diagram-step" key={index}><span>{node</span>{index < boardDiagramNodes.length - 1 && <b>→</b>}</div>) : <pre>{currentBoardAction.content}</pre>}
                       </div> : currentBoardAction?.action === "show_code" ? <pre className="code">{currentBoardAction.content}</pre> :
                       currentBoardAction?.action === "show_formula" ? <div className="formula">{currentBoardAction.content}</div> :
                       currentBoardAction?.action === "show_image" ? <div className="visual-brief"><b>Visual to create</b><p>{currentBoardAction.visualBrief || currentBoardAction.content}</p><small>No image is claimed to have been generated yet.</small></div> :
