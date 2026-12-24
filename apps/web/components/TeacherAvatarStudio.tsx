@@ -435,7 +435,7 @@ export default function TeacherAvatarStudio({
       if (!submitted?.jobId) throw new Error("Avatar worker did not return a render job ID.");
       setNotice("Avatar job submitted to Colab. Rendering can take several minutes; keep the Colab session running.");
       let job: { status: string; error?: string; render_seconds?: number } | null = null;
-      for (let attempt = 0; attempt < 720; attempt++) {
+      for (let attempt = 0; attempt < 1440; attempt++) {
         await new Promise(resolve => window.setTimeout(resolve, 5000));
         const statusResponse = await fetch(AI_API + "/api/v1/avatar/jobs/" + encodeURIComponent(submitted.jobId), { cache: "no-store" });
         const statusData = await statusResponse.json().catch(() => null);
