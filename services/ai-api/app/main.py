@@ -1,3 +1,5 @@
+import httpx
+
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,7 +22,6 @@ from app.schemas import (
     TeachingPlanResponse,
 )
 from app.services import ChatService, ModelUnavailableError
-import httpx
 
 settings = get_settings()
 app = FastAPI(title="Virtual Teacher AI API", version="0.3.0")
