@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import TeacherAvatarStudio from "@/components/TeacherAvatarStudio";
 import CourseGenerationStudio from "@/components/CourseGenerationStudio";
 
@@ -40,6 +40,65 @@ async function api<T>(path: string, tenantId?: string, method = "GET", body?: un
     throw new Error(data?.error || data?.detail || validation || data?.title || `Request failed (${response.status})`);
   }
   return data as T;
+}
+
+
+function splitDocumentContent(content: string, limit = 1800): string[] {
+  const blocks = content.replace(/\r\n/g, "\n").split(/\n{2,}/).map(value => value.trim()).filter(Boolean);
+  const pages: string[] = [];
+  let current = "";
+  for (const block of blocks) {
+    if (current && current.length + block.length + 2 > limit) { pages.push(current); current = ""; }
+    if (block.length > limit) {
+      const sentences = block.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [block];
+      for (const sentence of sentences) {
+        if (current && current.length + sentence.length + 1 > limit) { pages.push(current); current = ""; }
+        current += (current ? " " : "") + sentence.trim();
+      }
+    } else current += (current ? "\n\n" : "") + block;
+  }
+  if (current) pages.push(current);
+  return pages.length ? pages : [""];
+}
+
+function renderDocumentInline(line: string, key: string): ReactNode {
+  const normalized = line.replace(/\\(?=\*\*)/g, "");
+  return normalized.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\x60[^\x60]+\x60)/g).map((part, index) => {
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={key + index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*")) return <em key={key + index}>{part.slice(1, -1)}</em>;
+    if (part.startsWith("\x60") && part.endsWith("\x60")) return <code key={key + index}>{part.slice(1, -1)}</code>;
+    return part;
+  });
+}
+
+function LessonMarkdown({ content }: { content: string }) {
+  const nodes: ReactNode[] = [];
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  let paragraph: string[] = [];
+  let list: string[] = [];
+  let code: string[] = [];
+  let inCode = false;
+  const flushParagraph = () => { if (paragraph.length) { nodes.push(<p key={"p" + nodes.length}>{renderDocumentInline(paragraph.join(" "), "p" + nodes.length)}</p>); paragraph = []; } };
+  const flushList = () => { if (list.length) { nodes.push(<ul key={"ul" + nodes.length}>{list.map((item, i) => <li key={i}>{renderDocumentInline(item, "li" + i)}</li>)}</ul>); list = []; } };
+  lines.forEach((raw, index) => {
+    const line = inCode ? raw : raw.replace(/^\\(?=#{1,4}\s)/, "").replace(/\\(?=\*\*)/g, "");
+    if (line.trim().startsWith("```")) {
+      flushParagraph(); flushList();
+      if (inCode) { nodes.push(<pre key={"code" + index}><code>{code.join("\n")}</code></pre>); code = []; }
+      inCode = !inCode; return;
+    }
+    if (inCode) { code.push(line); return; }
+    const heading = line.match(/^(#{1,4})\s+(.+)$/);
+    const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+    const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+    if (heading) { flushParagraph(); flushList(); const Tag = (heading[1].length === 1 ? "h3" : heading[1].length === 2 ? "h4" : "h5") as "h3" | "h4" | "h5"; nodes.push(<Tag key={"h" + index}>{renderDocumentInline(heading[2], "h" + index)}</Tag>); }
+    else if (bullet || numbered) { flushParagraph(); list.push((bullet ?? numbered)![1]); }
+    else if (!line.trim()) { flushParagraph(); flushList(); }
+    else { flushList(); paragraph.push(line.trim()); }
+  });
+  if (inCode) nodes.push(<pre key="code-end"><code>{code.join("\n")}</code></pre>);
+  flushParagraph(); flushList();
+  return <div className="ts-a4-lesson-content ts-ai-markdown">{nodes}</div>;
 }
 
 export default function TeacherDashboard() {
@@ -288,6 +347,21 @@ export default function TeacherDashboard() {
     finally { router.push("/teacher/login"); }
   }
 
+  const courseBookPages = selectedCourse ? [
+    { kind: "cover" as const },
+    ...(savedCoursePlan?.plan?.chapters ?? []).map(chapter => ({ kind: "index" as const, chapter })),
+    ...[
+      ...(savedCoursePlan?.outlineText?.trim() ? [{ title: "Course outline / syllabus", content: savedCoursePlan.outlineText }] : []),
+      ...(savedCoursePlan?.sourceText?.trim() ? [{ title: "Teacher notes / brief", content: savedCoursePlan.sourceText }] : []),
+    ].flatMap(source => splitDocumentContent(source.content).map((content, partIndex, parts) => ({ kind: "source" as const, title: source.title, content, partIndex, partCount: parts.length }))),
+    ...chapters.flatMap(chapter => (readerLessons[chapter.id] ?? []).flatMap((lesson, lessonIndex) =>
+      splitDocumentContent(lesson.content || "Lesson content has not been added yet.").map((content, partIndex, parts) => ({
+        kind: "lesson" as const, chapter, lesson, lessonIndex, content, partIndex, partCount: parts.length,
+      }))
+    )),
+  ] : [];
+  const courseBookPageCount = courseBookPages.length;
+
   const courseDocument = selectedCourse ? (
     <section className="ts-course-reader ts-course-document">
       <div className="ts-course-reader-toolbar">
@@ -299,16 +373,21 @@ export default function TeacherDashboard() {
           {selectedCourse.canManage && <button type="button" className="ts-danger-button" disabled={busy} onClick={() => void deleteCourse(selectedCourse)}>Delete course</button>}
         </div>
       </div>
-      <article className="ts-a4-page">
-        <header className="ts-a4-title"><p>VIRTUAL TEACHER · COURSE MATERIAL</p><h1>{savedCoursePlan?.plan?.courseTitle || selectedCourse.title}</h1><p>{selectedCourse.description || savedCoursePlan?.plan?.overview || "Course study material"}</p></header>
-        {savedCoursePlan?.plan?.overview && <section className="ts-a4-section"><h2>Course overview</h2><p>{savedCoursePlan.plan.overview}</p></section>}
-        {savedCoursePlan?.plan?.learningOutcomes?.length ? <section className="ts-a4-section"><h2>Learning outcomes</h2><ul>{savedCoursePlan.plan.learningOutcomes.map((item, i) => <li key={i}>{item}</li>)}</ul></section> : null}
-        {savedCoursePlan?.plan?.chapters?.length ? <section className="ts-a4-section"><h2>{savedCoursePlan.plan.indexTitle || "Course index"}</h2>{savedCoursePlan.plan.chapters.map(chapter => <article className="ts-a4-index-item" key={chapter.sequence}><h3>{chapter.sequence}. {chapter.title}</h3>{chapter.description && <p>{chapter.description}</p>}{chapter.learningObjectives?.length ? <ul>{chapter.learningObjectives.map((objective, i) => <li key={i}>{objective}</li>)}</ul> : null}{chapter.sections?.length ? <ol className="ts-a4-subsection-list">{chapter.sections.map(section => <li key={section.sequence}><strong>{chapter.sequence}.{section.sequence} {section.title}</strong>{section.description && <p>{section.description}</p>}{section.learningObjectives?.length ? <ul>{section.learningObjectives.map((objective, i) => <li key={i}>{objective}</li>)}</ul> : null}</li>)}</ol> : null}</article>)}</section> : null}
-        {(savedCoursePlan?.subject?.trim() || savedCoursePlan?.sourceText?.trim() || savedCoursePlan?.outlineText?.trim()) && <section className="ts-a4-section"><h2>Source material</h2>{savedCoursePlan.subject?.trim() && <p><strong>Subject / topic:</strong> {savedCoursePlan.subject}</p>}{savedCoursePlan.outlineText?.trim() && <><h3>Course outline / syllabus</h3><pre>{savedCoursePlan.outlineText}</pre></>}{savedCoursePlan.sourceText?.trim() && <><h3>Teacher notes / brief</h3><pre>{savedCoursePlan.sourceText}</pre></>}</section>}
-        {chapters.length ? <section className="ts-a4-section"><h2>Chapter content</h2>{chapters.map(chapter => <article className="ts-a4-chapter" key={chapter.id}><h3>Chapter {chapter.sequence}: {chapter.title}</h3>{chapter.description && <p>{chapter.description}</p>}{(readerLessons[chapter.id] || []).map(lesson => <section className="ts-a4-lesson" key={lesson.id}><h4>{lesson.title}</h4>{lesson.description && <p>{lesson.description}</p>}<div>{lesson.content || "Lesson content has not been added yet."}</div><small>{lesson.durationMinutes || 10} min · {lesson.isPublished ? "Published" : "Draft"}</small></section>)}</article>)}</section> : null}
-        {!savedCoursePlan?.plan && !savedCoursePlan?.subject && !savedCoursePlan?.sourceText && !savedCoursePlan?.outlineText && !chapters.length && <p className="ts-reader-empty">This course does not have a saved AI index, source material or lesson content yet. Use Course builder to add material, then select Save course index.</p>}
-        {savedCoursePlan?.plan && !savedCoursePlan.plan.chapters?.length && <p className="ts-reader-empty">The saved AI document was loaded, but its course index contains no chapters. Open Edit saved index & notes to review it.</p>}
-      </article>
+      <div className="ts-a4-book">
+        {courseBookPages.map((page, pageIndex) => <article className="ts-a4-page ts-a4-book-sheet" key={page.kind + "-" + pageIndex}>
+          {page.kind === "cover" && <>
+            <header className="ts-a4-title"><p>VIRTUAL TEACHER · COURSE MATERIAL</p><h1>${savedCoursePlan?.plan?.courseTitle || selectedCourse.title}</h1><p>${selectedCourse.description || savedCoursePlan?.plan?.overview || "Course study material"}</p></header>
+            {savedCoursePlan?.plan?.overview && <section className="ts-a4-section"><h2>Course overview</h2><p>${savedCoursePlan.plan.overview}</p></section>}
+            {savedCoursePlan?.plan?.learningOutcomes?.length ? <section className="ts-a4-section"><h2>Learning outcomes</h2><ul>{savedCoursePlan.plan.learningOutcomes.map((item, i) => <li key={i}>${item}</li>)}</ul></section> : null}
+            {!savedCoursePlan?.plan && !chapters.length && <p className="ts-reader-empty">This course does not have a saved AI index or lesson content yet. Use Course builder to add material.</p>}
+          </>}
+          {page.kind === "index" && <section className="ts-a4-section"><p className="ts-kicker">COURSE INDEX</p><h2>Chapter ${page.chapter.sequence}: ${page.chapter.title}</h2>{page.chapter.description && <p>${page.chapter.description}</p>}{page.chapter.learningObjectives?.length ? <><h3>Learning objectives</h3><ul>{page.chapter.learningObjectives.map((objective, i) => <li key={i}>${objective}</li>)}</ul></> : null}{page.chapter.sections?.length ? <ol className="ts-a4-subsection-list">{page.chapter.sections.map(section => <li key={section.sequence}><strong>${page.chapter.sequence}.${section.sequence} ${section.title}</strong>{section.description && <p>${section.description}</p>}{section.learningObjectives?.length ? <ul>{section.learningObjectives.map((objective, i) => <li key={i}>${objective}</li>)}</ul> : null}</li>)}</ol> : null}</section>}
+          {page.kind === "source" && <section className="ts-a4-section"><p className="ts-kicker">TEACHER MATERIAL</p><h2>${page.title}{page.partCount > 1 ? " · continued" : ""}</h2><pre>${page.content}</pre></section>}
+          {page.kind === "lesson" && <section className="ts-a4-section"><p className="ts-kicker">CHAPTER ${page.chapter.sequence} · LESSON MATERIAL</p>{page.partIndex === 0 && <><h2>${page.chapter.title}</h2><h3>${page.lessonIndex + 1}. ${page.lesson.title}</h3>{page.lesson.description && <p>${page.lesson.description}</p>}</>}{page.partCount > 1 && page.partIndex > 0 && <h3>${page.lesson.title} · continued</h3>}<LessonMarkdown content={page.content}/>{page.partIndex === page.partCount - 1 && <small>${page.lesson.durationMinutes || 10} min · ${page.lesson.isPublished ? "Published" : "Draft"}</small>}</section>}
+          <small className="ts-a4-page-number">Page ${pageIndex + 1} of ${courseBookPageCount}</small>
+        </article>)}
+      </div>
+      <div className="ts-a4-page-count" aria-live="polite">A4 course document · ${courseBookPageCount} pages</div>
       <div className="ts-document-footer"><button type="button" className="ts-secondary" onClick={() => window.print()}>Print / Save as PDF</button><small>Document preview · A4 page layout</small></div>
     </section>
   ) : null;
