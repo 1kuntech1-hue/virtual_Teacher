@@ -1,7 +1,6 @@
 from typing import Annotated
 
 import httpx
-
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
