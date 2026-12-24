@@ -1,4 +1,5 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
@@ -19,6 +20,7 @@ from app.schemas import (
     TeachingPlanResponse,
 )
 from app.services import ChatService, ModelUnavailableError
+import httpx
 
 settings = get_settings()
 app = FastAPI(title="Virtual Teacher AI API", version="0.3.0")
@@ -139,3 +141,55 @@ async def course_outline(request: CourseOutlineRequest) -> CourseOutlineResponse
         return await chat_service.generate_course_outline(request)
     except ModelUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/avatar/render", tags=["virtual-teacher"])
+async def render_avatar_video(
+    image: UploadFile = File(...),
+    audio: UploadFile = File(...),
+    prompt: str = Form(default="A professional teacher giving a natural, expressive lesson. Maintain identity, make eye contact, use natural facial expressions, subtle head movement and purposeful explanatory hand and upper-body gestures."),
+    resolution: str = Form(default="480p"),
+    use_int8: bool = Form(default=True),
+):
+    if not settings.avatar_worker_base_url or not settings.avatar_worker_token:
+        raise HTTPException(status_code=503, detail="Avatar rendering worker is not configured. Start the LongCat Colab worker and configure AVATAR_WORKER_BASE_URL and AVATAR_WORKER_TOKEN.")
+    if resolution not in ("480p", "720p"):
+        raise HTTPException(status_code=422, detail="Resolution must be 480p or 720p.")
+    image_bytes = await image.read()
+    audio_bytes = await audio.read()
+    if not image_bytes or len(image_bytes) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Teacher image must be non-empty and no larger than 20 MB.")
+    if not audio_bytes or len(audio_bytes) > 100 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Speech audio must be non-empty and no larger than 100 MB.")
+    files = {
+        "image": (image.filename or "teacher.png", image_bytes, image.content_type or "image/png"),
+        "audio": (audio.filename or "speech.wav", audio_bytes, audio.content_type or "audio/wav"),
+    }
+    data = {"prompt": prompt, "resolution": resolution, "use_int8": str(use_int8).lower()}
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(7200.0, connect=30.0)) as client:
+            response = await client.post(
+                settings.avatar_worker_base_url.rstrip("/") + "/v1/render",
+                headers={"Authorization": f"Bearer {settings.avatar_worker_token}"},
+                files=files,
+                data=data,
+            )
+        if response.status_code >= 400:
+            try:
+                detail = response.json().get("detail", "Avatar worker failed.")
+            except ValueError:
+                detail = "Avatar worker failed (HTTP " + str(response.status_code) + ")."
+            raise HTTPException(status_code=response.status_code, detail=detail)
+        return Response(
+            content=response.content,
+            media_type="video/mp4",
+            headers={
+                "Content-Disposition": response.headers.get("content-disposition", 'attachment; filename="virtual-teacher.mp4"'),
+                "X-Avatar-Engine": response.headers.get("x-avatar-engine", "longcat-avatar-1.6"),
+                "X-Render-Seconds": response.headers.get("x-render-seconds", ""),
+            },
+        )
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="Avatar rendering timed out. Check that the Colab worker is still running.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach the Colab avatar worker. Check its tunnel URL and runtime.") from exc
