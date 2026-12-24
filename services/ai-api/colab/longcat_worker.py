@@ -9,7 +9,7 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -52,9 +52,9 @@ async def render_avatar(
     image: UploadFile = File(...),
     audio: UploadFile = File(...),
     authorization: str | None = Header(default=None),
-    prompt: str = "A professional teacher giving a natural, expressive lesson. Maintain the person's identity, make eye contact with the learner, use natural facial expressions, subtle head movement and purposeful explanatory hand and upper-body gestures. Avoid repetitive or exaggerated motion.",
-    resolution: str = "480p",
-    use_int8: bool = True,
+    prompt: str = Form(default="A professional teacher giving a natural, expressive lesson. Maintain the person's identity, make eye contact with the learner, use natural facial expressions, subtle head movement and purposeful explanatory hand and upper-body gestures. Avoid repetitive or exaggerated motion."),
+    resolution: str = Form(default="480p"),
+    use_int8: bool = Form(default=True),
 ):
     check_token(authorization)
     if not TOKEN:
