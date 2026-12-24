@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 
 type AvatarProfile = {
@@ -37,9 +37,22 @@ type AvatarState = {
   jobs: AvatarJob[];
   consentVersion: string;
 };
+type PublishedCourse = { id: string; title: string; description: string; status: string };
+type CourseChapter = { id: string; title: string; description: string; sequence: number };
+type CourseLesson = {
+  id: string;
+  chapterId: string;
+  title: string;
+  description: string;
+  content: string;
+  durationMinutes: number | null;
+  isPublished: boolean;
+  sequence: number;
+};
 
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
 const BASE = "/api/v1/teacher/avatar";
+const COURSE_BASE = "/api/v1/tenant/teacher/courses";
 const CONSENT_COPY = "I confirm that I own this photo/video or have permission to use it. I explicitly consent to Virtual Teacher storing this media in private application storage and using it to create a synthetic teaching avatar and lesson videos after an avatar-generation provider is configured. I understand that I can revoke this consent and delete my uploaded media.";
 
 async function securityToken(): Promise<string> {
@@ -49,8 +62,9 @@ async function securityToken(): Promise<string> {
   return data.requestToken as string;
 }
 
-async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+async function request<T>(path: string, method = "GET", body?: unknown, tenantId?: string): Promise<T> {
   const headers = new Headers();
+  if (tenantId) headers.set("X-Tenant-Id", tenantId);
   if (body !== undefined) headers.set("Content-Type", "application/json");
   if (method !== "GET" && method !== "HEAD") headers.set("X-CSRF-TOKEN", await securityToken());
   const response = await fetch(API + path, {
@@ -60,23 +74,38 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
   const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     const validation = data?.errors ? Object.values(data.errors).flat().join(" ") : "";
-    throw new Error(data?.error || data?.detail || validation || data?.title || `Request failed (${response.status})`);
+    throw new Error(data?.error || data?.detail || validation || data?.title || "Request failed (" + response.status + ")");
   }
   return data as T;
 }
 
 function formatSize(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-export default function TeacherAvatarStudio({ defaultName }: { defaultName: string }) {
+export default function TeacherAvatarStudio({
+  defaultName,
+  tenantId,
+  publishedCourses
+}: {
+  defaultName: string;
+  tenantId: string;
+  publishedCourses: PublishedCourse[];
+}) {
   const [state, setState] = useState<AvatarState | null>(null);
   const [displayName, setDisplayName] = useState(defaultName);
   const [language, setLanguage] = useState("English");
   const [mediaType, setMediaType] = useState<"photo" | "video">("photo");
   const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState("");
   const [consentChecked, setConsentChecked] = useState(false);
+  const [selectedCourseId, setSelectedCourseId] = useState("");
+  const [courseChapters, setCourseChapters] = useState<CourseChapter[]>([]);
+  const [courseLessons, setCourseLessons] = useState<CourseLesson[]>([]);
+  const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([]);
+  const [selectedLessonId, setSelectedLessonId] = useState("");
+  const [courseLoading, setCourseLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -92,10 +121,64 @@ export default function TeacherAvatarStudio({ defaultName }: { defaultName: stri
   }, []);
 
   useEffect(() => {
+    let active = true;
     void Promise.resolve().then(() => load())
-      .catch(e => setError(e instanceof Error ? e.message : "Could not load avatar profile."))
-      .finally(() => setLoading(false));
+      .catch(e => { if (active) setError(e instanceof Error ? e.message : "Could not load avatar profile."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [load]);
+
+  useEffect(() => {
+    if (!file) { setPreviewUrl(""); return; }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  useEffect(() => {
+    if (!selectedCourseId || !tenantId) {
+      setCourseChapters([]);
+      setCourseLessons([]);
+      setSelectedLessonIds([]);
+      setSelectedLessonId("");
+      return;
+    }
+    let active = true;
+    setCourseLoading(true);
+    setError("");
+    async function loadPublishedCourse() {
+      try {
+        const chapters = await request<CourseChapter[]>(COURSE_BASE + "/" + selectedCourseId + "/content/chapters", "GET", undefined, tenantId);
+        const ordered = chapters.sort((a, b) => a.sequence - b.sequence);
+        const lessonGroups = await Promise.all(ordered.map(chapter =>
+          request<CourseLesson[]>(COURSE_BASE + "/" + selectedCourseId + "/content/chapters/" + chapter.id + "/lessons", "GET", undefined, tenantId)
+        ));
+        if (!active) return;
+        setCourseChapters(ordered);
+        setCourseLessons(lessonGroups.flat().filter(lesson => lesson.isPublished).sort((a, b) => a.sequence - b.sequence));
+        setSelectedLessonIds([]);
+        setSelectedLessonId("");
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load published course lessons.");
+      } finally {
+        if (active) setCourseLoading(false);
+      }
+    }
+    void loadPublishedCourse();
+    return () => { active = false; };
+  }, [selectedCourseId, tenantId]);
+
+  const selectedCourse = useMemo(
+    () => publishedCourses.find(course => course.id === selectedCourseId) ?? null,
+    [publishedCourses, selectedCourseId]
+  );
+  const selectedLesson = useMemo(
+    () => courseLessons.find(lesson => lesson.id === selectedLessonId) ?? null,
+    [courseLessons, selectedLessonId]
+  );
+  const consentActive = state?.profile?.consentActive === true;
+  const photoCount = state?.media.filter(item => item.mediaType === "photo").length ?? 0;
+  const videoCount = state?.media.filter(item => item.mediaType === "video").length ?? 0;
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -103,7 +186,7 @@ export default function TeacherAvatarStudio({ defaultName }: { defaultName: stri
     try {
       await request(BASE + "/profile", "PUT", { displayName, teachingLanguage: language });
       await load();
-      setNotice("Teacher avatar profile saved.");
+      setNotice("Teacher identity saved.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save profile."); }
     finally { setBusy(false); }
   }
@@ -114,7 +197,7 @@ export default function TeacherAvatarStudio({ defaultName }: { defaultName: stri
       await request(BASE + "/consent", "POST", { consentGiven: true });
       setConsentChecked(false);
       await load();
-      setNotice("Consent recorded. You can now upload your own approved photo/video.");
+      setNotice("Consent recorded. You can now upload approved source media.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not record consent."); }
     finally { setBusy(false); }
   }
@@ -146,12 +229,12 @@ export default function TeacherAvatarStudio({ defaultName }: { defaultName: stri
         cache: "no-store"
       });
       const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(data?.error || data?.detail || `Upload failed (${response.status})`);
+      if (!response.ok) throw new Error(data?.error || data?.detail || "Upload failed (" + response.status + ")");
       setFile(null);
       const input = document.getElementById("teacher-avatar-file") as HTMLInputElement | null;
       if (input) input.value = "";
       await load();
-      setNotice("Media uploaded to private application storage. It has not been processed into an avatar.");
+      setNotice("Source media uploaded to private application storage. It is ready for the avatar-provider integration.");
     } catch (e) { setError(e instanceof Error ? e.message : "Upload failed."); }
     finally { setBusy(false); }
   }
@@ -167,56 +250,154 @@ export default function TeacherAvatarStudio({ defaultName }: { defaultName: stri
     finally { setBusy(false); }
   }
 
-  if (loading) return <section className="ts-avatar-studio"><p>Loading your avatar setup…</p></section>;
+  function toggleLesson(id: string) {
+    setSelectedLessonIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
+    setSelectedLessonId(id);
+  }
 
-  const consentActive = state?.profile?.consentActive === true;
+  async function copySelectedScript() {
+    if (!selectedLesson) return;
+    try {
+      await navigator.clipboard.writeText(
+        selectedLesson.title + "\n\n" + selectedLesson.description + "\n\n" + selectedLesson.content
+      );
+      setNotice("Lesson script copied. It is taken directly from the published course.");
+    } catch {
+      setError("Clipboard access was blocked by your browser.");
+    }
+  }
+
+  if (loading) return <section className="ts-avatar-studio"><p>Loading your virtual teacher workspace…</p></section>;
+
   return <section className="ts-avatar-studio">
-    <div className="ts-avatar-intro">
-      <div className="ts-avatar-symbol">VT</div>
-      <div><span className="ts-status">PHASE 1 · PROFILE & SOURCE MEDIA</span><h3>Create your virtual teacher identity</h3><p>Set up your teaching identity, confirm that you have rights to use the likeness media, and upload source files to private application storage. Avatar model training and video rendering are the next integration stage.</p></div>
+    <div className="ts-avatar-hero">
+      <div className="ts-avatar-hero-copy">
+        <span className="ts-avatar-eyebrow">VIRTUAL TEACHER STUDIO</span>
+        <h3>Bring your teaching presence to life.</h3>
+        <p>Create your teacher identity, add an approved photo or video, then prepare real lesson scripts from your published courses for avatar-led teaching videos.</p>
+        <div className="ts-avatar-hero-meta"><span><i/> Private media storage</span><span>Photo + video source</span><span>Course-linked lessons</span></div>
+      </div>
+      <div className="ts-avatar-preview-card">
+        <div className="ts-avatar-preview-screen">
+          {previewUrl && mediaType === "video" ? <video src={previewUrl} controls playsInline/> :
+            previewUrl && mediaType === "photo" ? <div className="ts-avatar-image-preview" style={{ backgroundImage: "url(" + previewUrl + ")" }}/> :
+            <div className="ts-avatar-preview-placeholder"><span>VT</span><small>YOUR TEACHING AVATAR</small></div>}
+        </div>
+        <div className="ts-avatar-preview-caption"><span className="ts-avatar-live-dot"/><div><strong>{displayName || "Your teacher identity"}</strong><small>{language} · Teaching avatar</small></div></div>
+      </div>
     </div>
 
     {error && <p className="ts-alert error" role="alert">{error}</p>}
     {notice && <p className="ts-alert success" role="status">{notice}</p>}
 
-    <form className="ts-avatar-form" onSubmit={saveProfile}>
-      <div className="ts-avatar-section-title"><div><span>01</span><h4>Teacher profile</h4></div><small>Saved to your account</small></div>
-      <label>Avatar display name<input value={displayName} onChange={e => setDisplayName(e.target.value)} minLength={2} maxLength={120} required placeholder="Name shown to students"/></label>
-      <label>Teaching language<select value={language} onChange={e => setLanguage(e.target.value)}><option>English</option><option>Hindi</option><option>Hinglish</option><option>Other</option></select></label>
-      <button className="ts-primary" disabled={busy || displayName.trim().length < 2}>{busy ? "Saving…" : "Save teacher profile"}</button>
-    </form>
-
-    <div className="ts-avatar-consent">
-      <div className="ts-avatar-section-title"><div><span>02</span><h4>Likeness permission</h4></div><span className={consentActive ? "ts-status published" : "ts-status"}>{consentActive ? "CONSENT ACTIVE" : "CONSENT REQUIRED"}</span></div>
-      <p>{CONSENT_COPY}</p>
-      {consentActive ? <button className="ts-secondary" disabled={busy} onClick={() => void revokeConsent()}>Revoke consent</button> : <>
-        <label className="ts-consent-check"><input type="checkbox" checked={consentChecked} onChange={e => setConsentChecked(e.target.checked)}/><span>I have read and agree to the likeness-use consent above.</span></label>
-        <button className="ts-primary" disabled={busy || !consentChecked || !state?.profile} onClick={() => void grantConsent()}>{busy ? "Recording…" : "Give consent"}</button>
-        {!state?.profile && <small>Save your teacher profile before giving consent.</small>}
-      </>}
+    <div className="ts-avatar-progress">
+      <div className={state?.profile ? "complete" : "current"}><span>01</span><div><strong>Identity</strong><small>{state?.profile ? "Saved" : "Set up profile"}</small></div></div>
+      <div className={consentActive ? "complete" : ""}><span>02</span><div><strong>Permission</strong><small>{consentActive ? "Confirmed" : "Required"}</small></div></div>
+      <div className={(state?.media.length ?? 0) > 0 ? "complete" : ""}><span>03</span><div><strong>Source media</strong><small>{state?.media.length ? (state.media.length + " uploaded") : "Add photo or video"}</small></div></div>
+      <div className={selectedCourseId && selectedLessonIds.length ? "complete" : ""}><span>04</span><div><strong>Course lessons</strong><small>{selectedLessonIds.length ? selectedLessonIds.length + " selected" : "Choose published lessons"}</small></div></div>
     </div>
 
-    <form className="ts-avatar-upload" onSubmit={uploadMedia}>
-      <div className="ts-avatar-section-title"><div><span>03</span><h4>Upload source media</h4></div><small>{state?.media.length ?? 0} / 10 files</small></div>
-      <p>Upload only media you own or are authorised to use. Files are stored outside the public website folder and are not served as public URLs. Photo limit: 15 MB. Video limit: 100 MB.</p>
-      <div className="ts-upload-controls">
-        <label>Media type<select value={mediaType} onChange={e => { setMediaType(e.target.value as "photo" | "video"); setFile(null); }}><option value="photo">Photo</option><option value="video">Video</option></select></label>
-        <label className="ts-file-picker">Choose {mediaType}<input id="teacher-avatar-file" type="file" accept={mediaType === "photo" ? "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" : "video/mp4,video/webm,.mp4,.webm"} onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
+    <div className="ts-avatar-workspace">
+      <div className="ts-avatar-main-column">
+        <form className="ts-avatar-card ts-avatar-profile" onSubmit={saveProfile}>
+          <div className="ts-avatar-card-heading"><div><span>01 / IDENTITY</span><h4>Your teacher profile</h4><p>This name and language identify the virtual teacher students will learn from.</p></div><b>PROFILE</b></div>
+          <div className="ts-avatar-form-grid">
+            <label>Avatar display name<input value={displayName} onChange={e => setDisplayName(e.target.value)} minLength={2} maxLength={120} required placeholder="e.g. Professor Kundan"/></label>
+            <label>Teaching language<select value={language} onChange={e => setLanguage(e.target.value)}><option>English</option><option>Hindi</option><option>Hinglish</option><option>Other</option></select></label>
+          </div>
+          <button className="ts-primary" disabled={busy || displayName.trim().length < 2}>{busy ? "Saving…" : "Save teacher identity"}</button>
+        </form>
+
+        <section className="ts-avatar-card ts-avatar-source">
+          <div className="ts-avatar-card-heading"><div><span>02 / CREATE YOUR LOOK</span><h4>Choose your source</h4><p>Start with a clear photo for a talking portrait, or upload a video for a more natural motion reference.</p></div><b>{photoCount + videoCount} / 10</b></div>
+          <div className="ts-avatar-source-options">
+            <button type="button" className={mediaType === "photo" ? "selected" : ""} onClick={() => { setMediaType("photo"); setFile(null); }}>
+              <span className="ts-avatar-source-icon">▧</span><strong>Photo avatar</strong><small>One clear, front-facing image. Good lighting, visible face, no other people.</small><em>{photoCount} photos stored</em>
+            </button>
+            <button type="button" className={mediaType === "video" ? "selected" : ""} onClick={() => { setMediaType("video"); setFile(null); }}>
+              <span className="ts-avatar-source-icon">▶</span><strong>Video avatar</strong><small>Use a short, steady recording with clear speech, natural expressions and even lighting.</small><em>{videoCount} videos stored</em>
+            </button>
+          </div>
+          <div className="ts-avatar-capture-guide">
+            <strong>{mediaType === "photo" ? "Photo checklist" : "Video checklist"}</strong>
+            {mediaType === "photo" ?
+              <ul><li>Face the camera with your full face visible.</li><li>Use a clean background and soft, even light.</li><li>Upload only a likeness you own or are authorised to use.</li></ul> :
+              <ul><li>Record in a quiet, well-lit place with the camera at eye level.</li><li>Keep your face in frame and speak naturally without cuts.</li><li>Use your own recording; the provider may require a separate identity-consent recording.</li></ul>}
+          </div>
+          <form className="ts-avatar-upload-form" onSubmit={uploadMedia}>
+            <label className="ts-avatar-dropzone" htmlFor="teacher-avatar-file">
+              <span className="ts-avatar-upload-symbol">↑</span>
+              <strong>{file ? file.name : "Choose " + mediaType + " from your device"}</strong>
+              <small>{file ? formatSize(file.size) + " · Ready to upload" : "Browse your files · " + (mediaType === "photo" ? "JPG, PNG or WebP · max 15 MB" : "MP4 or WebM · max 100 MB")}</small>
+              <input id="teacher-avatar-file" type="file" accept={mediaType === "photo" ? "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" : "video/mp4,video/webm,.mp4,.webm"} onChange={e => setFile(e.target.files?.[0] ?? null)}/>
+            </label>
+            {file && <div className="ts-avatar-file-preview">{mediaType === "video" ? <video src={previewUrl} controls playsInline/> : <div className="ts-avatar-image-preview" style={{ backgroundImage: "url(" + previewUrl + ")" }}/>}<div><strong>{file.name}</strong><small>{formatSize(file.size)} · Preview before upload</small></div><button type="button" className="ts-text-button" onClick={() => setFile(null)}>Remove</button></div>}
+            <button className="ts-primary" disabled={busy || !file || !consentActive || (state?.media.length ?? 0) >= 10}>{busy ? "Uploading securely…" : "Upload " + mediaType}</button>
+            {!consentActive && <small className="ts-avatar-inline-hint">Confirm likeness permission below before uploading.</small>}
+          </form>
+        </section>
+
+        <section className="ts-avatar-card ts-avatar-course">
+          <div className="ts-avatar-card-heading"><div><span>03 / TEACH FROM YOUR COURSE</span><h4>Turn published lessons into teaching scripts</h4><p>Select a published course. Its actual published lesson content will be loaded here for video preparation.</p></div><b>COURSE LINK</b></div>
+          <label className="ts-avatar-course-select">Published course
+            <select value={selectedCourseId} onChange={e => setSelectedCourseId(e.target.value)}>
+              <option value="">Choose a published course…</option>
+              {publishedCourses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}
+            </select>
+          </label>
+          {!publishedCourses.length && <p className="ts-avatar-empty">No published courses are available yet. Publish a course in Course Builder to use its lessons here.</p>}
+          {courseLoading && <p className="ts-avatar-inline-hint">Loading published chapters and lessons…</p>}
+          {selectedCourse && !courseLoading && <>
+            <div className="ts-avatar-course-summary"><div><small>SELECTED COURSE</small><strong>{selectedCourse.title}</strong><span>{courseChapters.length} chapters · {courseLessons.length} published lessons available</span></div><span className="ts-status published">PUBLISHED</span></div>
+            {courseLessons.length ? <div className="ts-avatar-lesson-picker">
+              {courseChapters.map(chapter => {
+                const lessons = courseLessons.filter(lesson => lesson.chapterId === chapter.id);
+                if (!lessons.length) return null;
+                return <div className="ts-avatar-course-chapter" key={chapter.id}><strong>Chapter {chapter.sequence} · {chapter.title}</strong>
+                  {lessons.map(lesson => <label className={selectedLessonIds.includes(lesson.id) ? "selected" : ""} key={lesson.id}>
+                    <input type="checkbox" checked={selectedLessonIds.includes(lesson.id)} onChange={() => toggleLesson(lesson.id)}/>
+                    <span><b>{lesson.title}</b><small>{lesson.description || "Published lesson"} · {lesson.durationMinutes ?? 10} min</small></span>
+                    <button type="button" onClick={event => { event.preventDefault(); setSelectedLessonId(lesson.id); }}>Preview</button>
+                  </label>)}
+                </div>;
+              })}
+            </div> : <p className="ts-avatar-empty">This course has no published lessons yet. Publish lessons from Course Builder first.</p>}
+            {selectedLesson && <article className="ts-avatar-script-preview"><div><span>LESSON SCRIPT PREVIEW</span><button type="button" className="ts-text-button" onClick={() => void copySelectedScript()}>Copy script</button></div><h5>{selectedLesson.title}</h5><p>{selectedLesson.description}</p><pre>{selectedLesson.content || "No lesson content is available."}</pre></article>}
+            <div className="ts-avatar-video-action"><div><strong>{selectedLessonIds.length} lesson{selectedLessonIds.length === 1 ? "" : "s"} selected for video preparation</strong><small>Lesson text comes from the published course. Video rendering starts only after a real avatar provider is connected.</small></div><button type="button" disabled title="Avatar video provider is not configured yet">Generate teaching videos</button></div>
+          </>}
+        </section>
+
+        <section className="ts-avatar-card ts-avatar-assets">
+          <div className="ts-avatar-card-heading"><div><span>04 / YOUR LIBRARY</span><h4>Source media library</h4><p>Manage the private files uploaded for your teaching identity.</p></div><b>{state?.media.length ?? 0} FILES</b></div>
+          {state?.media.length ? <div className="ts-avatar-media-list">{state.media.map(item => <article key={item.id}><div className="ts-avatar-media-kind">{item.mediaType === "video" ? "▶" : "▧"}</div><div className="ts-avatar-media-info"><strong>{item.originalFileName}</strong><span>{item.mediaType.toUpperCase()} · {formatSize(item.sizeBytes)} · {new Date(item.uploadedAtUtc).toLocaleString()}</span><small>Private storage · {item.status}</small></div><button className="ts-secondary" disabled={busy} onClick={() => void deleteMedia(item.id)}>Delete</button></article>)}</div> : <p className="ts-avatar-empty">Your uploaded photos and videos will appear here.</p>}
+        </section>
       </div>
-      {file && <p className="ts-selected-file">{file.name} · {formatSize(file.size)}</p>}
-      <button className="ts-primary" disabled={busy || !file || !consentActive || (state?.media.length ?? 0) >= 10}>{busy ? "Uploading…" : "Upload source media"}</button>
-      {!consentActive && <small>Save your profile and give consent before uploading.</small>}
-    </form>
 
-    <div className="ts-avatar-assets">
-      <div className="ts-avatar-section-title"><div><span>04</span><h4>Your source media</h4></div></div>
-      {state?.media.length ? <div className="ts-avatar-media-list">{state.media.map(item => <article key={item.id}><div><strong>{item.originalFileName}</strong><span>{item.mediaType.toUpperCase()} · {formatSize(item.sizeBytes)} · {new Date(item.uploadedAtUtc).toLocaleString()}</span><small>Stored securely · not yet used to create an avatar</small></div><button className="ts-secondary" disabled={busy} onClick={() => void deleteMedia(item.id)}>Delete</button></article>)}</div> : <p className="ts-avatar-empty">No source media uploaded yet.</p>}
-    </div>
+      <aside className="ts-avatar-side-column">
+        <section className="ts-avatar-card ts-avatar-consent">
+          <div className="ts-avatar-card-heading"><div><span>PERMISSION & SAFETY</span><h4>Likeness permission</h4></div><span className={consentActive ? "ts-status published" : "ts-status"}>{consentActive ? "ACTIVE" : "REQUIRED"}</span></div>
+          <p>{CONSENT_COPY}</p>
+          {consentActive ? <button className="ts-secondary" disabled={busy} onClick={() => void revokeConsent()}>Revoke consent</button> : <>
+            <label className="ts-consent-check"><input type="checkbox" checked={consentChecked} onChange={e => setConsentChecked(e.target.checked)}/><span>I have read and agree to the likeness-use consent above.</span></label>
+            <button className="ts-primary" disabled={busy || !consentChecked || !state?.profile} onClick={() => void grantConsent()}>{busy ? "Recording…" : "Confirm permission"}</button>
+            {!state?.profile && <small>Save your teacher identity first.</small>}
+          </>}
+        </section>
 
-    <div className="ts-avatar-jobs">
-      <div className="ts-avatar-section-title"><div><span>05</span><h4>Avatar processing status</h4></div></div>
-      {state?.jobs.length ? state.jobs.map(job => <article key={job.id}><div><strong>{job.jobType}</strong><span>{job.status} · {job.provider}</span><p>{job.message}</p></div></article>) : <p className="ts-avatar-empty">No processing jobs yet. Uploading media will create a tracking record.</p>}
-      <p className="ts-avatar-provider-note">The avatar-generation engine is not connected yet. Uploading stores your source files and creates a status record only; it does not train a model, clone a face or generate a video.</p>
+        <section className="ts-avatar-card ts-avatar-status">
+          <div className="ts-avatar-card-heading"><div><span>PROCESSING</span><h4>Avatar status</h4></div></div>
+          <div className="ts-avatar-status-row"><span>Teacher profile</span><b>{state?.profile ? "Saved" : "Not set up"}</b></div>
+          <div className="ts-avatar-status-row"><span>Likeness permission</span><b>{consentActive ? "Active" : "Not active"}</b></div>
+          <div className="ts-avatar-status-row"><span>Source media</span><b>{state?.media.length ? "Uploaded" : "Waiting"}</b></div>
+          <div className="ts-avatar-status-row"><span>Avatar engine</span><b className="not-ready">Not connected</b></div>
+          {state?.jobs.length ? <div className="ts-avatar-job-list">{state.jobs.map(job => <article key={job.id}><strong>{job.jobType}</strong><span>{job.status} · {job.provider}</span><p>{job.message}</p></article>)}</div> : <p className="ts-avatar-provider-note">Your uploads and permissions are saved. No avatar model is being trained and no video is being rendered yet because a generation provider is not connected.</p>}
+        </section>
+
+        <section className="ts-avatar-card ts-avatar-next">
+          <span>WHAT HAPPENS NEXT</span>
+          <ol><li><b>Build your avatar</b><small>Connect a photo/video avatar provider and complete its required identity checks.</small></li><li><b>Prepare course scenes</b><small>Use selected published lesson content as the presenter script.</small></li><li><b>Review and publish</b><small>Preview each generated lesson video before attaching it to the student course.</small></li></ol>
+        </section>
+      </aside>
     </div>
   </section>;
 }
