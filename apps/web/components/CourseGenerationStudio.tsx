@@ -266,7 +266,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       setSubject(saved.subject ?? restored.subject ?? "");
       setIndexTitle(restored.indexTitle ?? `${courseTitle} — Course Index`);
       setGenerationInstructions(saved.generationInstructions ?? PROMPT_PRESETS[0].prompt);
-      setPromptPreset(saved.generationInstructions ? "custom" : "default");
+      setPromptPreset(PROMPT_PRESETS.find(item => item.prompt === saved.generationInstructions)?.id ?? (saved.generationInstructions ? "custom" : "default"));
       setSourceText(saved.sourceText ?? "");
       setOutlineText(saved.outlineText ?? "");
       setAudience(saved.audience ?? "Beginner learners");
