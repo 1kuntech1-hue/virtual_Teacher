@@ -1696,3 +1696,17 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 .teacher-studio[data-theme="dark"] .ts-avatar-engine-tags em{background:#233650;color:#c0d0e4}
 .teacher-studio[data-theme="dark"] .ts-avatar-engine-warning{background:#332a1b;color:#e5c48c}
 @media(max-width:560px){.ts-avatar-engine-heading{flex-direction:column}.ts-avatar-engine-option{flex-wrap:wrap}.ts-avatar-engine-kind{margin-left:25px}}
+
+
+/* First connected LongCat preview workflow. */
+.ts-avatar-render-controls{display:grid;gap:12px;padding:14px;border:1px solid #dce5f0;border-radius:10px;background:#fbfcfe}
+.ts-avatar-render-controls>label{display:grid;gap:6px;color:#536982;font-size:10px;font-weight:750}
+.ts-avatar-render-controls input[type=file]{width:100%;padding:9px;border:1px dashed #cbd7e5;border-radius:7px;background:#fff;color:#52657e;font-size:10px}
+.ts-avatar-render-controls label small,.ts-avatar-render-controls>small{color:#8795a8;font-size:9px;line-height:1.5}
+.ts-avatar-render-controls>button{justify-self:start}
+.ts-avatar-render-result{display:grid;gap:7px}
+.ts-avatar-render-result video{width:100%;max-height:520px;border-radius:9px;background:#0d1420}
+.ts-avatar-render-result small{color:#7d8da3;font-size:9px}
+.teacher-studio[data-theme="dark"] .ts-avatar-render-controls{background:#142035;border-color:#344761}
+.teacher-studio[data-theme="dark"] .ts-avatar-render-controls>label{color:#d2deed}
+.teacher-studio[data-theme="dark"] .ts-avatar-render-controls input[type=file]{background:#0f1929;border-color:#435a78;color:#c3d0e2}
