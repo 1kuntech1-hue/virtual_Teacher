@@ -433,7 +433,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         lessons: [
           ...current.lessons.map(lesson => ({
             ...lesson,
-            content: lesson.content.replace(/(?:^|\\n)\\s*(?:#{1,4}\\s*)?CONTINUATION SUMMARY[\\s\\S]*$/i, "").trim(),
+            content: lesson.content.replace(/(?:^|\n)\s*(?:#{1,4}\s*)?CONTINUATION SUMMARY[\s\S]*$/i, "").trim(),
           })),
           ...result.chapter.lessons.map((lesson, index) => ({
             ...lesson, sequence: current.lessons.length + index + 1,
