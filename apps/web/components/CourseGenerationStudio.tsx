@@ -430,9 +430,15 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       }, controller.signal);
       setGenerated(current => current ? ({
         ...current,
-        lessons: [...current.lessons, ...result.chapter.lessons.map((lesson, index) => ({
-          ...lesson, sequence: current.lessons.length + index + 1,
-        }))],
+        lessons: [
+          ...current.lessons.map(lesson => ({
+            ...lesson,
+            content: lesson.content.replace(/(?:^|\\n)\\s*(?:#{1,4}\\s*)?CONTINUATION SUMMARY[\\s\\S]*$/i, "").trim(),
+          })),
+          ...result.chapter.lessons.map((lesson, index) => ({
+            ...lesson, sequence: current.lessons.length + index + 1,
+          })),
+        ],
       }) : result.chapter);
       setReview(null);
       setNotice("Continuation added to the chapter draft. Review the combined content before saving.");
