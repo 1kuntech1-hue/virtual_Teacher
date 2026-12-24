@@ -241,3 +241,20 @@ def test_teaching_plan_requires_lesson_content() -> None:
         "model": "gemma3:4b",
     })
     assert response.status_code == 422
+
+
+def test_avatar_render_requires_configured_colab_worker(monkeypatch) -> None:
+    from app.main import settings
+
+    monkeypatch.setattr(settings, "avatar_worker_base_url", "")
+    monkeypatch.setattr(settings, "avatar_worker_token", "")
+    response = client.post(
+        "/api/v1/avatar/render",
+        files={
+            "image": ("teacher.png", b"fake-image", "image/png"),
+            "audio": ("speech.wav", b"fake-audio", "audio/wav"),
+        },
+        data={"resolution": "480p", "use_int8": "true"},
+    )
+    assert response.status_code == 503
+    assert "Colab worker" in response.json()["detail"]
