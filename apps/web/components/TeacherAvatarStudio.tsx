@@ -234,7 +234,7 @@ export default function TeacherAvatarStudio({
   const currentTeachingSegment = teachingPlan?.segments[activeTeachingSegment] ?? null;
   const currentBoardAction = currentTeachingSegment?.boardActions[activeBoardActionIndex] ?? currentTeachingSegment?.boardActions[0] ?? null;
   const boardDiagramNodes = currentBoardAction?.action === "draw_diagram"
-    ? currentBoardAction.content.split(/\s*(?:-->|->|→)\\s*/).map(value => value.trim()).filter(Boolean)
+    ? currentBoardAction.content.split(/\s*(?:-->|->|→)\s*/).map(value => value.trim()).filter(Boolean)
     : [];
   const consentActive = state?.profile?.consentActive === true;
   const photoCount = state?.media.filter(item => item.mediaType === "photo").length ?? 0;
