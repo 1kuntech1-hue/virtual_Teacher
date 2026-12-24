@@ -684,8 +684,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       (lesson.description ? lesson.description + "\n\n" : "") + lesson.content +
       "\n\n*Duration: " + lesson.durationMinutes + " minutes · Draft*"
     ).join("\n\n");
-    return splitBookContent(chapterContent, 3600).map((content, partIndex, parts) => ({
-      chapter, partIndex, partCount: parts.length, content,
+    return splitBookContent(chapterContent, 3600).map((content, partIndex) => ({
+      chapter, partIndex, content,
     }));
   });
   const totalBookPages = 1 + savedBookPages.length;
