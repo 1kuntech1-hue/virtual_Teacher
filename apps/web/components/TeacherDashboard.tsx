@@ -43,7 +43,7 @@ async function api<T>(path: string, tenantId?: string, method = "GET", body?: un
 }
 
 
-function splitBookContent(content: string, limit = 1800): string[] {
+function splitDocumentContent(content: string, limit = 1800): string[] {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   const blocks: string[] = [];
   let currentLines: string[] = [];
