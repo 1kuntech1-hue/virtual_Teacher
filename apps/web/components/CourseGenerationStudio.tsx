@@ -72,7 +72,7 @@ const PROMPT_PRESETS: { id: string; label: string; prompt: string }[] = [
   { id: "custom", label: "Custom teacher prompt", prompt: "Write your own teaching instructions here. Keep explanations accurate, clear, learner-centred and appropriate to the subject." },
 ];
 
-function splitBookContent(content: string, limit = 2600): string[] {
+function splitBookContent(content: string, limit = 1800): string[] {
   const blocks = content.replace(/\r\n/g, "\n").split(/\n{2,}/).map(part => part.trim()).filter(Boolean);
   const pages: string[] = [];
   let current = "";
@@ -108,25 +108,55 @@ function LessonMarkdown({ content }: { content: string }) {
   const nodes: ReactNode[] = [];
   let paragraph: string[] = [];
   let list: string[] = [];
+  let tableRows: string[][] = [];
   let code: string[] = [];
   let inCode = false;
   const flushParagraph = () => { if (paragraph.length) { nodes.push(<p key={"p" + nodes.length}>{renderInlineMarkdown(paragraph.join(" "), "p" + nodes.length)}</p>); paragraph = []; } };
   const flushList = () => { if (list.length) { nodes.push(<ul key={"ul" + nodes.length}>{list.map((item, i) => <li key={i}>{renderInlineMarkdown(item, "li" + i)}</li>)}</ul>); list = []; } };
+  const flushTable = () => {
+    if (tableRows.length) {
+      const rows = tableRows;
+      nodes.push(<table key={"table" + nodes.length}><tbody>{rows.map((cells, rowIndex) => <tr key={rowIndex}>{cells.map((cell, cellIndex) => rowIndex === 0 ? <th key={cellIndex}>{renderInlineMarkdown(cell, "th" + rowIndex + cellIndex)}</th> : <td key={cellIndex}>{renderInlineMarkdown(cell, "td" + rowIndex + cellIndex)}</td>)}</tr>)}</tbody></table>);
+      tableRows = [];
+    }
+  };
   lines.forEach((rawLine, index) => {
     const line = inCode ? rawLine : rawLine.replace(/^\\(?=#{1,4}\s)/, "").replace(/\\(?=\*\*)/g, "");
-    if (line.trim().startsWith("```")) { flushParagraph(); flushList(); if (inCode) { nodes.push(<pre key={"code" + index}><code>{code.join("\n")}</code></pre>); code = []; } inCode = !inCode; return; }
+    if (line.trim().startsWith("```")) {
+      flushParagraph(); flushList(); flushTable();
+      if (inCode) { nodes.push(<pre key={"code" + index}><code>{code.join("\n")}</code></pre>); code = []; }
+      inCode = !inCode; return;
+    }
     if (inCode) { code.push(line); return; }
-    const heading = line.match(/^(#{1,4})\s+(.+)$/);
-    const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
-    const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
-    if (line.trim().startsWith("[VISUAL AID:")) { flushParagraph(); flushList(); nodes.push(<aside className="ts-ai-visual-aid" key={"visual" + index}><strong>Suggested visual aid</strong><p>{line.trim().replace(/^\[VISUAL AID:\s*/i, "").replace(/\]$/, "")}</p></aside>); }
-    else if (heading) { flushParagraph(); flushList(); const level = heading[1].length; const Tag = (level === 1 ? "h3" : level === 2 ? "h4" : "h5") as "h3" | "h4" | "h5"; nodes.push(<Tag key={"h" + index}>{renderInlineMarkdown(heading[2], "h" + index)}</Tag>); }
-    else if (bullet || numbered) { flushParagraph(); list.push((bullet ?? numbered)![1]); }
-    else if (!line.trim()) { flushParagraph(); flushList(); }
-    else { flushList(); paragraph.push(line.trim()); }
+    const trimmed = line.trim();
+    const isTable = trimmed.startsWith("|") && trimmed.endsWith("|");
+    if (isTable) {
+      flushParagraph(); flushList();
+      const cells = trimmed.replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+      if (!cells.every(cell => /^:?-{3,}:?$/.test(cell))) tableRows.push(cells);
+      return;
+    }
+    flushTable();
+    if (trimmed.startsWith("[VISUAL AID:")) {
+      flushParagraph(); flushList();
+      nodes.push(<aside className="ts-ai-visual-aid" key={"visual" + index}><strong>Suggested visual aid</strong><p>{trimmed.replace(/^\[VISUAL AID:\s*/i, "").replace(/\]$/, "")}</p></aside>);
+    } else if (/^>\s?/.test(trimmed)) {
+      flushParagraph(); flushList();
+      nodes.push(<blockquote key={"quote" + index}>{renderInlineMarkdown(trimmed.replace(/^>\s?/, ""), "quote" + index)}</blockquote>);
+    } else if (/^---+$/.test(trimmed)) {
+      flushParagraph(); flushList(); nodes.push(<hr key={"hr" + index}/>);
+    } else {
+      const heading = line.match(/^(#{1,4})\s+(.+)$/);
+      const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+      const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+      if (heading) { flushParagraph(); flushList(); const level = heading[1].length; const Tag = (level === 1 ? "h3" : level === 2 ? "h4" : "h5") as "h3" | "h4" | "h5"; nodes.push(<Tag key={"h" + index}>{renderInlineMarkdown(heading[2], "h" + index)}</Tag>); }
+      else if (bullet || numbered) { flushParagraph(); list.push((bullet ?? numbered)![1]); }
+      else if (!trimmed) { flushParagraph(); flushList(); }
+      else { flushList(); paragraph.push(trimmed); }
+    }
   });
   if (inCode) nodes.push(<pre key="code-end"><code>{code.join("\n")}</code></pre>);
-  flushParagraph(); flushList();
+  flushParagraph(); flushList(); flushTable();
   return <div className="ts-ai-markdown">{nodes}</div>;
 }
 
@@ -374,7 +404,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     const controller = new AbortController(); activeController.current = controller;
     setBusy(true); setStage("Continuing from the saved progress summary…"); setError(""); setNotice("");
     try {
-      const selectedPlanChapter = plan.chapters[selectedChapter];
+      const selectedPlanChapter = plan.chapters.find(chapter => chapter.sequence === generated.sequence) ?? plan.chapters[selectedChapter];
       const continuationInstructions = [
         generationInstructions,
         "CONTINUATION TASK: Continue ONLY from the pending subsection in this progress summary. Do not repeat any completed subsection or lesson. Preserve the same subject-specific teaching style, depth, language and formatting. Continue with new lessons for the pending material. Do not add a second continuation summary unless more work remains. If more work still remains, append an updated CONTINUATION SUMMARY and READY TO CONTINUE block. Add the final chapter summary, quiz and answer key only when all approved subsections are complete.",
