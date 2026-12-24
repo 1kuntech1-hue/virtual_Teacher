@@ -1,8 +1,9 @@
 import httpx
+from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, Response
 
 from app.config import get_settings
 from app.schemas import (
@@ -147,11 +148,11 @@ async def course_outline(request: CourseOutlineRequest) -> CourseOutlineResponse
 
 @app.post("/api/v1/avatar/render", status_code=202, tags=["virtual-teacher"])
 async def render_avatar_video(
-    image: UploadFile = File(...),
-    audio: UploadFile = File(...),
-    prompt: str = Form(default="A professional teacher giving a natural, expressive lesson. Maintain identity, make eye contact, use natural facial expressions, subtle head movement and purposeful explanatory hand and upper-body gestures."),
-    resolution: str = Form(default="480p"),
-    use_int8: bool = Form(default=True),
+    image: Annotated[UploadFile, File()],
+    audio: Annotated[UploadFile, File()],
+    prompt: Annotated[str, Form(default="A professional teacher giving a natural, expressive lesson. Maintain identity, make eye contact, use natural facial expressions, subtle head movement and purposeful explanatory hand and upper-body gestures.")],
+    resolution: Annotated[str, Form(default="480p")],
+    use_int8: Annotated[bool, Form(default=True)],
 ):
     if not settings.avatar_worker_base_url or not settings.avatar_worker_token:
         raise HTTPException(status_code=503, detail="Avatar rendering worker is not configured. Start the LongCat Colab worker and configure AVATAR_WORKER_BASE_URL and AVATAR_WORKER_TOKEN.")
