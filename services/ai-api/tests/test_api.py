@@ -170,3 +170,62 @@ def test_chapter_payload_normalizes_common_ollama_variations() -> None:
     assert lesson.sequence == 1
     assert lesson.duration_minutes == 10
     assert result.chapter.sequence == 1
+
+
+
+def test_teaching_plan_endpoint(monkeypatch) -> None:
+    from app.schemas import TeachingPlanResponse, TeachingSegment, TeachingBoardAction
+
+    async def fake_plan(request):
+        return TeachingPlanResponse(
+            model=request.model,
+            course_title=request.course_title,
+            lesson_title=request.lesson_title,
+            teaching_goal="Explain variables with a practical example.",
+            omitted_material=["Repeated administrative introduction"],
+            segments=[
+                TeachingSegment(
+                    sequence=9,
+                    purpose="Introduce variables",
+                    spoken_text="Think of a variable as a labelled box that stores a value.",
+                    expression="warm",
+                    gesture="explain",
+                    board_actions=[
+                        TeachingBoardAction(
+                            action="draw_diagram",
+                            title="A labelled variable",
+                            content="age = 15",
+                            visual_brief="Draw a labelled box named age containing 15.",
+                        )
+                    ],
+                    check_understanding=True,
+                )
+            ],
+            closing_question="What value is stored in age?",
+        )
+
+    monkeypatch.setattr(chat_service, "generate_teaching_plan", fake_plan)
+    response = client.post("/api/v1/teaching/prepare", json={
+        "courseTitle": "Python Programming",
+        "subject": "Programming",
+        "lessonTitle": "Variables",
+        "lessonContent": "Variables store values. Administrative note: click next to continue.",
+        "model": "gemma3:4b",
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["teachingGoal"].startswith("Explain variables")
+    assert body["omittedMaterial"] == ["Repeated administrative introduction"]
+    assert body["segments"][0]["boardActions"][0]["action"] == "draw_diagram"
+    assert body["requiresTeacherReview"] is True
+
+
+def test_teaching_plan_requires_lesson_content() -> None:
+    response = client.post("/api/v1/teaching/prepare", json={
+        "courseTitle": "Python Programming",
+        "subject": "Programming",
+        "lessonTitle": "Variables",
+        "lessonContent": " ",
+        "model": "gemma3:4b",
+    })
+    assert response.status_code == 422
