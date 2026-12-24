@@ -66,8 +66,16 @@ async def render_avatar(
     if not (CHECKPOINT / "loraB" / "lora.safetensors").is_file() or not (BASE_WEIGHTS / "text_encoder").exists():
         raise HTTPException(status_code=503, detail="LongCat model weights are not fully installed.")
     import torch
-    if not torch.cuda.is_available() or torch.cuda.device_count() < 2:
-        raise HTTPException(status_code=503, detail="LongCat Avatar 1.6 official workflow requires two visible CUDA GPUs in this worker. Current Colab runtime does not meet that requirement.")
+    gpu_count = torch.cuda.device_count() if torch.cuda.is_available() else 0
+    gpu_memory_gb = [torch.cuda.get_device_properties(i).total_memory / (1024 ** 3) for i in range(gpu_count)]
+    if gpu_count >= 2:
+        process_count = 2
+        context_size = 2
+    elif gpu_count == 1 and gpu_memory_gb[0] >= 78:
+        process_count = 1
+        context_size = 1
+    else:
+        raise HTTPException(status_code=503, detail="LongCat Avatar 1.6 needs either two CUDA GPUs or one GPU with approximately 80 GB VRAM for this worker configuration. Current GPU(s): " + str(gpu_memory_gb) + " GB.")
 
     image_ext = Path(image.filename or "teacher.png").suffix.lower()
     audio_ext = Path(audio.filename or "speech.wav").suffix.lower()
@@ -101,8 +109,8 @@ async def render_avatar(
     }), encoding="utf-8")
 
     command = [
-        "torchrun", "--nproc_per_node=2", "run_demo_avatar_single_audio_to_video.py",
-        "--context_parallel_size=2",
+        "torchrun", f"--nproc_per_node={process_count}", "run_demo_avatar_single_audio_to_video.py",
+        f"--context_parallel_size={context_size}",
         f"--checkpoint_dir={CHECKPOINT}",
         "--stage_1=ai2v",
         f"--input_json={input_json}",
