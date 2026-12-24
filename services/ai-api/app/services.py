@@ -415,8 +415,22 @@ Teaching requirements:
 - Use multiple distinct examples for difficult concepts (simple, worked, practical/real-world).
   Avoid repetitive padding. Adapt examples to the subject and learner level.
 - If the student may struggle, simplify, use an analogy/comparison, and demonstrate another way.
-- Match expression and gesture cues to meaning. Use empathy/encouragement for difficulty, curiosity
-  for questions, enthusiasm for discoveries, seriousness for warnings. Avoid random overanimation.
+- Plan a complete human teaching performance, not only lip-sync. For EVERY segment, choose
+  expression, gazeTarget, headMovement, handGesture, bodyMovement, gestureIntensity and
+  boardInteraction from the exact allowed values in the response schema.
+- Keep the teacher's gaze primarily on the student/camera while speaking. Briefly shift gaze and
+  head toward the smart board before pointing to it; return eye contact afterward. Use natural
+  blinks and small head motion in rendering, not exaggerated loops.
+- Match face, hands and body to meaning: use empathetic/encouraging expression for difficulty,
+  curiosity for questions, enthusiasm for discoveries, seriousness for warnings. Use counting
+  gestures for numbered steps, open palms for welcoming/explaining, precise pointing for board
+  references, and illustrative hand shapes for size/shape/comparison. Lean forward slightly for
+  important questions and use open posture for explanations. Avoid random or continuous waving.
+- Gesture timing must be synchronized to the relevant spoken phrase. Keep hands relaxed between
+  gestures; avoid repeating the same gesture every segment. Select subtle intensity by default,
+  moderate for emphasis, expressive only for genuine excitement.
+- A board action must be paired with a matching boardInteraction and gaze/head direction. Never
+  point at a board when no board is present.
 - Use the smart board only when it improves understanding. Actions: write_text, draw_diagram,
   show_formula, show_code, highlight, clear_board, show_image. For draw_diagram, put a simple
   left-to-right sequence of short labelled nodes in content using arrows, for example
@@ -430,6 +444,12 @@ Return JSON with provider, model, courseTitle, lessonTitle, teachingGoal, omitte
 segments, closingQuestion, requiresTeacherReview. Each segment has sequence, purpose, spokenText,
 expression (neutral|warm|curious|enthusiastic|serious|empathetic|encouraging|surprised|thinking),
 gesture (none|open_hands|explain|point_to_board|count|nod|think|encourage),
+gazeTarget (student|camera|smart_board|thinking_away|natural_shift),
+headMovement (steady|nod|turn_to_board|tilt|natural_speech),
+handGesture (none|open_palms|point_left|point_right|count_one|count_two|count_three|illustrate_size|compare|emphasis|demonstrate),
+bodyMovement (still|lean_forward|shift_weight|turn_to_board|open_posture|natural_speech),
+gestureIntensity (subtle|moderate|expressive),
+boardInteraction (none|look_at_board|point_at_board|write_on_board|present_board),
 boardActions (array of objects with action, title, content, visualBrief, language), and
 checkUnderstanding boolean. Each board action action must be one of:
 write_text|draw_diagram|show_formula|show_code|highlight|clear_board|show_image.
