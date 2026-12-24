@@ -1420,3 +1420,14 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
  .ts-a4-page-count{display:none}
  .ts-course-document .ts-document-footer{display:none!important}
 }
+
+
+/* Course Builder sticky-note page */
+.ts-course-sticky-notes{max-width:980px;margin:18px auto;padding:8px 0 28px}
+.ts-sticky-note-paper{position:relative;box-sizing:border-box;width:min(100%,210mm);min-height:297mm;margin:18px auto;padding:24mm 22mm;background:#fffdf0;border:1px solid #e7dca8;border-radius:3px;box-shadow:0 8px 24px rgba(15,23,42,.09);color:#273449}
+.ts-sticky-note-pin{position:absolute;top:12px;left:50%;color:#d97706;font-size:22px;transform:translateX(-50%);text-shadow:0 2px 2px rgba(0,0,0,.16)}
+.ts-sticky-note-paper label{display:block;margin:0 0 12px;font-size:20px;font-weight:750}
+.ts-sticky-note-paper textarea{display:block;width:100%;min-height:220mm;resize:vertical;border:0;outline:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,#e5dcb8 32px);color:#273449;font:15px/32px "Segoe UI",Arial,sans-serif;padding:0 4px;white-space:pre-wrap}
+.ts-sticky-note-paper small{display:block;margin-top:18px;color:#756d54}
+@media(max-width:760px){.ts-sticky-note-paper{min-height:0;padding:42px 22px 26px}.ts-sticky-note-paper textarea{min-height:55vh}}
+@media print{.ts-course-sticky-notes{display:none!important}}
