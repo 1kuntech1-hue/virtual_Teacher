@@ -1336,14 +1336,28 @@ footer { padding:20px 2px; text-align:center; } .sr-only { position:absolute; wi
 }
 .ts-ai-review-progress { margin-top: 1rem; }
 
-/* Saved chapters are presented as the growing course book. */
-.ts-ai-saved-book { margin-top: 1.25rem; padding: 1.25rem; border: 1px solid var(--ts-border, #d8dee8); border-radius: 14px; background: var(--ts-panel, #fff); }
-.ts-ai-saved-book > h4 { margin: .25rem 0 1rem; }
-.ts-ai-saved-book-chapter { padding: 1rem 0; border-top: 1px solid var(--ts-border, #d8dee8); }
-.ts-ai-saved-book-chapter h5 { margin: 0 0 .5rem; font-size: 1rem; }
-.ts-ai-saved-book-lesson { margin: 1rem 0; padding: 0 0 1rem 1rem; border-left: 3px solid var(--ts-accent, #64748b); }
-.ts-ai-saved-book-lesson > div { white-space: pre-wrap; line-height: 1.7; }
+/* Saved chapters render as a vertically scrolling A4 course book. */
+.ts-ai-saved-book { width: min(100%, 210mm); margin: 1.25rem auto; color: #172033; }
+.ts-ai-book-cover,
+.ts-ai-saved-book-chapter { box-sizing: border-box; width: 100%; min-height: 297mm; margin: 12px auto; padding: 18mm; background: #fff; border: 1px solid #d8dee8; box-shadow: 0 8px 24px rgba(15,23,42,.08); font-family: Arial,Helvetica,sans-serif; line-height: 1.7; }
+.ts-ai-book-cover h4 { margin: 1rem 0 2rem; font-size: 25px; }
+.ts-ai-book-cover ol { padding-left: 1.4rem; }
+.ts-ai-book-cover li { margin: .55rem 0; }
+.ts-ai-saved-book-chapter { border-top: 1px solid #d8dee8; }
+.ts-ai-saved-book-chapter h5 { margin: 0 0 1rem; padding-bottom: .6rem; border-bottom: 2px solid #334155; font-size: 20px; }
+.ts-ai-saved-book-lesson { margin: 1.2rem 0; padding: 0 0 1rem; border-bottom: 1px solid #e2e8f0; }
+.ts-ai-saved-book-lesson h6 { margin: 0 0 .5rem; font-size: 16px; color: #172033; }
+.ts-ai-saved-book-lesson > div { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; font-size: 13px; }
+.ts-ai-saved-book-lesson small { display: block; margin-top: .75rem; color: #64748b; }
+@media(max-width:760px) {
+  .ts-ai-book-cover,.ts-ai-saved-book-chapter { min-height: 0; padding: 24px; }
+}
 @media print {
-  .ts-ai-saved-book-chapter { break-before: page; page-break-before: always; }
-  .ts-ai-saved-book-lesson { break-before: page; page-break-before: always; break-inside: auto; }
+  @page { size: A4; margin: 0; }
+  .ts-ai-saved-book { width: 210mm; margin: 0; }
+  .ts-ai-book-cover,.ts-ai-saved-book-chapter { width: 210mm; min-height: 297mm; margin: 0; padding: 18mm; border: 0; box-shadow: none; }
+  .ts-ai-book-cover { break-after: page; page-break-after: always; }
+  .ts-ai-saved-book-chapter { break-before: page; page-break-before: always; break-inside: auto; page-break-inside: auto; }
+  .ts-ai-saved-book-lesson { break-inside: auto; page-break-inside: auto; }
+  .ts-ai-saved-book-lesson h6 { break-after: avoid; page-break-after: avoid; }
 }
