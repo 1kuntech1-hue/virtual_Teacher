@@ -225,6 +225,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       setSubject(saved.subject ?? restored.subject ?? "");
       setIndexTitle(restored.indexTitle ?? `${courseTitle} — Course Index`);
       setGenerationInstructions(saved.generationInstructions ?? PROMPT_PRESETS[0].prompt);
+      setPromptPreset(saved.generationInstructions ? "custom" : "default");
       setSourceText(saved.sourceText ?? "");
       setOutlineText(saved.outlineText ?? "");
       setAudience(saved.audience ?? "Beginner learners");
@@ -568,6 +569,12 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       </label>
     </div>
 
+    <div className="ts-ai-prompt-editor"><label className="ts-ai-generation-instructions">Teaching prompt
+      <select value={promptPreset} onChange={event => { const selected = PROMPT_PRESETS.find(item => item.id === event.target.value); setPromptPreset(event.target.value); if (selected) { setGenerationInstructions(selected.prompt); setPlanSavedAt(""); } }} disabled={busy}>{PROMPT_PRESETS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
+      <textarea value={generationInstructions} onChange={event => { setPlanSavedAt(""); setGenerationInstructions(event.target.value); }} rows={6} maxLength={4000} placeholder="Edit the selected prompt. Every instruction here is sent to the AI before generation." disabled={busy}/>
+      <small>Choose a subject-specific starting prompt, then edit any instruction. Your prompt is saved with the course index and used for both planning and lesson generation.</small>
+    </label></div>
+
     {restoringPlan && <p className="ts-ai-progress" role="status">Checking for a saved course index…</p>}
     {!plan && <form className="ts-ai-source" onSubmit={createPlan}>
       <label>{sourceMode === "topic" ? "What should the course cover?" : "Course subject"}<input value={subject} onChange={event => { setPlanSavedAt(""); setSubject(event.target.value); }} placeholder="e.g. Python programming, data science, Class 10 mathematics" maxLength={100} disabled={busy} required={sourceMode === "topic"}/></label>
@@ -604,11 +611,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           <div className="ts-ai-paper-tools"><button type="button" className={selectedChapter === index ? "ts-text-button is-selected" : "ts-text-button"} onClick={() => { setSelectedChapter(index); setNotice(`Chapter ${chapter.sequence} selected. Use Generate selected chapter below, or generate a specific subsection.`); }}>{selectedChapter === index ? "✓ Selected" : `Select chapter ${chapter.sequence}`}</button><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); void generateChapter(undefined, index); }} disabled={busy || !model}>{busy && selectedChapter === index ? "Generating…" : "Generate chapter in detail"}</button></div>
         </article>)}
       </div>
-      <div className="ts-ai-prompt-editor"><label className="ts-ai-generation-instructions">Teaching prompt for this course
-        <select value={promptPreset} onChange={event => { const selected = PROMPT_PRESETS.find(item => item.id === event.target.value); setPromptPreset(event.target.value); if (selected && selected.id !== "custom") { setGenerationInstructions(selected.prompt); setPlanSavedAt(""); } }} disabled={busy}>{PROMPT_PRESETS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
-        <textarea value={generationInstructions} onChange={event => { setPlanSavedAt(""); setGenerationInstructions(event.target.value); }} rows={3} maxLength={4000} placeholder="Edit the selected prompt. Every instruction here is sent to the AI before generation." disabled={busy}/>
-        <small>All prompts are editable. Your changes are saved with the course index and used for course planning and chapter generation.</small>
-      </label></div>
+
       {editingIndex && <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={addPlannedChapter} disabled={busy || plan.chapters.length >= 20}>＋ Add chapter</button><button type="button" className="ts-secondary" onClick={removePlannedChapter} disabled={busy || plan.chapters.length <= 1}>Remove selected chapter</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(-1)} disabled={busy || selectedChapter === 0}>Move selected up</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(1)} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Move selected down</button></div>}
       <div className="ts-ai-actions ts-ai-index-actions">
         <button type="button" className="ts-primary" onClick={() => void saveCourseIndex()} disabled={busy || !plan}>Save course index</button>
