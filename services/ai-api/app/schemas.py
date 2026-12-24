@@ -195,6 +195,19 @@ class TeachingSegment(ApiModel):
         "none", "open_hands", "explain", "point_to_board", "count",
         "nod", "think", "encourage"
     ] = "none"
+    gaze_target: Literal["student", "camera", "smart_board", "thinking_away", "natural_shift"] = "student"
+    head_movement: Literal["steady", "nod", "turn_to_board", "tilt", "natural_speech"] = "steady"
+    hand_gesture: Literal[
+        "none", "open_palms", "point_left", "point_right", "count_one",
+        "count_two", "count_three", "illustrate_size", "compare", "emphasis", "demonstrate"
+    ] = "none"
+    body_movement: Literal[
+        "still", "lean_forward", "shift_weight", "turn_to_board", "open_posture", "natural_speech"
+    ] = "still"
+    gesture_intensity: Literal["subtle", "moderate", "expressive"] = "moderate"
+    board_interaction: Literal[
+        "none", "look_at_board", "point_at_board", "write_on_board", "present_board"
+    ] = "none"
     board_actions: list[TeachingBoardAction] = Field(default_factory=list, max_length=8)
     check_understanding: bool = False
 
