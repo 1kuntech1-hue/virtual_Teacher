@@ -60,6 +60,73 @@ async function request<T>(path: string, tenantId: string, method = "GET", body?:
   return data as T;
 }
 
+
+const PROMPT_PRESETS: { id: string; label: string; prompt: string }[] = [
+  { id: "default", label: "Helpful default · all subjects", prompt: "Teach like an experienced, patient teacher. First identify the subject and the learner's level, then choose a teaching structure that fits the subject instead of forcing every subject into a coding template. Explain every idea in clear steps, define unfamiliar terms, connect new ideas to prior knowledge, and check that the explanation is understandable. Include several varied examples (at least 3 for a difficult concept and 2 for a normal concept), including simple, everyday, worked and real-world examples where relevant. If a learner may still struggle, explain the same idea another way, use an analogy, compare common mistakes, and add a short guided practice. For mathematics show formulas, every calculation step, units and a checked answer. For programming include runnable code, explain important lines, expected output, edge cases and exercises. For languages include usage, grammar, vocabulary and natural examples. For theory subjects use timelines, comparisons, cause/effect and evidence where appropriate. Add a visual aid only when it materially improves understanding: describe the exact diagram, chart, map, timeline, labelled illustration or process flow needed in a concise [VISUAL AID: ...] block. Never invent that an image was generated; provide a clear image-generation prompt/description so a teacher or connected image tool can create it. Use tables only when they make comparison clearer. End each topic with recap and practice questions with answers. Keep content accurate, inclusive, age-appropriate and in the selected teaching language. Return clean, valid Markdown in the lesson content: real headings, lists, tables and fenced code blocks; never escape Markdown markers with backslashes. Do not put the entire lesson inside a code fence." },
+  { id: "theory", label: "Theory & concepts", prompt: "Use a concept-first teaching structure: learning goals, prerequisite recap, simple definition, why it matters, detailed explanation in small steps, key terms, at least 3 examples (including a daily-life example), comparison/table where useful, common misconceptions, a suitable visual aid description when it improves understanding, a short activity, 3–5 practice questions with answers, and a concise recap. For difficult ideas, explain them again with an analogy and a simpler example. Keep evidence and uncertainty clear. Use clean Markdown, not escaped Markdown." },
+  { id: "programming", label: "Programming & computer science", prompt: "Teach as a practical programming instructor. State prerequisites and learning objectives; explain the concept step by step; show syntax and at least 3 examples from beginner to realistic; provide complete runnable code, explain key lines, show expected output, trace execution when useful, cover common errors and debugging, complexity/security considerations when relevant, a mini task, 3–5 exercises with solutions and recap. Use the language/framework named in the syllabus; do not invent unavailable libraries. Add a flowchart/class diagram/architecture visual aid description when it genuinely helps. Keep code in fenced code blocks and prose as clean Markdown." },
+  { id: "mathematics", label: "Mathematics", prompt: "Teach mathematics from intuition to formal method. Define symbols and prerequisites; explain the idea visually or geometrically when useful; state formulas and what each term means; solve at least 3 worked examples with every step shown; include alternate methods when helpful, units/domain restrictions, verification, common mistakes, a diagram/graph visual aid description when useful, then graded practice questions with fully worked solutions and recap. Never skip algebraic steps or give unexplained answers. Use readable mathematical notation and clean Markdown." },
+  { id: "science", label: "Science", prompt: "Teach science through observation, models and evidence. Define terms; explain mechanisms step by step; distinguish facts, models and hypotheses; include at least 3 examples, a real-world application, a safe classroom demonstration or thought experiment where suitable, labelled diagram/process visual aid description when useful, equations and units where relevant, common misconceptions, a knowledge check with answers and recap. Do not invent experimental results or unsafe activities. Use clean Markdown." },
+  { id: "languages", label: "Languages & literature", prompt: "Teach the requested language/literature at the learner's level. Explain meaning, context, pronunciation or grammar as relevant; provide natural examples and counterexamples; include vocabulary with usage in sentences, guided reading/writing/speaking practice, literary devices or interpretation where relevant, culturally respectful context, common errors, exercises with model answers and recap. Use the requested script and language accurately. Add a simple labelled visual aid only if it helps. Use clean Markdown." },
+  { id: "social", label: "History, geography & social studies", prompt: "Teach with accurate context and clear chronology/spatial relationships. Explain key people, places, terms and causes/consequences; include at least 3 concrete examples, timelines/maps/labelled visual aid descriptions where useful, compare perspectives fairly, distinguish established evidence from interpretation, connect to present-day relevance without anachronism, include source-evaluation questions, practice with answers and recap. Avoid unsupported claims and use clean Markdown." },
+  { id: "custom", label: "Custom teacher prompt", prompt: "Write your own teaching instructions here. Keep explanations accurate, clear, learner-centred and appropriate to the subject." },
+];
+
+function splitBookContent(content: string, limit = 2600): string[] {
+  const blocks = content.replace(/\\r\\n/g, "\\n").split(/\\n{2,}/).map(part => part.trim()).filter(Boolean);
+  const pages: string[] = [];
+  let current = "";
+  for (const block of blocks) {
+    if (current && current.length + block.length + 2 > limit) { pages.push(current); current = ""; }
+    if (block.length > limit) {
+      const sentences = block.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [block];
+      for (const sentence of sentences) {
+        if (current && current.length + sentence.length + 1 > limit) { pages.push(current); current = ""; }
+        current += (current ? " " : "") + sentence.trim();
+      }
+    } else current += (current ? "\\n\\n" : "") + block;
+  }
+  if (current) pages.push(current);
+  return pages.length ? pages : [""];
+}
+
+function renderInlineMarkdown(line: string, key: string): React.ReactNode {
+  const pieces = line.split(/(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|\x60[^\x60]+\x60|\\[[^\\]]+\\]\\([^)]*\\))/g);
+  return pieces.map((piece, index) => {
+    if (piece.startsWith("**") && piece.endsWith("**")) return <strong key={key + index}>{piece.slice(2, -2)}</strong>;
+    if (piece.startsWith("*") && piece.endsWith("*")) return <em key={key + index}>{piece.slice(1, -1)}</em>;
+    if (piece.startsWith("`") && piece.endsWith("`")) return <code key={key + index}>{piece.slice(1, -1)}</code>;
+    const link = piece.match(/^\\[([^\\]]+)\\]\\((https?:\\/\\/[^)]+)\\)$/);
+    if (link) return <a key={key + index} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a>;
+    return piece;
+  });
+}
+
+function LessonMarkdown({ content }: { content: string }) {
+  const lines = content.replace(/\\r\\n/g, "\\n").split("\\n");
+  const nodes: React.ReactNode[] = [];
+  let paragraph: string[] = [];
+  let list: string[] = [];
+  let code: string[] = [];
+  let inCode = false;
+  const flushParagraph = () => { if (paragraph.length) { nodes.push(<p key={"p" + nodes.length}>{renderInlineMarkdown(paragraph.join(" "), "p" + nodes.length)}</p>); paragraph = []; } };
+  const flushList = () => { if (list.length) { nodes.push(<ul key={"ul" + nodes.length}>{list.map((item, i) => <li key={i}>{renderInlineMarkdown(item, "li" + i)}</li>)}</ul>); list = []; } };
+  lines.forEach((line, index) => {
+    if (line.trim().startsWith("```")) { flushParagraph(); flushList(); if (inCode) { nodes.push(<pre key={"code" + index}><code>{code.join("\\n")}</code></pre>); code = []; } inCode = !inCode; return; }
+    if (inCode) { code.push(line); return; }
+    const heading = line.match(/^(#{1,4})\\s+(.+)$/);
+    const bullet = line.match(/^\\s*[-*+]\\s+(.+)$/);
+    const numbered = line.match(/^\\s*\\d+[.)]\\s+(.+)$/);
+    if (heading) { flushParagraph(); flushList(); const level = heading[1].length; const Tag = (level === 1 ? "h3" : level === 2 ? "h4" : "h5") as "h3" | "h4" | "h5"; nodes.push(<Tag key={"h" + index}>{renderInlineMarkdown(heading[2], "h" + index)}</Tag>); }
+    else if (bullet || numbered) { flushParagraph(); list.push((bullet ?? numbered)![1]); }
+    else if (!line.trim()) { flushParagraph(); flushList(); }
+    else { flushList(); paragraph.push(line.trim()); }
+  });
+  if (inCode) nodes.push(<pre key="code-end"><code>{code.join("\\n")}</code></pre>);
+  flushParagraph(); flushList();
+  return <div className="ts-ai-markdown">{nodes}</div>;
+}
+
 function sizeLabel(bytes?: number): string {
   if (!bytes) return "";
   return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
@@ -73,7 +140,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const [subject, setSubject] = useState("");
   const [indexTitle, setIndexTitle] = useState(`${courseTitle} — Course Index`);
   const [curriculumDepth] = useState<"standard" | "comprehensive">("comprehensive");
-  const [generationInstructions, setGenerationInstructions] = useState("");
+  const [promptPreset, setPromptPreset] = useState("default");
+  const [generationInstructions, setGenerationInstructions] = useState(PROMPT_PRESETS[0].prompt);
   const [editingIndex, setEditingIndex] = useState(false);
   const [focusTopic, setFocusTopic] = useState<{ title: string; description: string } | null>(null);
   const [sourceText, setSourceText] = useState("");
@@ -153,7 +221,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       setSourceMode(creationMode === "full" ? "topic" : (saved.sourceMode === "notes" || saved.sourceMode === "hybrid" ? saved.sourceMode : "hybrid"));
       setSubject(saved.subject ?? restored.subject ?? "");
       setIndexTitle(restored.indexTitle ?? `${courseTitle} — Course Index`);
-      setGenerationInstructions(saved.generationInstructions ?? "");
+      setGenerationInstructions(saved.generationInstructions ?? PROMPT_PRESETS[0].prompt);
       setSourceText(saved.sourceText ?? "");
       setOutlineText(saved.outlineText ?? "");
       setAudience(saved.audience ?? "Beginner learners");
@@ -196,7 +264,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     const combinedSource = sourceMode === "topic" ? [subject.trim(), sourceText.trim()].filter(Boolean).join("\n\n") : [outlineText.trim(), sourceText.trim()].filter(Boolean).join("\n\n--- Teacher notes ---\n\n") || subject.trim();
     try {
       const result = await request<CoursePlan>(`${COURSE_API}/${courseId}/ai/plan`, tenantId, "POST", {
-        subject, indexTitle: `${courseTitle} — Course Index`, curriculumDepth, sourceMode, sourceText: combinedSource, targetAudience: audience, teachingLanguage: language, model,
+        subject, indexTitle: `${courseTitle} — Course Index`, curriculumDepth, sourceMode, sourceText: combinedSource, targetAudience: audience, teachingLanguage: language, model, generationInstructions,
       }, controller.signal);
       setPlan(result); setIndexTitle(result.indexTitle || `${courseTitle} — Course Index`); setSelectedChapter(0); setEditingIndex(false);
       setPlanSavedAt("");
@@ -492,9 +560,11 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           <div className="ts-ai-paper-tools"><button type="button" className={selectedChapter === index ? "ts-text-button is-selected" : "ts-text-button"} onClick={() => { setSelectedChapter(index); setNotice(`Chapter ${chapter.sequence} selected. Use Generate selected chapter below, or generate a specific subsection.`); }}>{selectedChapter === index ? "✓ Selected" : `Select chapter ${chapter.sequence}`}</button><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); void generateChapter(undefined, index); }} disabled={busy || !model}>{busy && selectedChapter === index ? "Generating…" : "Generate chapter in detail"}</button></div>
         </article>)}
       </div>
-      <label className="ts-ai-generation-instructions">Teaching instructions for the chapters in this course
-        <textarea value={generationInstructions} onChange={event => { setPlanSavedAt(""); setGenerationInstructions(event.target.value); }} rows={3} maxLength={4000} placeholder="Describe the teaching pattern: explain concepts step by step, use practical examples, include code demonstrations, exercises, notes format, recap, language level, etc." disabled={busy}/>
-      </label>
+      <div className="ts-ai-prompt-editor"><label className="ts-ai-generation-instructions">Teaching prompt for this course
+        <select value={promptPreset} onChange={event => { const selected = PROMPT_PRESETS.find(item => item.id === event.target.value); setPromptPreset(event.target.value); if (selected && selected.id !== "custom") { setGenerationInstructions(selected.prompt); setPlanSavedAt(""); } }} disabled={busy}>{PROMPT_PRESETS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
+        <textarea value={generationInstructions} onChange={event => { setPlanSavedAt(""); setGenerationInstructions(event.target.value); }} rows={3} maxLength={4000} placeholder="Edit the selected prompt. Every instruction here is sent to the AI before generation." disabled={busy}/>
+        <small>All prompts are editable. Your changes are saved with the course index and used for course planning and chapter generation.</small>
+      </label></div>
       {editingIndex && <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={addPlannedChapter} disabled={busy || plan.chapters.length >= 20}>＋ Add chapter</button><button type="button" className="ts-secondary" onClick={removePlannedChapter} disabled={busy || plan.chapters.length <= 1}>Remove selected chapter</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(-1)} disabled={busy || selectedChapter === 0}>Move selected up</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(1)} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Move selected down</button></div>}
       <div className="ts-ai-actions ts-ai-index-actions">
         <button type="button" className="ts-primary" onClick={() => void saveCourseIndex()} disabled={busy || !plan}>Save course index</button>
@@ -506,7 +576,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       {planSavedAt && <small className="ts-ai-saved-label">Saved · {new Date(planSavedAt).toLocaleString()}</small>}
       {(stage || batchProgress) && !generated && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}{busy && <button type="button" className="ts-secondary" onClick={stopInference}>Stop inference</button>}</div>}
       {error && <p className="ts-alert error" role="alert">{error}</p>}{notice && <p className="ts-alert success" role="status">{notice}</p>}
-      {savedContentChapters.length > 0 && <section className="ts-ai-saved-book"><header className="ts-ai-book-cover"><p className="ts-kicker">SAVED COURSE BOOK</p><h4>{plan.courseTitle}</h4><p>Contents</p><ol>{savedContentChapters.map(chapter => <li key={chapter.id}>Chapter {chapter.sequence}: {chapter.title}{chapter.lessons.length > 0 && <ol>{chapter.lessons.map((lesson, index) => <li key={lesson.id}>{chapter.sequence}.{index + 1} {lesson.title}</li>)}</ol>}</li>)}</ol></header>{savedContentChapters.map(chapter => <article className="ts-ai-saved-book-chapter" key={chapter.id} id={`saved-chapter-${chapter.id}`}><h5>Chapter {chapter.sequence}: {chapter.title}</h5>{chapter.description && <p>{chapter.description}</p>}{chapter.lessons.map((lesson, index) => <section className="ts-ai-saved-book-lesson" key={lesson.id}><h6>{chapter.sequence}.{index + 1} {lesson.title}</h6>{lesson.description && <p>{lesson.description}</p>}<div>{lesson.content}</div><small>{lesson.durationMinutes} minutes · Draft</small></section>)}</article>)}</section>}
+      {savedContentChapters.length > 0 && <section className="ts-ai-saved-book"><header className="ts-ai-book-cover"><p className="ts-kicker">SAVED COURSE BOOK</p><h4>{plan.courseTitle}</h4><p>Contents</p><ol>{savedContentChapters.map(chapter => <li key={chapter.id}>Chapter {chapter.sequence}: {chapter.title}{chapter.lessons.length > 0 && <ol>{chapter.lessons.map((lesson, index) => <li key={lesson.id}>{chapter.sequence}.{index + 1} {lesson.title}</li>)}</ol>}</li>)}</ol></header>{savedContentChapters.map(chapter => <article className="ts-ai-saved-book-chapter" key={chapter.id} id={`saved-chapter-${chapter.id}`}><h5>Chapter {chapter.sequence}: {chapter.title}</h5>{chapter.description && <p>{chapter.description}</p>}{chapter.lessons.map((lesson, index) => <section className="ts-ai-saved-book-lesson" key={lesson.id}><h6>{chapter.sequence}.{index + 1} {lesson.title}</h6>{lesson.description && <p>{lesson.description}</p>}<LessonMarkdown content={lesson.content}/><small>{lesson.durationMinutes} minutes · Draft</small></section>)}</article>)}</section>}
     </div>}
     {batchReviewSummaries.length > 0 && <div className="ts-ai-review"><p className="ts-kicker">BATCH QUALITY REVIEW</p><h4>Reviewer Agent summaries</h4><ul>{batchReviewSummaries.map((summary, index) => <li key={index}>{summary}</li>)}</ul></div>}
 
@@ -520,7 +590,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
             <label>Lesson summary<input value={lesson.description} onChange={event => updateGeneratedLesson(index, { description: event.target.value })} maxLength={1000} disabled={busy}/></label>
             <label>Lesson content<textarea rows={12} value={lesson.content} onChange={event => updateGeneratedLesson(index, { content: event.target.value })} maxLength={12000} disabled={busy}/></label>
             <label>Duration (minutes)<input type="number" min={1} max={180} value={lesson.durationMinutes} onChange={event => updateGeneratedLesson(index, { durationMinutes: Number(event.target.value) })} disabled={busy}/></label>
-          </> : <><h3>{index + 1}. {lesson.title}</h3><p>{lesson.description}</p><div className="ts-a4-lesson-content">{lesson.content}</div><small>{lesson.durationMinutes} minutes</small></>}
+          </> : <><h3>{index + 1}. {lesson.title}</h3><p>{lesson.description}</p><LessonMarkdown content={lesson.content}/><small>{lesson.durationMinutes} minutes</small></>}
         </article>)}
       </div>
       {stage.startsWith("Quality Reviewer") && <div className="ts-ai-progress-panel ts-ai-review-progress" role="status" aria-live="polite"><strong>{stage}</strong><span className="ts-ai-progress-track"><span /></span></div>}
