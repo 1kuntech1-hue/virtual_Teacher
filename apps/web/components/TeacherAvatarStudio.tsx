@@ -133,6 +133,11 @@ export default function TeacherAvatarStudio({
   const [activeTeachingSegment, setActiveTeachingSegment] = useState(0);
   const [activeBoardActionIndex, setActiveBoardActionIndex] = useState(0);
   const [planBusy, setPlanBusy] = useState(false);
+  const [renderPortraitFile, setRenderPortraitFile] = useState<File | null>(null);
+  const [renderAudioFile, setRenderAudioFile] = useState<File | null>(null);
+  const [renderBusy, setRenderBusy] = useState(false);
+  const [renderVideoUrl, setRenderVideoUrl] = useState("");
+  const [renderSeconds, setRenderSeconds] = useState("");
   const [courseLoading, setCourseLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -392,6 +397,51 @@ export default function TeacherAvatarStudio({
     }
   }
 
+  async function generateAvatarPreview() {
+    if (selectedAvatarEngine !== "longcat-avatar-1.6") {
+      setError("The selected avatar engine does not have a connected renderer yet. LongCat Avatar 1.6 is the first connected provider.");
+      return;
+    }
+    if (!teachingPlan || !renderPortraitFile || !renderAudioFile) {
+      setError("Prepare and review a teaching plan, then choose the teacher portrait and speech audio.");
+      return;
+    }
+    if (!state?.profile?.consentActive) {
+      setError("Active likeness consent is required before generating an avatar video.");
+      return;
+    }
+    setRenderBusy(true); setError(""); setNotice("");
+    try {
+      const motion = teachingPlan.segments.slice(0, 8).map(segment =>
+        segment.expression + " expression, " + segment.handGesture.replaceAll("_", " ") +
+        " hand gesture, " + segment.bodyMovement.replaceAll("_", " ") +
+        " body movement, " + segment.gazeTarget.replaceAll("_", " ") + " gaze"
+      ).join("; ");
+      const prompt = "A realistic professional teacher delivering an educational lesson to a student. Preserve the teacher identity from the reference portrait. Natural eye contact, expressive but subtle facial expressions, coordinated head and upper-body movement, purposeful explanatory hand gestures, relaxed hands between gestures, natural posture, no robotic repetition. Teaching choreography cues: " + motion;
+      const form = new FormData();
+      form.append("image", renderPortraitFile);
+      form.append("audio", renderAudioFile);
+      form.append("prompt", prompt.slice(0, 1750));
+      form.append("resolution", "480p");
+      form.append("use_int8", "true");
+      const response = await fetch(AI_API + "/api/v1/avatar/render", { method: "POST", body: form, cache: "no-store" });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(data?.detail || "Avatar generation failed (" + response.status + ").");
+      }
+      const blob = await response.blob();
+      if (!blob.size || !blob.type.includes("video")) throw new Error("Avatar worker returned an invalid video response.");
+      if (renderVideoUrl) URL.revokeObjectURL(renderVideoUrl);
+      setRenderVideoUrl(URL.createObjectURL(blob));
+      setRenderSeconds(response.headers.get("X-Render-Seconds") || "");
+      setNotice("LongCat Avatar 1.6 generated a preview. Review identity, lip-sync, expressions and body movement before publishing.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not generate the avatar preview.");
+    } finally {
+      setRenderBusy(false);
+    }
+  }
+
   function chooseTeachingSegment(index: number) {
     setActiveTeachingSegment(index);
     setActiveBoardActionIndex(0);
@@ -592,7 +642,14 @@ export default function TeacherAvatarStudio({
                 <div className="ts-avatar-plan-closing"><b>Understanding check</b><p>{teachingPlan.closingQuestion}</p></div>
               </>}
             </section>
-            <div className="ts-avatar-video-action"><div><strong>{selectedLessonIds.length} lesson{selectedLessonIds.length === 1 ? "" : "s"} selected for video preparation</strong><small>Lesson text comes from the published course. Video rendering starts only after a real avatar provider is connected.</small></div><button type="button" disabled title="Avatar video provider is not configured yet">Generate teaching videos</button></div>
+            <div className="ts-avatar-video-action"><div><strong>Generate an avatar preview</strong><small>LongCat Avatar 1.6 is connected to the Colab worker. This first preview requires a teacher portrait and an audio recording; TTS is not connected yet.</small></div></div>
+            <div className="ts-avatar-render-controls">
+              <label>Teacher portrait for this render<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => setRenderPortraitFile(event.target.files?.[0] ?? null)}/><small>{renderPortraitFile?.name || "Choose a clear, front-facing portrait (max 20 MB)."}</small></label>
+              <label>Generated teacher speech audio<input type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/x-m4a" onChange={event => setRenderAudioFile(event.target.files?.[0] ?? null)}/><small>{renderAudioFile?.name || "Choose WAV, MP3, FLAC or M4A audio (max 100 MB)."}</small></label>
+              <button type="button" className="ts-primary" disabled={renderBusy || !teachingPlan || !renderPortraitFile || !renderAudioFile || !state?.profile?.consentActive || selectedAvatarEngine !== "longcat-avatar-1.6"} onClick={() => void generateAvatarPreview()}>{renderBusy ? "Generating avatar video in Colab…" : "Generate LongCat preview"}</button>
+              {selectedAvatarEngine !== "longcat-avatar-1.6" && <small>Only LongCat Avatar 1.6 is connected for rendering in this first integration. Other options remain available for later adapters.</small>}
+              {renderVideoUrl && <div className="ts-avatar-render-result"><video controls playsInline src={renderVideoUrl}/><small>{renderSeconds ? "Render time: " + renderSeconds + " seconds" : "Preview generated"} · Not published to students.</small></div>}
+            </div>
           </>}
         </section>
 
