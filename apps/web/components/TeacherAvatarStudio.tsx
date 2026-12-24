@@ -49,6 +49,11 @@ type CourseLesson = {
   isPublished: boolean;
   sequence: number;
 };
+type TeachingBoardAction = { action: "write_text" | "draw_diagram" | "show_formula" | "show_code" | "highlight" | "clear_board" | "show_image"; title: string; content: string; visualBrief: string; language: string | null };
+type TeachingSegment = { sequence: number; purpose: string; spokenText: string; expression: string; gesture: string; boardActions: TeachingBoardAction[]; checkUnderstanding: boolean };
+type TeachingPlan = { provider: string; model: string; courseTitle: string; lessonTitle: string; teachingGoal: string; omittedMaterial: string[]; segments: TeachingSegment[]; closingQuestion: string; requiresTeacherReview: boolean };
+type AvailableModels = { models: { name: string }[] };
+
 
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
 const BASE = "/api/v1/teacher/avatar";
@@ -105,6 +110,15 @@ export default function TeacherAvatarStudio({
   const [courseLessons, setCourseLessons] = useState<CourseLesson[]>([]);
   const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([]);
   const [selectedLessonId, setSelectedLessonId] = useState("");
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [selectedModel, setSelectedModel] = useState("");
+  const [modelLoading, setModelLoading] = useState(true);
+  const [modelError, setModelError] = useState("");
+  const [teacherInstructions, setTeacherInstructions] = useState(DEFAULT_TEACHING_INSTRUCTIONS);
+  const [teachingPlan, setTeachingPlan] = useState<TeachingPlan | null>(null);
+  const [activeTeachingSegment, setActiveTeachingSegment] = useState(0);
+  const [activeBoardActionIndex, setActiveBoardActionIndex] = useState(0);
+  const [planBusy, setPlanBusy] = useState(false);
   const [courseLoading, setCourseLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -216,6 +230,11 @@ export default function TeacherAvatarStudio({
     () => courseLessons.find(lesson => lesson.id === selectedLessonId) ?? null,
     [courseLessons, selectedLessonId]
   );
+  const currentTeachingSegment = teachingPlan?.segments[activeTeachingSegment] ?? null;
+  const currentBoardAction = currentTeachingSegment?.boardActions[activeBoardActionIndex] ?? currentTeachingSegment?.boardActions[0] ?? null;
+  const boardDiagramNodes = currentBoardAction?.action === "draw_diagram"
+    ? currentBoardAction.content.split(/\\s*(?:-->|->|→)\\s*/).map(value => value.trim()).filter(Boolean)
+    : [];
   const consentActive = state?.profile?.consentActive === true;
   const photoCount = state?.media.filter(item => item.mediaType === "photo").length ?? 0;
   const videoCount = state?.media.filter(item => item.mediaType === "video").length ?? 0;
