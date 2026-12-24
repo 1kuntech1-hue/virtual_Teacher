@@ -671,7 +671,7 @@ export default function TeacherAvatarStudio({
           <div className="ts-avatar-status-row"><span>Teacher profile</span><b>{state?.profile ? "Saved" : "Not set up"}</b></div>
           <div className="ts-avatar-status-row"><span>Likeness permission</span><b>{consentActive ? "Active" : "Not active"}</b></div>
           <div className="ts-avatar-status-row"><span>Source media</span><b>{state?.media.length ? "Uploaded" : "Waiting"}</b></div>
-          <div className="ts-avatar-status-row"><span>Avatar engine</span><b className={selectedAvatarEngine === "longcat-avatar-1.6" ? "not-ready" : "not-ready"}>{selectedAvatarEngine ? AVATAR_ENGINES.find(engine => engine.id === selectedAvatarEngine)?.name + " selected" : "Choose an engine"}</b></div>
+          <div className="ts-avatar-status-row"><span>Avatar engine</span><b className="not-ready">{selectedAvatarEngine ? AVATAR_ENGINES.find(engine => engine.id === selectedAvatarEngine)?.name + " selected" : "Choose an engine"}</b></div>
           {state?.jobs.length ? <div className="ts-avatar-job-list">{state.jobs.map(job => <article key={job.id}><strong>{job.jobType}</strong><span>{job.status} · {job.provider}</span><p>{job.message}</p></article>)}</div> : <p className="ts-avatar-provider-note">Your uploads and permissions are saved. No avatar model is being trained and no video is being rendered yet because a generation provider is not connected.</p>}
         </section>
 
