@@ -174,7 +174,7 @@ def test_chapter_payload_normalizes_common_ollama_variations() -> None:
 
 
 def test_teaching_plan_endpoint(monkeypatch) -> None:
-    from app.schemas import TeachingPlanResponse, TeachingSegment, TeachingBoardAction
+    from app.schemas import TeachingBoardAction, TeachingPlanResponse, TeachingSegment
 
     async def fake_plan(request):
         return TeachingPlanResponse(
