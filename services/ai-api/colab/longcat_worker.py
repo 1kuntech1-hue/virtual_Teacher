@@ -34,7 +34,7 @@ def check_token(value: str | None) -> None:
 async def health():
     gpu_count = torch.cuda.device_count() if torch.cuda.is_available() else 0
     gpu_memory_gb = [round(torch.cuda.get_device_properties(i).total_memory / (1024 ** 3), 1) for i in range(gpu_count)]
-    hardware_ok = gpu_count >= 2 or (gpu_count == 1 and gpu_memory_gb[0] >= 78)
+    hardware_ok = sum(gpu_memory_gb) >= 78 and (gpu_count >= 2 or (gpu_count == 1 and gpu_memory_gb[0] >= 78))
     files_ok = ROOT.exists() and (ROOT / "run_demo_avatar_single_audio_to_video.py").is_file()
     files_ok = files_ok and (CHECKPOINT / "loraB" / "lora.safetensors").is_file() and (BASE_WEIGHTS / "text_encoder").exists()
     return {
@@ -66,7 +66,7 @@ def run_render_job(job_id: str, work: Path, input_json: Path, output_dir: Path, 
         num_segments = max(1, math.ceil(max(0.0, duration - 3.72) / 3.2) + 1)
         gpu_count = torch.cuda.device_count() if torch.cuda.is_available() else 0
         gpu_memory_gb = [torch.cuda.get_device_properties(i).total_memory / (1024 ** 3) for i in range(gpu_count)]
-        if gpu_count >= 2:
+        if gpu_count >= 2 and sum(gpu_memory_gb) >= 78:
             process_count, context_size = 2, 2
         elif gpu_count == 1 and gpu_memory_gb[0] >= 78:
             process_count, context_size = 1, 1
@@ -125,8 +125,8 @@ async def render_avatar(
         raise HTTPException(status_code=503, detail="LongCat model weights are not fully installed.")
     gpu_count = torch.cuda.device_count() if torch.cuda.is_available() else 0
     gpu_memory_gb = [torch.cuda.get_device_properties(i).total_memory / (1024 ** 3) for i in range(gpu_count)]
-    if not (gpu_count >= 2 or (gpu_count == 1 and gpu_memory_gb[0] >= 78)):
-        raise HTTPException(status_code=503, detail=f"Unsupported GPU allocation: {gpu_memory_gb} GB VRAM. Need two GPUs or one approximately 80 GB GPU.")
+    if not (sum(gpu_memory_gb) >= 78 and (gpu_count >= 2 or (gpu_count == 1 and gpu_memory_gb[0] >= 78))):
+        raise HTTPException(status_code=503, detail=f"Unsupported GPU allocation: {gpu_memory_gb} GB VRAM. Need at least approximately 78 GB total VRAM across two GPUs, or one approximately 80 GB GPU.")
     image_ext = Path(image.filename or "teacher.png").suffix.lower()
     audio_ext = Path(audio.filename or "speech.wav").suffix.lower()
     if image_ext not in (".png", ".jpg", ".jpeg", ".webp"):
