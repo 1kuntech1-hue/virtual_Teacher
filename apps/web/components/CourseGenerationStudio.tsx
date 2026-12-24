@@ -303,15 +303,6 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     window.addEventListener("vt-course-draft-ready", onDraftReady);
     return () => window.removeEventListener("vt-course-draft-ready", onDraftReady);
   }, [courseId]);
-  useEffect(() => {
-    try {
-      const savedPrompt = localStorage.getItem("vt-course-prompt:" + courseId);
-      if (savedPrompt) {
-        setGenerationInstructions(savedPrompt);
-        setPromptPreset(PROMPT_PRESETS.find(item => item.prompt === savedPrompt)?.id ?? "custom");
-      }
-    } catch { /* Storage is optional; prompt editing remains available in this session. */ }
-  }, [courseId]);
 
   const refreshSavedContent = useCallback(async () => {
     const base = `${COURSE_API}/${courseId}/content`;
@@ -692,7 +683,6 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
   async function saveTeachingPrompt() {
     try {
-      localStorage.setItem("vt-course-prompt:" + courseId, generationInstructions);
       if (plan) await persistCourseIndex();
       setNotice("Teaching prompt saved. It will be restored the next time you open this course.");
     } catch (cause) {
