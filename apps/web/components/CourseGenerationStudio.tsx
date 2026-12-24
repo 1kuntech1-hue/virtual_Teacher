@@ -284,6 +284,19 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   useEffect(() => { void Promise.resolve().then(() => loadModels()); }, [loadModels]);
   useEffect(() => {
     try {
+      const savedDraft = localStorage.getItem("vt-generated-chapter:" + courseId);
+      if (savedDraft) {
+        const parsed = JSON.parse(savedDraft) as { chapter?: GeneratedChapter; focusTopic?: { title: string; description: string } | null };
+        if (parsed.chapter?.lessons?.length) {
+          setGenerated(parsed.chapter);
+          setFocusTopic(parsed.focusTopic ?? null);
+          setNotice("Your unsaved chapter draft was restored.");
+        }
+      }
+    } catch { /* An invalid or unavailable browser draft must not block the course builder. */ }
+  }, [courseId]);
+  useEffect(() => {
+    try {
       const savedPrompt = localStorage.getItem("vt-course-prompt:" + courseId);
       if (savedPrompt) {
         setGenerationInstructions(savedPrompt);
@@ -459,6 +472,8 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         model,
         generationInstructions,
       }, controller.signal);
+      // Keep an unsaved result available if the teacher switches to another workspace tab.
+      try { localStorage.setItem("vt-generated-chapter:" + courseId, JSON.stringify({ chapter: result.chapter, focusTopic: target })); } catch { /* Draft remains available in component state. */ }
       setGenerated(result.chapter); setEditingGenerated(false);
       setNotice(target ? `Detailed topic draft generated for "${target.title}". Review it, then add it to the existing chapter.` : "Chapter draft generated. Run the quality review, then save it to your course.");
     } catch (cause) {
@@ -477,7 +492,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       const selectedPlanChapter = plan.chapters.find(chapter => chapter.sequence === generated.sequence) ?? plan.chapters[selectedChapter];
       const continuationInstructions = [
         generationInstructions,
-        "CONTINUATION TASK: Continue ONLY from the pending subsection in this progress summary. Do not repeat any completed subsection or lesson. Preserve the same subject-specific teaching style, depth, language and formatting. Continue with new lessons for the pending material. Do not add a second continuation summary unless more work remains. If more work still remains, append an updated CONTINUATION SUMMARY and READY TO CONTINUE block. Add the final chapter summary, quiz and answer key only when all approved subsections are complete.",
+        "SECOND-INFERENCE CONTINUATION TASK: First write a concise progress header with exactly these fields: Subject; Chapter name; Completed sub-topics (numbered); Pending sub-topics (numbered); Chapter flow (two sentences). Then continue ONLY from the first pending sub-topic. Do not repeat any completed explanation, example, quiz or lesson. Preserve the same language, depth, subject-specific teaching method and formatting. For each pending sub-topic use the complete seven-part structure from the main prompt. If the chapter still cannot be completed, put an updated CONTINUATION SUMMARY and READY TO CONTINUE at the very end of the final page. If all approved sub-topics are now complete, add the chapter summary (10–15 points), important terms/formulas/dates, 10 MCQs, 5 short-answer questions and complete explained solutions exactly once. Never include the final chapter assessment while any sub-topic remains pending.",
         summary,
       ].join("\n\n");
       const priorTitles = generated.lessons.map(lesson => lesson.title).join("; ");
@@ -548,6 +563,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       await refreshSavedContent();
       setNotice(focusTopic ? `Added ${generated.lessons.length} detailed lesson(s) for "${focusTopic.title}" to the existing chapter as drafts.` : `Saved "${generated.title}" and ${generated.lessons.length} lesson draft(s) to your course.`);
       setGenerated(null); setReview(null); setFocusTopic(null);
+      try { localStorage.removeItem("vt-generated-chapter:" + courseId); } catch { /* Ignore unavailable storage. */ }
       await onSaved();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save chapter drafts.");
