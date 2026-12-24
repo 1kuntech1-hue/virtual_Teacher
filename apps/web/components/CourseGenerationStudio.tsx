@@ -232,6 +232,15 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   }, [tenantId, model]);
 
   useEffect(() => { void Promise.resolve().then(() => loadModels()); }, [loadModels]);
+  useEffect(() => {
+    try {
+      const savedPrompt = localStorage.getItem("vt-course-prompt:" + courseId);
+      if (savedPrompt) {
+        setGenerationInstructions(savedPrompt);
+        setPromptPreset(PROMPT_PRESETS.find(item => item.prompt === savedPrompt)?.id ?? "custom");
+      }
+    } catch { /* Storage is optional; prompt editing remains available in this session. */ }
+  }, [courseId]);
 
   const refreshSavedContent = useCallback(async () => {
     const base = `${COURSE_API}/${courseId}/content`;
@@ -585,12 +594,52 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
     setReview(null);
   }
 
-  const savedBookPages = savedContentChapters.flatMap(chapter => chapter.lessons.flatMap((lesson, lessonIndex) =>
-    splitBookContent(lesson.content).map((content, partIndex, parts) => ({
-      chapter, lesson, lessonIndex, partIndex, partCount: parts.length, content,
-    }))
-  ));
+  // Paginate by chapter, not by individual topic: topics flow together on each A4 sheet.
+  // Every new chapter begins on a fresh page; long chapters continue onto following pages.
+  const savedBookPages = savedContentChapters.flatMap(chapter => {
+    const chapterContent = chapter.lessons.map((lesson, lessonIndex) =>
+      "## " + chapter.sequence + "." + (lessonIndex + 1) + " " + lesson.title + "\n\n" +
+      (lesson.description ? lesson.description + "\n\n" : "") + lesson.content +
+      "\n\n*Duration: " + lesson.durationMinutes + " minutes · Draft*"
+    ).join("\n\n");
+    return splitBookContent(chapterContent, 3600).map((content, partIndex, parts) => ({
+      chapter, partIndex, partCount: parts.length, content,
+    }));
+  });
   const totalBookPages = 1 + savedBookPages.length;
+
+  async function saveTeachingPrompt() {
+    try {
+      localStorage.setItem("vt-course-prompt:" + courseId, generationInstructions);
+      if (plan) await persistCourseIndex();
+      setNotice("Teaching prompt saved. It will be restored the next time you open this course.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save the teaching prompt.");
+    }
+  }
+
+  function downloadBookAsPdf() {
+    const book = document.querySelector(".ts-ai-saved-book");
+    if (!book) return;
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      setError("Allow pop-ups for this site to download the course book as PDF.");
+      return;
+    }
+    printWindow.document.open();
+    printWindow.document.write("<!doctype html><html><head><meta charset='utf-8'><title>Course Book</title><style>" +
+      "@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#172033}" +
+      ".ts-ai-saved-book{width:210mm;margin:0 auto}.ts-ai-book-page{position:relative;width:210mm;min-height:297mm;margin:0;padding:18mm 18mm 25mm;page-break-after:always;break-after:page}" +
+      ".ts-ai-book-cover,.ts-ai-saved-book-chapter{border:0;box-shadow:none;background:#fff}.ts-ai-page-number{position:absolute;right:18mm;bottom:10mm}" +
+      ".ts-ai-markdown{font-size:13px;line-height:1.7;overflow-wrap:anywhere}.ts-ai-markdown pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;padding:12px}" +
+      ".ts-ai-markdown table{width:100%;border-collapse:collapse}.ts-ai-markdown th,.ts-ai-markdown td{border:1px solid #cbd5e1;padding:7px;text-align:left;vertical-align:top}" +
+      ".ts-ai-saved-book-lesson{margin:1rem 0;padding-bottom:.7rem;border-bottom:1px solid #e2e8f0}" +
+      "@media screen{body{background:#e2e8f0}.ts-ai-book-page{margin:12px auto;background:#fff;box-shadow:0 4px 18px #0002}}" +
+      "</style></head><body>" + book.outerHTML + "</body></html>");
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.setTimeout(() => printWindow.print(), 500);
+  }
 
   return <section className="ts-ai-studio">
     <div className="ts-ai-heading">
@@ -615,12 +664,6 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
         <input value={audience} onChange={event => { setPlanSavedAt(""); setAudience(event.target.value); }} maxLength={200} disabled={busy}/>
       </label>
     </div>
-
-    <div className="ts-ai-prompt-editor"><label className="ts-ai-generation-instructions">Teaching prompt
-      <select value={promptPreset} onChange={event => { const selected = PROMPT_PRESETS.find(item => item.id === event.target.value); setPromptPreset(event.target.value); if (selected) { setGenerationInstructions(selected.prompt); setPlanSavedAt(""); } }} disabled={busy}>{PROMPT_PRESETS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
-      <textarea value={generationInstructions} onChange={event => { setPlanSavedAt(""); setGenerationInstructions(event.target.value); }} rows={6} maxLength={4000} placeholder="Edit the selected prompt. Every instruction here is sent to the AI before generation." disabled={busy}/>
-      <small>Choose a subject-specific starting prompt, then edit any instruction. Your prompt is saved with the course index and used for both planning and lesson generation.</small>
-    </label></div>
 
     {restoringPlan && <p className="ts-ai-progress" role="status">Checking for a saved course index…</p>}
     {!plan && <form className="ts-ai-source" onSubmit={createPlan}>
@@ -656,8 +699,16 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
           </div>)}
           {editingIndex && <button type="button" className="ts-text-button" onClick={() => addPlannedSection(index)} disabled={busy || (chapter.sections ?? []).length >= 15}>＋ Add topic</button>}
           <div className="ts-ai-paper-tools"><button type="button" className={selectedChapter === index ? "ts-text-button is-selected" : "ts-text-button"} onClick={() => { setSelectedChapter(index); setNotice(`Chapter ${chapter.sequence} selected. Use Generate selected chapter below, or generate a specific subsection.`); }}>{selectedChapter === index ? "✓ Selected" : `Select chapter ${chapter.sequence}`}</button><button type="button" className="ts-text-button" onClick={() => { setSelectedChapter(index); void generateChapter(undefined, index); }} disabled={busy || !model}>{busy && selectedChapter === index ? "Generating…" : "Generate chapter in detail"}</button></div>
+          {savedContentChapters.filter(saved => saved.sequence === chapter.sequence).map(saved => <button key={saved.id} type="button" className="ts-text-button ts-ai-jump-to-chapter" onClick={() => document.getElementById("saved-chapter-" + saved.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>Go to Chapter {chapter.sequence} pages ↓</button>)}
         </article>)}
       </div>
+
+      <div className="ts-ai-prompt-editor"><label className="ts-ai-generation-instructions">Teaching prompt
+        <select value={promptPreset} onChange={event => { const selected = PROMPT_PRESETS.find(item => item.id === event.target.value); setPromptPreset(event.target.value); if (selected) { setGenerationInstructions(selected.prompt); setPlanSavedAt(""); } }} disabled={busy}>{PROMPT_PRESETS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
+        <textarea value={generationInstructions} onChange={event => { setPlanSavedAt(""); setGenerationInstructions(event.target.value); }} rows={10} maxLength={12000} placeholder="Edit the complete teaching prompt before generating content." disabled={busy}/>
+        <small>This prompt is below the course index, is used for chapter generation and can be saved independently.</small>
+        <button type="button" className="ts-secondary" onClick={() => void saveTeachingPrompt()} disabled={busy}>Save teaching prompt</button>
+      </label></div>
 
       {editingIndex && <div className="ts-ai-actions"><button type="button" className="ts-secondary" onClick={addPlannedChapter} disabled={busy || plan.chapters.length >= 20}>＋ Add chapter</button><button type="button" className="ts-secondary" onClick={removePlannedChapter} disabled={busy || plan.chapters.length <= 1}>Remove selected chapter</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(-1)} disabled={busy || selectedChapter === 0}>Move selected up</button><button type="button" className="ts-secondary" onClick={() => movePlannedChapter(1)} disabled={busy || selectedChapter >= plan.chapters.length - 1}>Move selected down</button></div>}
       <div className="ts-ai-actions ts-ai-index-actions">
@@ -670,7 +721,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       {planSavedAt && <small className="ts-ai-saved-label">Saved · {new Date(planSavedAt).toLocaleString()}</small>}
       {(stage || batchProgress) && !generated && <div className="ts-ai-progress-panel" role="status" aria-live="polite"><strong>{stage || "Generation progress"}</strong>{batchProgress && <span>{batchProgress.completed} of {batchProgress.total} chapters saved as drafts</span>}{busy && <span className="ts-ai-progress-track"><span /></span>}{busy && <button type="button" className="ts-secondary" onClick={stopInference}>Stop inference</button>}</div>}
       {error && <p className="ts-alert error" role="alert">{error}</p>}{notice && <p className="ts-alert success" role="status">{notice}</p>}
-      {savedContentChapters.length > 0 && <><section className="ts-ai-saved-book"><header className="ts-ai-book-cover ts-ai-book-page"><p className="ts-kicker">SAVED COURSE BOOK</p><h4>{plan.courseTitle}</h4><p>Contents</p><ol>{savedContentChapters.map(chapter => <li key={chapter.id}>Chapter {chapter.sequence}: {chapter.title}{chapter.lessons.length > 0 && <ol>{chapter.lessons.map((lesson, index) => <li key={lesson.id}>{chapter.sequence}.{index + 1} {lesson.title}</li>)}</ol>}</li>)}</ol><small className="ts-ai-page-number">Page 1 of {totalBookPages}</small></header>{savedBookPages.map((page, pageIndex) => <article className="ts-ai-saved-book-chapter ts-ai-book-page" key={page.lesson.id + "-" + page.partIndex} id={page.partIndex === 0 ? `saved-chapter-${page.chapter.id}` : undefined}>{page.partIndex === 0 && <><h5>Chapter {page.chapter.sequence}: {page.chapter.title}</h5>{page.chapter.description && <p>{page.chapter.description}</p>}<section className="ts-ai-saved-book-lesson"><h6>{page.chapter.sequence}.{page.lessonIndex + 1} {page.lesson.title}</h6>{page.lesson.description && <p>{page.lesson.description}</p>}</section></>}{page.partCount > 1 && <p className="ts-ai-page-continuation">{page.lesson.title} · continued</p>}<LessonMarkdown content={page.content}/>{page.partIndex === page.partCount - 1 && <small>{page.lesson.durationMinutes} minutes · Draft</small>}<small className="ts-ai-page-number">Page {pageIndex + 2} of {totalBookPages}</small></article>)}</section><p className="ts-ai-book-page-count" aria-live="polite">A4 book · {totalBookPages} pages</p></>}
+      {savedContentChapters.length > 0 && <><div className="ts-ai-actions ts-ai-book-actions"><button type="button" className="ts-primary" onClick={downloadBookAsPdf}>Download book / Save as PDF</button></div><section className="ts-ai-saved-book"><header className="ts-ai-book-cover ts-ai-book-page"><p className="ts-kicker">SAVED COURSE BOOK</p><h4>{plan.courseTitle}</h4><p>Contents</p><ol>{savedContentChapters.map(chapter => <li key={chapter.id}>Chapter {chapter.sequence}: {chapter.title}{chapter.lessons.length > 0 && <ol>{chapter.lessons.map((lesson, index) => <li key={lesson.id}>{chapter.sequence}.{index + 1} {lesson.title}</li>)}</ol>}</li>)}</ol><small className="ts-ai-page-number">Page 1 of {totalBookPages}</small></header>{savedBookPages.map((page, pageIndex) => <article className="ts-ai-saved-book-chapter ts-ai-book-page" key={page.chapter.id + "-" + page.partIndex} id={page.partIndex === 0 ? "saved-chapter-" + page.chapter.id : undefined}>{page.partIndex === 0 && <><h5>Chapter {page.chapter.sequence}: {page.chapter.title}</h5>{page.chapter.description && <p>{page.chapter.description}</p>}</>}{page.partIndex > 0 && <p className="ts-ai-page-continuation">Chapter {page.chapter.sequence} · continued</p>}<LessonMarkdown content={page.content}/><small className="ts-ai-page-number">Page {pageIndex + 2} of {totalBookPages}</small></article>)}</section><p className="ts-ai-book-page-count" aria-live="polite">A4 book · {totalBookPages} pages</p></>}
     </div>}
     {batchReviewSummaries.length > 0 && <div className="ts-ai-review"><p className="ts-kicker">BATCH QUALITY REVIEW</p><h4>Reviewer Agent summaries</h4><ul>{batchReviewSummaries.map((summary, index) => <li key={index}>{summary}</li>)}</ul></div>}
 
