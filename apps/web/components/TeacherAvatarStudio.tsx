@@ -340,6 +340,10 @@ export default function TeacherAvatarStudio({
             <button className="ts-primary" disabled={busy || !file || !consentActive || (state?.media.length ?? 0) >= 10}>{busy ? "Uploading securely…" : "Upload " + mediaType}</button>
             {!consentActive && <small className="ts-avatar-inline-hint">Confirm likeness permission below before uploading.</small>}
           </form>
+          <div className="ts-avatar-library-inline">
+            <div className="ts-avatar-library-heading"><div><span>YOUR UPLOADS</span><strong>Source media library</strong></div><b>{state?.media.length ?? 0} / 10</b></div>
+            {state?.media.length ? <div className="ts-avatar-media-list">{state.media.map(item => <article key={item.id}><div className="ts-avatar-media-kind">{item.mediaType === "video" ? "▶" : "▧"}</div><div className="ts-avatar-media-info"><strong>{item.originalFileName}</strong><span>{item.mediaType.toUpperCase()} · {formatSize(item.sizeBytes)} · {new Date(item.uploadedAtUtc).toLocaleString()}</span><small>Private storage · {item.status}</small></div><button className="ts-secondary" disabled={busy} onClick={() => void deleteMedia(item.id)}>Delete</button></article>)}</div> : <p className="ts-avatar-empty">Uploaded photos and videos will appear here.</p>}
+          </div>
         </section>
 
         <section className="ts-avatar-card ts-avatar-course">
@@ -373,10 +377,6 @@ export default function TeacherAvatarStudio({
           </>}
         </section>
 
-        <section className="ts-avatar-card ts-avatar-assets">
-          <div className="ts-avatar-card-heading"><div><span>04 / YOUR LIBRARY</span><h4>Source media library</h4><p>Manage the private files uploaded for your teaching identity.</p></div><b>{state?.media.length ?? 0} FILES</b></div>
-          {state?.media.length ? <div className="ts-avatar-media-list">{state.media.map(item => <article key={item.id}><div className="ts-avatar-media-kind">{item.mediaType === "video" ? "▶" : "▧"}</div><div className="ts-avatar-media-info"><strong>{item.originalFileName}</strong><span>{item.mediaType.toUpperCase()} · {formatSize(item.sizeBytes)} · {new Date(item.uploadedAtUtc).toLocaleString()}</span><small>Private storage · {item.status}</small></div><button className="ts-secondary" disabled={busy} onClick={() => void deleteMedia(item.id)}>Delete</button></article>)}</div> : <p className="ts-avatar-empty">Your uploaded photos and videos will appear here.</p>}
-        </section>
       </div>
 
       <aside className="ts-avatar-side-column">
