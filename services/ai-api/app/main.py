@@ -1,7 +1,7 @@
 import httpx
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
@@ -145,7 +145,7 @@ async def course_outline(request: CourseOutlineRequest) -> CourseOutlineResponse
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-@app.post("/api/v1/avatar/render", tags=["virtual-teacher"])
+@app.post("/api/v1/avatar/render", status_code=202, tags=["virtual-teacher"])
 async def render_avatar_video(
     image: UploadFile = File(...),
     audio: UploadFile = File(...),
@@ -169,7 +169,7 @@ async def render_avatar_video(
     }
     data = {"prompt": prompt, "resolution": resolution, "use_int8": str(use_int8).lower()}
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(7200.0, connect=30.0)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=30.0)) as client:
             response = await client.post(
                 settings.avatar_worker_base_url.rstrip("/") + "/v1/render",
                 headers={"Authorization": f"Bearer {settings.avatar_worker_token}"},
@@ -182,16 +182,56 @@ async def render_avatar_video(
             except ValueError:
                 detail = "Avatar worker failed (HTTP " + str(response.status_code) + ")."
             raise HTTPException(status_code=response.status_code, detail=detail)
+        return JSONResponse(content=response.json(), status_code=response.status_code)
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="Could not submit the avatar job to Colab in time.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach the Colab avatar worker. Check its tunnel URL and runtime.") from exc
+
+
+@app.get("/api/v1/avatar/jobs/{job_id}", tags=["virtual-teacher"])
+async def avatar_render_job_status(job_id: str):
+    if not settings.avatar_worker_base_url or not settings.avatar_worker_token:
+        raise HTTPException(status_code=503, detail="Avatar rendering worker is not configured.")
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(
+                settings.avatar_worker_base_url.rstrip("/") + f"/v1/jobs/{job_id}",
+                headers={"Authorization": f"Bearer {settings.avatar_worker_token}"},
+            )
+        if response.status_code >= 400:
+            try:
+                detail = response.json().get("detail", "Avatar worker job lookup failed.")
+            except ValueError:
+                detail = "Avatar worker job lookup failed."
+            raise HTTPException(status_code=response.status_code, detail=detail)
+        return response.json()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach the Colab avatar worker.") from exc
+
+
+@app.get("/api/v1/avatar/jobs/{job_id}/video", tags=["virtual-teacher"])
+async def avatar_render_job_video(job_id: str):
+    if not settings.avatar_worker_base_url or not settings.avatar_worker_token:
+        raise HTTPException(status_code=503, detail="Avatar rendering worker is not configured.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(600.0, connect=30.0)) as client:
+            response = await client.get(
+                settings.avatar_worker_base_url.rstrip("/") + f"/v1/jobs/{job_id}/video",
+                headers={"Authorization": f"Bearer {settings.avatar_worker_token}"},
+            )
+        if response.status_code >= 400:
+            try:
+                detail = response.json().get("detail", "Rendered video is not available.")
+            except ValueError:
+                detail = "Rendered video is not available."
+            raise HTTPException(status_code=response.status_code, detail=detail)
         return Response(
             content=response.content,
             media_type="video/mp4",
-            headers={
-                "Content-Disposition": response.headers.get("content-disposition", 'attachment; filename="virtual-teacher.mp4"'),
-                "X-Avatar-Engine": response.headers.get("x-avatar-engine", "longcat-avatar-1.6"),
-                "X-Render-Seconds": response.headers.get("x-render-seconds", ""),
-            },
+            headers={"Content-Disposition": response.headers.get("content-disposition", 'attachment; filename="virtual-teacher.mp4"')},
         )
     except httpx.TimeoutException as exc:
-        raise HTTPException(status_code=504, detail="Avatar rendering timed out. Check that the Colab worker is still running.") from exc
+        raise HTTPException(status_code=504, detail="Timed out while downloading the rendered video.") from exc
     except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="Could not reach the Colab avatar worker. Check its tunnel URL and runtime.") from exc
+        raise HTTPException(status_code=502, detail="Could not download the rendered video from Colab.") from exc
