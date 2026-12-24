@@ -261,27 +261,25 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   const resumeBatchRef = useRef<(() => void) | null>(null);
   const [batchPaused, setBatchPaused] = useState(false);
 
-  const loadModels = useCallback(async (preferredName?: string) => {
-    setModelStatus("Checking local Ollama models…");
+  const loadModels = useCallback(async () => {
+    setModelStatus("Checking available Ollama models…");
     try {
       const result = await request<{ models: Model[] }>(COURSE_API + "/ai/models", tenantId);
       setModels(result.models);
-      const preferred = (preferredName && result.models.find(item => item.name === preferredName))
-        ?? result.models.find(item => item.name === model)
-        ?? result.models.find(item => item.name === "gemma:2b")
-        ?? result.models.find(item => item.name === "phi3:latest")
-        ?? result.models.find(item => item.name === "gemma3:4b")
-        ?? result.models[0];
-      if (preferred) setModel(preferred.name);
-      setModelStatus(result.models.length ? `${result.models.length} installed Ollama model(s) found` : "Ollama is reachable, but no text-generation models were found.");
+      setModelStatus(result.models.length ? `${result.models.length} installed Ollama model(s) found. Choose the model you want to use.` : "Ollama is reachable, but no text-generation models were found.");
     } catch (cause) {
       setModels([]);
-      setModel("");
-      setModelStatus(cause instanceof Error ? cause.message : "Could not connect to the local AI service.");
+      setModelStatus(cause instanceof Error ? cause.message : "Could not connect to the AI service.");
     }
-  }, [tenantId, model]);
+  }, [tenantId]);
 
-  useEffect(() => { void Promise.resolve().then(() => loadModels()); }, [loadModels]);
+  useEffect(() => {
+    try {
+      const savedModel = localStorage.getItem("vt-ollama-model");
+      if (savedModel) setModel(savedModel);
+    } catch { /* Model choice remains available for this session. */ }
+    void loadModels();
+  }, [loadModels]);
   useEffect(() => {
     const restoreDraft = () => {
       try {
@@ -342,7 +340,6 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
       setOutlineText(saved.outlineText ?? "");
       setAudience(saved.audience ?? "Beginner learners");
       setLanguage(saved.language ?? "English");
-      setModel(saved.model ?? "");
       setSelectedChapter(0);
       setPlanSavedAt(saved.updatedAtUtc ?? "");
       setNotice("Your previously saved course index has been restored.");
@@ -721,8 +718,14 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
 
     <div className="ts-ai-config">
       <label>AI model
-        <select value={model} onChange={event => { setPlanSavedAt(""); setModel(event.target.value); }} disabled={!models.length || busy}>
-          {models.length ? models.map(item => <option key={item.name} value={item.name}>{item.name}{item.parameterSize ? ` · ${item.parameterSize}` : ""}{item.size ? ` · ${sizeLabel(item.size)}` : ""}</option>) : <option value="">No models available</option>}
+        <select value={model} onChange={event => {
+          const chosen = event.target.value;
+          setPlanSavedAt("");
+          setModel(chosen);
+          try { if (chosen) localStorage.setItem("vt-ollama-model", chosen); else localStorage.removeItem("vt-ollama-model"); } catch { /* Model remains selected for this session. */ }
+        }} disabled={!models.length || busy}>
+          <option value="">Choose an installed model…</option>
+          {models.map(item => <option key={item.name} value={item.name}>{item.name}{item.parameterSize ? ` · ${item.parameterSize}` : ""}{item.size ? ` · ${sizeLabel(item.size)}` : ""}</option>)}
         </select>
         <small>{modelStatus} The selector lists models installed on the active Ollama server.</small>
         <button type="button" className="ts-secondary" onClick={() => void loadModels()} disabled={busy}>↻ Refresh installed models</button>
