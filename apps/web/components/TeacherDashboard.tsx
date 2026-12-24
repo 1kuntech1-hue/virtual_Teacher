@@ -61,45 +61,76 @@ function splitDocumentContent(content: string, limit = 1800): string[] {
   return pages.length ? pages : [""];
 }
 
-function renderDocumentInline(line: string, key: string): ReactNode {
-  const normalized = line.replace(/\\(?=\*\*)/g, "");
-  return normalized.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\x60[^\x60]+\x60)/g).map((part, index) => {
-    if (part.startsWith("**") && part.endsWith("**")) return <strong key={key + index}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith("*") && part.endsWith("*")) return <em key={key + index}>{part.slice(1, -1)}</em>;
-    if (part.startsWith("\x60") && part.endsWith("\x60")) return <code key={key + index}>{part.slice(1, -1)}</code>;
-    return part;
+function renderInlineMarkdown(line: string, key: string): ReactNode {
+  line = line.replace(/\\(?=\*\*)/g, "");
+  const pieces = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\x60[^\x60]+\x60|\[[^\]]+\]\([^)]*\))/g);
+  return pieces.map((piece, index) => {
+    if (piece.startsWith("**") && piece.endsWith("**")) return <strong key={key + index}>{piece.slice(2, -2)}</strong>;
+    if (piece.startsWith("*") && piece.endsWith("*")) return <em key={key + index}>{piece.slice(1, -1)}</em>;
+    if (piece.startsWith("\x60") && piece.endsWith("\x60")) return <code key={key + index}>{piece.slice(1, -1)}</code>;
+    const link = piece.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+    if (link) return <a key={key + index} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a>;
+    return piece;
   });
 }
 
 function LessonMarkdown({ content }: { content: string }) {
-  const nodes: ReactNode[] = [];
   const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const nodes: ReactNode[] = [];
   let paragraph: string[] = [];
   let list: string[] = [];
+  let tableRows: string[][] = [];
   let code: string[] = [];
   let inCode = false;
-  const flushParagraph = () => { if (paragraph.length) { nodes.push(<p key={"p" + nodes.length}>{renderDocumentInline(paragraph.join(" "), "p" + nodes.length)}</p>); paragraph = []; } };
-  const flushList = () => { if (list.length) { nodes.push(<ul key={"ul" + nodes.length}>{list.map((item, i) => <li key={i}>{renderDocumentInline(item, "li" + i)}</li>)}</ul>); list = []; } };
-  lines.forEach((raw, index) => {
-    const line = inCode ? raw : raw.replace(/^\\(?=#{1,4}\s)/, "").replace(/\\(?=\*\*)/g, "");
+  const flushParagraph = () => { if (paragraph.length) { nodes.push(<p key={"p" + nodes.length}>{renderInlineMarkdown(paragraph.join(" "), "p" + nodes.length)}</p>); paragraph = []; } };
+  const flushList = () => { if (list.length) { nodes.push(<ul key={"ul" + nodes.length}>{list.map((item, i) => <li key={i}>{renderInlineMarkdown(item, "li" + i)}</li>)}</ul>); list = []; } };
+  const flushTable = () => {
+    if (tableRows.length) {
+      const rows = tableRows;
+      nodes.push(<table key={"table" + nodes.length}><tbody>{rows.map((cells, rowIndex) => <tr key={rowIndex}>{cells.map((cell, cellIndex) => rowIndex === 0 ? <th key={cellIndex}>{renderInlineMarkdown(cell, "th" + rowIndex + cellIndex)}</th> : <td key={cellIndex}>{renderInlineMarkdown(cell, "td" + rowIndex + cellIndex)}</td>)}</tr>)}</tbody></table>);
+      tableRows = [];
+    }
+  };
+  lines.forEach((rawLine, index) => {
+    const line = inCode ? rawLine : rawLine.replace(/^\\(?=#{1,4}\s)/, "").replace(/\\(?=\*\*)/g, "");
     if (line.trim().startsWith("```")) {
-      flushParagraph(); flushList();
+      flushParagraph(); flushList(); flushTable();
       if (inCode) { nodes.push(<pre key={"code" + index}><code>{code.join("\n")}</code></pre>); code = []; }
       inCode = !inCode; return;
     }
     if (inCode) { code.push(line); return; }
-    const heading = line.match(/^(#{1,4})\s+(.+)$/);
-    const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
-    const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
-    if (heading) { flushParagraph(); flushList(); const Tag = (heading[1].length === 1 ? "h3" : heading[1].length === 2 ? "h4" : "h5") as "h3" | "h4" | "h5"; nodes.push(<Tag key={"h" + index}>{renderDocumentInline(heading[2], "h" + index)}</Tag>); }
-    else if (bullet || numbered) { flushParagraph(); list.push((bullet ?? numbered)![1]); }
-    else if (!line.trim()) { flushParagraph(); flushList(); }
-    else { flushList(); paragraph.push(line.trim()); }
+    const trimmed = line.trim();
+    const isTable = trimmed.startsWith("|") && trimmed.endsWith("|");
+    if (isTable) {
+      flushParagraph(); flushList();
+      const cells = trimmed.replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+      if (!cells.every(cell => /^:?-{3,}:?$/.test(cell))) tableRows.push(cells);
+      return;
+    }
+    flushTable();
+    if (trimmed.startsWith("[VISUAL AID:")) {
+      flushParagraph(); flushList();
+      nodes.push(<aside className="ts-ai-visual-aid" key={"visual" + index}><strong>Suggested visual aid</strong><p>{trimmed.replace(/^\[VISUAL AID:\s*/i, "").replace(/\]$/, "")}</p></aside>);
+    } else if (/^>\s?/.test(trimmed)) {
+      flushParagraph(); flushList();
+      nodes.push(<blockquote key={"quote" + index}>{renderInlineMarkdown(trimmed.replace(/^>\s?/, ""), "quote" + index)}</blockquote>);
+    } else if (/^---+$/.test(trimmed)) {
+      flushParagraph(); flushList(); nodes.push(<hr key={"hr" + index}/>);
+    } else {
+      const heading = line.match(/^(#{1,4})\s+(.+)$/);
+      const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+      const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+      if (heading) { flushParagraph(); flushList(); const level = heading[1].length; const Tag = (level === 1 ? "h3" : level === 2 ? "h4" : "h5") as "h3" | "h4" | "h5"; nodes.push(<Tag key={"h" + index}>{renderInlineMarkdown(heading[2], "h" + index)}</Tag>); }
+      else if (bullet || numbered) { flushParagraph(); list.push((bullet ?? numbered)![1]); }
+      else if (!trimmed) { flushParagraph(); flushList(); }
+      else { flushList(); paragraph.push(trimmed); }
+    }
   });
   if (inCode) nodes.push(<pre key="code-end"><code>{code.join("\n")}</code></pre>);
-  flushParagraph(); flushList();
-  return <div className="ts-a4-lesson-content ts-ai-markdown">{nodes}</div>;
+  flushParagraph(); flushList(); flushTable();
+  return <div className="ts-ai-markdown">{nodes}</div>;
 }
+
 
 export default function TeacherDashboard() {
   const router = useRouter();
