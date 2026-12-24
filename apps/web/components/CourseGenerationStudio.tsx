@@ -91,7 +91,7 @@ function splitBookContent(content: string, limit = 2600): string[] {
 }
 
 function renderInlineMarkdown(line: string, key: string): ReactNode {
-  line = line.replace(/\\(?=\\*\\*)/g, "");
+  line = line.replace(/\\(?=\*\*)/g, "");
   const pieces = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\x60[^\x60]+\x60|\[[^\]]+\]\([^)]*\))/g);
   return pieces.map((piece, index) => {
     if (piece.startsWith("**") && piece.endsWith("**")) return <strong key={key + index}>{piece.slice(2, -2)}</strong>;
@@ -113,13 +113,13 @@ function LessonMarkdown({ content }: { content: string }) {
   const flushParagraph = () => { if (paragraph.length) { nodes.push(<p key={"p" + nodes.length}>{renderInlineMarkdown(paragraph.join(" "), "p" + nodes.length)}</p>); paragraph = []; } };
   const flushList = () => { if (list.length) { nodes.push(<ul key={"ul" + nodes.length}>{list.map((item, i) => <li key={i}>{renderInlineMarkdown(item, "li" + i)}</li>)}</ul>); list = []; } };
   lines.forEach((rawLine, index) => {
-    const line = inCode ? rawLine : rawLine.replace(/^\\(?=#{1,4}\\s)/, "").replace(/\\(?=\\*\\*)/g, "");
+    const line = inCode ? rawLine : rawLine.replace(/^\\(?=#{1,4}\s)/, "").replace(/\\(?=\*\*)/g, "");
     if (line.trim().startsWith("```")) { flushParagraph(); flushList(); if (inCode) { nodes.push(<pre key={"code" + index}><code>{code.join("\n")}</code></pre>); code = []; } inCode = !inCode; return; }
     if (inCode) { code.push(line); return; }
     const heading = line.match(/^(#{1,4})\s+(.+)$/);
     const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
     const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
-    if (line.trim().startsWith("[VISUAL AID:")) { flushParagraph(); flushList(); nodes.push(<aside className="ts-ai-visual-aid" key={"visual" + index}><strong>Suggested visual aid</strong><p>{line.trim().replace(/^\\[VISUAL AID:\\s*/i, "").replace(/\\]$/, "")}</p></aside>); }
+    if (line.trim().startsWith("[VISUAL AID:")) { flushParagraph(); flushList(); nodes.push(<aside className="ts-ai-visual-aid" key={"visual" + index}><strong>Suggested visual aid</strong><p>{line.trim().replace(/^\[VISUAL AID:\s*/i, "").replace(/\]$/, "")}</p></aside>); }
     else if (heading) { flushParagraph(); flushList(); const level = heading[1].length; const Tag = (level === 1 ? "h3" : level === 2 ? "h4" : "h5") as "h3" | "h4" | "h5"; nodes.push(<Tag key={"h" + index}>{renderInlineMarkdown(heading[2], "h" + index)}</Tag>); }
     else if (bullet || numbered) { flushParagraph(); list.push((bullet ?? numbered)![1]); }
     else if (!line.trim()) { flushParagraph(); flushList(); }
@@ -368,7 +368,7 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   async function continueGeneratedChapter() {
     if (!generated || !plan) return;
     const summary = generated.lessons.map(lesson => lesson.content).join("\n\n")
-      .match(/CONTINUATION SUMMARY[\\s\\S]*?(?=READY TO CONTINUE|$)/i)?.[0];
+      .match(/CONTINUATION SUMMARY[\s\S]*?(?=READY TO CONTINUE|$)/i)?.[0];
     if (!summary) return;
     const controller = new AbortController(); activeController.current = controller;
     setBusy(true); setStage("Continuing from the saved progress summary…"); setError(""); setNotice("");
