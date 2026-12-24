@@ -199,7 +199,8 @@ export default function TeacherAvatarStudio({
     let active = true;
     void Promise.resolve().then(async () => {
       if (!active) return;
-      setTeachingPlan(null);\n      if (!selectedCourseId || !tenantId) {
+      setTeachingPlan(null);
+      if (!selectedCourseId || !tenantId) {
         setCourseChapters([]);
         setCourseLessons([]);
         setSelectedLessonIds([]);
