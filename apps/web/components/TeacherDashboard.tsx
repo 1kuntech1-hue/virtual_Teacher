@@ -504,7 +504,7 @@ export default function TeacherDashboard() {
       {selectedCourse && courseDocument}
     </section>}
 
-    {tab === "builder" && <section className="ts-page ts-builder-page">
+    {(tab === "builder" || (selectedCourse && (builderMode === "ai-guided" || builderMode === "ai-full"))) && <section className="ts-page ts-builder-page" style={{ display: tab === "builder" ? "block" : "none" }}>
       <div className={builderSidebarOpen ? "ts-builder-shell" : "ts-builder-shell sidebar-collapsed"}>
         <aside className="ts-builder-sidebar" aria-label="Course builder navigation">
           <div className="ts-builder-sidebar-head"><strong>COURSE BUILDER</strong><button type="button" onClick={() => setBuilderSidebarOpen(open => !open)} aria-label={builderSidebarOpen ? "Hide course builder sidebar" : "Show course builder sidebar"} title={builderSidebarOpen ? "Hide sidebar" : "Show sidebar"}>{builderSidebarOpen ? "◧" : "☰"}</button></div>
@@ -546,26 +546,26 @@ export default function TeacherDashboard() {
         </section>}
 
       </>}
+      {selectedCourse && (builderMode === "ai-guided" || builderMode === "ai-full") && <div className="ts-ai-generator-slot" style={{ display: builderPanel === "index" ? "block" : "none" }} aria-hidden={builderPanel !== "index"}>
+        <div className="ts-ai-workspace">
+          <button type="button" className="ts-text-button" onClick={() => { setBuilderMode("choose"); setBuilderPanel("mode"); }}>← Back to course-building choices</button>
+          <CourseGenerationStudio
+            key={selectedCourseId}
+            courseId={selectedCourseId}
+            tenantId={tenant.id}
+            courseTitle={selectedCourse.title}
+            creationMode={builderMode === "ai-guided" ? "guided" : "full"}
+            initialSourceMode={builderMode === "ai-guided" ? "hybrid" : "topic"}
+            onSaved={() => loadContent(selectedCourseId, tenant.id)}
+            onOpenDocument={() => { void loadContent(selectedCourseId, tenant.id).then(() => setTab("courses")).catch(cause => setError(cause instanceof Error ? cause.message : "Could not open the A4 course document.")); }}
+          />
+        </div>
+      </div>}
         </div>
       </div>
     </section>}
 
-    {tab === "virtual-teacher" && <section className="ts-page"><div className="ts-section-heading"><div><p className="ts-kicker">YOUR DIGITAL PRESENCE</p><h2>Virtual teacher</h2><p>This is where your personalised teaching avatar will be configured.</p></div></div><TeacherAvatarStudio defaultName={me?.displayName || ""} /></section>}
-    {selectedCourse && (builderMode === "ai-guided" || builderMode === "ai-full") && <div style={{ display: tab === "builder" && builderPanel === "index" ? "block" : "none" }} aria-hidden={!(tab === "builder" && builderPanel === "index")}>
-      <div className="ts-ai-workspace">
-        <button type="button" className="ts-text-button" onClick={() => { setBuilderMode("choose"); setBuilderPanel("mode"); }}>← Back to course-building choices</button>
-        <CourseGenerationStudio
-          key={selectedCourseId}
-          courseId={selectedCourseId}
-          tenantId={tenant.id}
-          courseTitle={selectedCourse.title}
-          creationMode={builderMode === "ai-guided" ? "guided" : "full"}
-          initialSourceMode={builderMode === "ai-guided" ? "hybrid" : "topic"}
-          onSaved={() => loadContent(selectedCourseId, tenant.id)}
-          onOpenDocument={() => { void loadContent(selectedCourseId, tenant.id).then(() => setTab("courses")).catch(cause => setError(cause instanceof Error ? cause.message : "Could not open the A4 course document.")); }}
-        />
-      </div>
-    </div>}
+    {tab === "virtual-teacher" && <section className="ts-page"><div className="ts-section-heading"><div><p className="ts-kicker">YOUR DIGITAL PRESENCE</p><h2>Virtual teacher</h2><p>This is where your personalised teaching avatar will be configured.</p></div></div><TeacherAvatarStudio defaultName={me?.displayName || ""} tenantId={tenant.id} publishedCourses={courses.filter(course => course.status === "Published")}/></section>}
     <footer className="ts-footer">Virtual Teacher · Your courses remain under your control. Review lesson content before publishing.</footer>
   </main>;
 }
