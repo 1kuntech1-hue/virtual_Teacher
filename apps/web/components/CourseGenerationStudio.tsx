@@ -274,11 +274,16 @@ export default function CourseGenerationStudio({ courseId, tenantId, courseTitle
   }, [tenantId]);
 
   useEffect(() => {
-    try {
-      const savedModel = localStorage.getItem("vt-ollama-model");
-      if (savedModel) setModel(savedModel);
-    } catch { /* Model choice remains available for this session. */ }
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      try {
+        const savedModel = localStorage.getItem("vt-ollama-model");
+        if (savedModel) setModel(savedModel);
+      } catch { /* Model choice remains available for this session. */ }
+    });
     void loadModels();
+    return () => { cancelled = true; };
   }, [loadModels]);
   useEffect(() => {
     const restoreDraft = () => {
