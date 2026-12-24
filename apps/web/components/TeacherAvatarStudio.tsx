@@ -50,7 +50,8 @@ type CourseLesson = {
   sequence: number;
 };
 type TeachingBoardAction = { action: "write_text" | "draw_diagram" | "show_formula" | "show_code" | "highlight" | "clear_board" | "show_image"; title: string; content: string; visualBrief: string; language: string | null };
-type TeachingSegment = { sequence: number; purpose: string; spokenText: string; expression: string; gesture: string; boardActions: TeachingBoardAction[]; checkUnderstanding: boolean };
+type TeachingSegment = { sequence: number; purpose: string; spokenText: string; expression: string; gesture: string; gazeTarget: string; headMovement: string; handGesture: string; bodyMovement: string; gestureIntensity: string; boardInteraction: string; boardActions: TeachingBoardAction[]; checkUnderstanding: boolean };
+type AvatarEngineOption = { id: string; name: string; description: string; capabilities: string[]; sourceModes: string; hardware: string; languageNote: string; licenseNote: string; tier: "full-motion" | "lip-sync" | "research"; };
 type TeachingPlan = { provider: string; model: string; courseTitle: string; lessonTitle: string; teachingGoal: string; omittedMaterial: string[]; segments: TeachingSegment[]; closingQuestion: string; requiresTeacherReview: boolean };
 type AvailableModels = { models: { name: string }[] };
 
@@ -60,6 +61,15 @@ const AI_API = (process.env.NEXT_PUBLIC_AI_API_URL ?? "http://localhost:8001").r
 const BASE = "/api/v1/teacher/avatar";
 const COURSE_BASE = "/api/v1/tenant/teacher/courses";
 const DEFAULT_TEACHING_INSTRUCTIONS = `Teach the student; do not read the published lesson word for word. First understand the complete lesson and identify its essential concepts, learning objectives, important facts, and likely misconceptions. Omit administrative wording, repetition, generic filler, and material students can read independently, but never omit essential definitions, formulas, rules, caveats, or safety warnings. Explain one concept at a time in natural spoken language. Use multiple genuinely different examples for difficult concepts, including simple, worked, practical, and real-world examples where appropriate. If the student struggles, explain again in a different way with an analogy or simpler demonstration. Use the smart board when a diagram, formula, code example, comparison, or step-by-step visual will improve understanding. Match facial expression and gesture cues to the teaching moment. Ask short questions to check understanding. Keep the published lesson as the factual source of truth and never invent facts.`;
+const AVATAR_ENGINES: AvatarEngineOption[] = [
+  { id: "longcat-avatar-1.6", name: "LongCat-Video-Avatar 1.6", description: "Full audio-driven character animation with coordinated facial expression, head and body movement; best first full-motion candidate to benchmark.", capabilities: ["Lip sync", "Facial expression", "Head movement", "Body movement", "Full-body motion"], sourceModes: "Image + audio; video continuation workflows", hardware: "High-end GPU; large model and disk footprint. Colab GPU availability and VRAM must be checked.", languageNote: "English and Chinese are documented; test Hindi audio before choosing.", licenseNote: "MIT model licence; check dependency licences too.", tier: "full-motion" },
+  { id: "longcat-avatar-1.5", name: "LongCat-Video-Avatar 1.5", description: "Earlier full-motion release with audio-driven facial, head, upper-body and full-body animation.", capabilities: ["Lip sync", "Facial expression", "Head movement", "Body movement", "Hand/body motion"], sourceModes: "Image + audio; video-to-video / continuation", hardware: "High-end GPU; large model and disk footprint.", languageNote: "Whisper-based audio encoder; test Hindi pronunciation and timing.", licenseNote: "MIT model licence; verify all dependencies.", tier: "full-motion" },
+  { id: "infinitetalk", name: "InfiniteTalk", description: "Audio-driven video generation designed to coordinate lip motion, head movement, posture and facial expression over long sequences.", capabilities: ["Lip sync", "Facial expression", "Head movement", "Body posture"], sourceModes: "Image-to-video and video-to-video", hardware: "Very demanding GPU; Wan 14B-based pipeline.", languageNote: "Validate Hindi and English audio in our own benchmark.", licenseNote: "Apache-2.0 repository licence; verify model-weight and dependency terms.", tier: "full-motion" },
+  { id: "echomimic-v3", name: "EchoMimicV3", description: "Unified multimodal human-animation research model; benchmark its portrait and body-motion tasks against our teaching needs.", capabilities: ["Audio-driven facial animation", "Head movement", "Human/body animation tasks"], sourceModes: "Model-specific image/audio/video tasks; verify exact workflow", hardware: "GPU required; published setup and VRAM needs vary by task.", languageNote: "Test Hindi audio; do not assume multilingual performance.", licenseNote: "Apache-2.0 repository licence; verify checkpoint terms.", tier: "full-motion" },
+  { id: "musetalk", name: "MuseTalk 1.5", description: "Fast lip-sync-focused baseline. It does not provide the complete expressive hand/body teaching performance we want by itself.", capabilities: ["Lip sync", "Limited face-region animation"], sourceModes: "Portrait/video + generated audio", hardware: "GPU recommended; much lighter than full video-generation models.", languageNote: "Test each target language and voice.", licenseNote: "MIT code; verify model weights and dependency licences.", tier: "lip-sync" },
+  { id: "latentsync", name: "LatentSync", description: "Diffusion-based lip synchronization baseline for comparing mouth accuracy, not a complete full-body teacher.", capabilities: ["Lip sync", "Face-region animation"], sourceModes: "Video + audio", hardware: "GPU required; VRAM depends on version and resolution.", languageNote: "Test target languages with the same audio benchmark.", licenseNote: "Check the exact version and checkpoint licence before production.", tier: "lip-sync" },
+  { id: "aura", name: "Kyutai AURA", description: "Research talking-head option for real-time-style facial animation; not a full hand/body teaching solution.", capabilities: ["Talking-head animation", "Facial movement"], sourceModes: "Audio-driven talking head", hardware: "GPU required; benchmark the available checkpoint.", languageNote: "Verify target language support.", licenseNote: "Non-commercial model licence; research/testing only unless separate commercial rights are obtained.", tier: "research" }
+];
 const CONSENT_COPY = "I confirm that I own this photo/video or have permission to use it. I explicitly consent to Virtual Teacher storing this media in private application storage and using it to create a synthetic teaching avatar and lesson videos after an avatar-generation provider is configured. I understand that I can revoke this consent and delete my uploaded media.";
 
 async function securityToken(): Promise<string> {
@@ -114,6 +124,7 @@ export default function TeacherAvatarStudio({
   const [selectedLessonId, setSelectedLessonId] = useState("");
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [selectedModel, setSelectedModel] = useState("");
+  const [selectedAvatarEngine, setSelectedAvatarEngine] = useState("longcat-avatar-1.6");
   const [modelLoading, setModelLoading] = useState(true);
   const [modelError, setModelError] = useState("");
   const [teacherInstructions, setTeacherInstructions] = useState(DEFAULT_TEACHING_INSTRUCTIONS);
@@ -144,6 +155,13 @@ export default function TeacherAvatarStudio({
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [load]);
+
+  useEffect(() => {
+    try {
+      const savedEngine = window.localStorage.getItem("vt-avatar-engine");
+      if (savedEngine && AVATAR_ENGINES.some(engine => engine.id === savedEngine)) setSelectedAvatarEngine(savedEngine);
+    } catch { /* Keep the default candidate for this session. */ }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -510,6 +528,20 @@ export default function TeacherAvatarStudio({
                 </button>
               </div>
               {modelError && <p className="ts-avatar-inline-hint">{modelError} Check that the AI API and Ollama are running.</p>}
+              <section className="ts-avatar-engine-picker">
+                <div className="ts-avatar-engine-heading"><div><span>AVATAR GENERATION ENGINE</span><strong>Choose what animates the teacher</strong><small>Try every candidate separately. Your choice is saved in this browser; it does not change the teaching AI model.</small></div><b>ENGINE LAB</b></div>
+                <div className="ts-avatar-engine-list">
+                  {AVATAR_ENGINES.map(engine => <label key={engine.id} className={selectedAvatarEngine === engine.id ? "ts-avatar-engine-option selected" : "ts-avatar-engine-option"}>
+                    <input type="radio" name="avatar-engine" value={engine.id} checked={selectedAvatarEngine === engine.id} onChange={() => {
+                      setSelectedAvatarEngine(engine.id);
+                      try { window.localStorage.setItem("vt-avatar-engine", engine.id); } catch { /* Keep the selection for this session. */ }
+                    }}/>
+                    <span className="ts-avatar-engine-option-main"><strong>{engine.name}</strong><small>{engine.description}</small><span className="ts-avatar-engine-tags">{engine.capabilities.map(capability => <em key={capability}>{capability}</em>)}</span><small><b>Input:</b> {engine.sourceModes} · <b>Hardware:</b> {engine.hardware}</small><small><b>Language:</b> {engine.languageNote}</small><small><b>Licence:</b> {engine.licenseNote}</small></span>
+                    <span className={"ts-avatar-engine-kind " + engine.tier}>{engine.tier === "full-motion" ? "Full motion" : engine.tier === "lip-sync" ? "Lip sync" : "Research"}</span>
+                  </label>)}
+                </div>
+                <p className="ts-avatar-engine-warning">Selection only: these engines are catalogue candidates, not connected renderers yet. We will integrate and benchmark them one by one; no video is generated by selecting an option.</p>
+              </section>
               <label className="ts-avatar-teaching-prompt">Teacher instructions · editable
                 <textarea value={teacherInstructions} onChange={event => setTeacherInstructions(event.target.value)} rows={6}/>
                 <small>These instructions are saved in this browser and sent with each teaching-plan request. The published lesson remains the factual source.</small>
@@ -524,12 +556,12 @@ export default function TeacherAvatarStudio({
                 <div className="ts-avatar-teaching-layout">
                   <div className="ts-avatar-segment-list">
                     {teachingPlan.segments.map((segment, index) => <button type="button" key={segment.sequence} className={index === activeTeachingSegment ? "active" : ""} onClick={() => chooseTeachingSegment(index)}>
-                      <span>{String(index + 1).padStart(2, "0")}</span><div><strong>{segment.purpose}</strong><small>{segment.expression} · {segment.gesture}</small></div>
+                      <span>{String(index + 1).padStart(2, "0")}</span><div><strong>{segment.purpose}</strong><small>{segment.expression} · {segment.handGesture} · {segment.bodyMovement}</small></div>
                     </button>)}
                   </div>
                   <div className="ts-avatar-teaching-detail">
                     {currentTeachingSegment && <>
-                      <div className="ts-avatar-expression-row"><span>Expression: <b>{currentTeachingSegment.expression}</b></span><span>Gesture: <b>{currentTeachingSegment.gesture}</b></span></div>
+                      <div className="ts-avatar-expression-row"><span>Expression: <b>{currentTeachingSegment.expression}</b></span><span>Gaze: <b>{currentTeachingSegment.gazeTarget}</b></span><span>Head: <b>{currentTeachingSegment.headMovement}</b></span><span>Hand: <b>{currentTeachingSegment.handGesture}</b></span><span>Body: <b>{currentTeachingSegment.bodyMovement}</b></span><span>Intensity: <b>{currentTeachingSegment.gestureIntensity}</b></span><span>Board: <b>{currentTeachingSegment.boardInteraction}</b></span></div>
                       <h5>{currentTeachingSegment.purpose}</h5>
                       <p>{currentTeachingSegment.spokenText}</p>
                       {currentTeachingSegment.checkUnderstanding && <div className="ts-avatar-checkpoint">Pause here and check whether the student understands before continuing.</div>}
