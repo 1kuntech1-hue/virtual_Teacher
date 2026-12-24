@@ -124,7 +124,7 @@ export default function TeacherAvatarStudio({
   const [selectedLessonId, setSelectedLessonId] = useState("");
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [selectedModel, setSelectedModel] = useState("");
-  const [selectedAvatarEngine, setSelectedAvatarEngine] = useState("longcat-avatar-1.6");
+  const [selectedAvatarEngine, setSelectedAvatarEngine] = useState("");
   const [modelLoading, setModelLoading] = useState(true);
   const [modelError, setModelError] = useState("");
   const [teacherInstructions, setTeacherInstructions] = useState(DEFAULT_TEACHING_INSTRUCTIONS);
