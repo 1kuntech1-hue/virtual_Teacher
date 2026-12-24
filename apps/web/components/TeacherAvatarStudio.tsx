@@ -162,10 +162,15 @@ export default function TeacherAvatarStudio({
   }, [load]);
 
   useEffect(() => {
-    try {
-      const savedEngine = window.localStorage.getItem("vt-avatar-engine");
-      if (savedEngine && AVATAR_ENGINES.some(engine => engine.id === savedEngine)) setSelectedAvatarEngine(savedEngine);
-    } catch { /* Keep the default candidate for this session. */ }
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      try {
+        const savedEngine = window.localStorage.getItem("vt-avatar-engine");
+        if (savedEngine && AVATAR_ENGINES.some(engine => engine.id === savedEngine)) setSelectedAvatarEngine(savedEngine);
+      } catch { /* Keep the default candidate for this session. */ }
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
