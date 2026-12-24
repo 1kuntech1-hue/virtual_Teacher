@@ -188,6 +188,10 @@ Curriculum design requirements:
 - Hybrid mode: preserve teacher material and add clearly relevant missing foundations.
 - Keep every chapter and subsection title concise and specific.
 - Keep all learner-facing text in the requested teaching language.
+- Apply the teacher's generation instructions as the primary teaching style, adapting the structure to the actual subject rather than forcing a programming-style template onto every subject.
+- Make difficult ideas easier: build from a familiar idea, define terms before using them, explain in small steps, use analogies where useful, and revisit the idea in a second simpler way if needed.
+- Include several meaningful examples in each major topic: at least 3 for difficult concepts and at least 2 otherwise. Vary examples from simple to worked and practical; do not repeat the same example with different names.
+- Suggest a visual aid only when it materially improves comprehension. In the relevant subsection include a concise [VISUAL AID: ...] description with labels, relationships and layout (for example a labelled diagram, graph, map, timeline, flowchart or comparison illustration). This is an image-generation brief, not a claim that an image exists. Never fabricate an image URL or say an image was generated.
 - Return valid JSON only, without markdown fences.
 """.strip()
         data = await self._ollama_chat(
@@ -236,7 +240,7 @@ Return JSON:
       {{
         "title": "lesson title",
         "description": "learning outcome",
-        "content": "Markdown lesson content",
+        "content": "Clean Markdown lesson content. Use real Markdown syntax without backslash-escaped markers. Include [VISUAL AID: ...] blocks only when a visual genuinely helps; these are image-generation briefs, not generated images.",
         "contentType": "Text",
         "sequence": 1,
         "durationMinutes": 20
@@ -250,8 +254,13 @@ Requirements:
 - Create 2 to 5 lessons that cover this chapter's objectives without repeating each other.
 - Use the chapter's numbered subsections from the approved course index as the lesson plan. Cover every subsection in one or more lessons and preserve their logical order.
 - Do not silently omit a subsection. If a subsection is too broad, split it into appropriate lesson units while keeping the original syllabus sequence clear.
-- Each lesson must contain learning objectives, a careful step-by-step explanation, examples, a learner activity, 3 to 5 practice questions and a recap.
-- Explain terminology before using it. Include worked examples where appropriate.
+- Each lesson must contain learning objectives, a careful step-by-step explanation, multiple varied examples, a learner activity, 3 to 5 practice questions and a recap.
+- Explain terminology before using it. Include at least 3 examples for difficult concepts and at least 2 for ordinary concepts. Include a simple everyday analogy, a worked example and a realistic application whenever appropriate.
+- Adapt the teaching format to the subject: mathematics needs every calculation step and checked answers; programming needs runnable code, line-by-line explanation and expected output; science needs mechanisms, evidence and labelled diagrams where helpful; languages need natural usage examples and grammar; history/geography need chronology, maps and cause/effect where relevant; theory needs definitions, comparisons and misconceptions.
+- For a learner who may still struggle, explain the same idea in a different way and add a guided practice question before independent exercises.
+- When a visual would materially improve understanding, add a clear [VISUAL AID: ...] image-generation brief specifying what to show and its labels. Do not invent image URLs or claim that an image has already been created.
+- Use valid Markdown inside the lesson content: headings such as ##, **bold**, proper lists and fenced code blocks. Never prefix Markdown syntax with backslashes. Keep prose outside code fences and reserve code fences for actual code or command output.
+- If the chapter is too large to finish accurately in one response, do not pretend it is complete or silently omit topics. Finish a coherent portion, then append a clearly labelled CONTINUATION SUMMARY containing exactly: chapter name; completed subsection names/numbers; pending subsection name/number; last concept completed; next teaching step. Add a READY TO CONTINUE instruction telling the next inference to continue from the pending subsection, preserve the same teaching style, not repeat completed material, and append the final chapter summary, quiz and answer key only after all subsections are complete.
 - Keep all learner-facing content in the requested teaching language.
 - For notes/hybrid modes, ground the explanation in the supplied teacher material. Do not fabricate quotations or citations.
 - If source material is incomplete, state what the teacher should verify rather than inventing specifics.
@@ -273,7 +282,7 @@ Requirements:
                 "Preserve the chapter topic and all syllabus coverage. Return JSON only.\n"
                 "Top level: provider, model, chapter, requiresTeacherReview.\n"
                 "chapter: title, description, sequence, lessons. Each lesson: title string, description string, "
-                "content non-empty Markdown string (max 12000 characters), contentType exactly Text, sequence integer, "
+                "content non-empty clean Markdown string (max 12000 characters), contentType exactly Text, sequence integer, "
                 "durationMinutes integer 1..180. Return 2 to 5 complete lessons. Keep lessons concise.\n"
                 f"Validation issue: {str(first_error)[:1800]}\nOriginal response:\n{str(raw_content)[:24000]}"
             )
