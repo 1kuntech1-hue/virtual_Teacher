@@ -63,3 +63,25 @@ Restart the Python AI API. No source-code change is required.
 - If the local AI API reports a timeout, increase `REQUEST_TIMEOUT_SECONDS`, shorten the source notes, or choose a smaller model available in Colab.
 - If `/api/v1/models` fails, test the printed tunnel URL plus `/api/tags` in a browser. Keep the trailing `/api/tags` only for this browser test; the `OLLAMA_BASE_URL` setting itself must be the base URL.
 - If Colab disconnects, rerun the notebook and update `OLLAMA_BASE_URL` with the new tunnel URL.
+
+
+## LongCat Avatar 1.6 full-motion video worker
+
+The separate `longcat_avatar_colab.ipynb` notebook starts the first actual avatar renderer. It does not change the existing Ollama notebook or Ollama inference route.
+
+1. Open [longcat_avatar_colab.ipynb](./longcat_avatar_colab.ipynb) in Colab.
+2. Select a suitable GPU runtime and run the hardware preflight first. This worker requires either two CUDA GPUs or one GPU with approximately 80 GB VRAM. A typical T4 is not sufficient for this configuration.
+3. Install the official LongCat environment and download the base and Avatar 1.6 checkpoints. The Avatar 1.6 model repository is about 77.6 GB; the base checkpoint is additional. Ensure adequate persistent/free disk.
+4. Start the worker and tunnel cells. Copy the generated worker URL and random token.
+5. Add these values to the local `services/ai-api/.env` file and restart the AI API:
+
+```env
+AVATAR_WORKER_BASE_URL=https://YOUR-AVATAR-TUNNEL.trycloudflare.com
+AVATAR_WORKER_TOKEN=YOUR_RANDOM_WORKER_TOKEN
+```
+
+6. In Teacher Dashboard → Virtual Teacher, prepare a teaching plan, select LongCat Avatar 1.6, ensure likeness consent is active, upload a teacher portrait and speech audio, and generate a preview.
+
+The first renderer currently accepts a supplied speech audio file; TTS integration is not included yet. The output is a preview only and is not published to student courses. Other listed avatar engines are not connected yet.
+
+The worker's temporary Cloudflare tunnel is a development path only. Keep the random bearer token secret, use only media with explicit likeness/voice rights, and do not expose this worker publicly for production. Colab sessions can disconnect and quick-tunnel URLs change.
