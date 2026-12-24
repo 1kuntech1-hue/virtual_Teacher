@@ -116,7 +116,7 @@ export default function TeacherAvatarStudio({
   const [selectedModel, setSelectedModel] = useState("");
   const [modelLoading, setModelLoading] = useState(true);
   const [modelError, setModelError] = useState("");
-  const [teacherInstructions, setTeacherInstructions] = useState(DEFAULT_TEACHING_INSTRUCTIONS);
+  const [teacherInstructions, setTeacherInstructions] = useState(DEFAULT_TEACHING_INSTRUCTIONS);\n  const [promptLoaded, setPromptLoaded] = useState(false);
   const [teachingPlan, setTeachingPlan] = useState<TeachingPlan | null>(null);
   const [activeTeachingSegment, setActiveTeachingSegment] = useState(0);
   const [activeBoardActionIndex, setActiveBoardActionIndex] = useState(0);
@@ -175,14 +175,16 @@ export default function TeacherAvatarStudio({
         const saved = window.localStorage.getItem("vt-teaching-instructions");
         if (saved !== null) setTeacherInstructions(saved);
       } catch { /* The default prompt remains editable in this session. */ }
+      setPromptLoaded(true);
     });
     return () => { active = false; };
   }, []);
 
   useEffect(() => {
+    if (!promptLoaded) return;
     try { window.localStorage.setItem("vt-teaching-instructions", teacherInstructions); }
     catch { /* Keep prompt edits available for this session. */ }
-  }, [teacherInstructions]);
+  }, [teacherInstructions, promptLoaded]);
 
   useEffect(() => {
     let active = true;
