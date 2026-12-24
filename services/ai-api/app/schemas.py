@@ -155,3 +155,57 @@ class ChapterReviewResponse(ApiModel):
 
 class PullModelRequest(ApiModel):
     model: str = Field(min_length=1, max_length=160, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
+
+
+class TeachingPlanRequest(ApiModel):
+    course_title: str = Field(min_length=1, max_length=160)
+    subject: str = Field(min_length=1, max_length=100)
+    lesson_title: str = Field(min_length=1, max_length=180)
+    lesson_description: str = Field(default="", max_length=2000)
+    lesson_content: str = Field(min_length=1, max_length=40000)
+    target_audience: str = Field(default="General learners", max_length=200)
+    learner_level: str = Field(default="Beginner", max_length=80)
+    teaching_language: str = Field(default="English", min_length=2, max_length=40)
+    teacher_instructions: str | None = Field(default=None, max_length=12000)
+    learner_context: str | None = Field(default=None, max_length=8000)
+    model: str = Field(min_length=1, max_length=160)
+    max_segments: int = Field(default=12, ge=3, le=30)
+
+
+class TeachingBoardAction(ApiModel):
+    action: Literal[
+        "write_text", "draw_diagram", "show_formula", "show_code",
+        "highlight", "clear_board", "show_image"
+    ]
+    title: str = Field(default="", max_length=180)
+    content: str = Field(default="", max_length=8000)
+    visual_brief: str = Field(default="", max_length=2000)
+    language: str | None = Field(default=None, max_length=40)
+
+
+class TeachingSegment(ApiModel):
+    sequence: int = Field(ge=1, le=30)
+    purpose: str = Field(min_length=1, max_length=240)
+    spoken_text: str = Field(min_length=1, max_length=5000)
+    expression: Literal[
+        "neutral", "warm", "curious", "enthusiastic", "serious",
+        "empathetic", "encouraging", "surprised", "thinking"
+    ] = "warm"
+    gesture: Literal[
+        "none", "open_hands", "explain", "point_to_board", "count",
+        "nod", "think", "encourage"
+    ] = "none"
+    board_actions: list[TeachingBoardAction] = Field(default_factory=list, max_length=8)
+    check_understanding: bool = False
+
+
+class TeachingPlanResponse(ApiModel):
+    provider: str = "ollama"
+    model: str
+    course_title: str
+    lesson_title: str
+    teaching_goal: str
+    omitted_material: list[str] = Field(default_factory=list, max_length=30)
+    segments: list[TeachingSegment] = Field(min_length=1, max_length=30)
+    closing_question: str
+    requires_teacher_review: bool = True
