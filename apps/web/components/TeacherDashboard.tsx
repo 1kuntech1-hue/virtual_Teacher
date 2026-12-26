@@ -574,9 +574,9 @@ export default function TeacherDashboard() {
         {builderPanel === "mode" && <div className="ts-build-mode">
           <div className="ts-build-mode-head"><span className={selectedCourse.status === "Published" ? "ts-status published" : "ts-status"}>{selectedCourse.status}</span><h3>{selectedCourse.title}</h3><p>How would you like to build this course?</p></div>
           <div className="ts-build-mode-grid">
-            <button type="button" onClick={() => { setBuilderMode("manual"); setBuilderPanel("content"); }}><span>01</span><strong>Build manually</strong><small>You create the chapters, lessons and learning material yourself.</small><em>Open manual builder →</em></button>
-            <button type="button" onClick={() => { setBuilderMode("ai-guided"); setBuilderPanel("index"); }}><span>02</span><strong>AI + my input</strong><small>Provide your syllabus, chapter structure or notes. AI helps organise and write the course.</small><em>Build with my material →</em></button>
-            <button type="button" onClick={() => { setBuilderMode("ai-full"); setBuilderPanel("index"); }}><span>03</span><strong>Full AI creation</strong><small>Give AI a topic and let it propose the course index and lesson drafts for your review.</small><em>Generate with AI →</em></button>
+            <button type="button" disabled={selectedCourse.status !== "Draft"} onClick={() => { setBuilderMode("manual"); setBuilderPanel("content"); }}><span>01</span><strong>Build manually</strong><small>You create the chapters, lessons and learning material yourself.</small><em>Open manual builder →</em></button>
+            <button type="button" disabled={selectedCourse.status !== "Draft"} onClick={() => { setBuilderMode("ai-guided"); setBuilderPanel("index"); }}><span>02</span><strong>AI + my input</strong><small>Provide your syllabus, chapter structure or notes. AI helps organise and write the course.</small><em>Build with my material →</em></button>
+            <button type="button" disabled={selectedCourse.status !== "Draft"} onClick={() => { setBuilderMode("ai-full"); setBuilderPanel("index"); }}><span>03</span><strong>Full AI creation</strong><small>Give AI a topic and let it propose the course index and lesson drafts for your review.</small><em>Generate with AI →</em></button>
           </div>
         </div>}
         {builderPanel === "content" && builderMode === "manual" && <>
@@ -601,7 +601,8 @@ export default function TeacherDashboard() {
         </section>}
 
       </>}
-      {selectedCourse && (builderMode === "ai-guided" || builderMode === "ai-full") && <div className="ts-ai-generator-slot" style={{ display: builderPanel === "index" ? "block" : "none" }} aria-hidden={builderPanel !== "index"}>
+      {selectedCourse && selectedCourse.status !== "Draft" && (builderMode === "ai-guided" || builderMode === "ai-full") && <div className="ts-published-lock ts-published-lock-panel"><strong>Published course · Editing is locked</strong><p>Unpublish this course before changing its syllabus, chapters, lessons or AI-generated content.</p><button type="button" className="ts-secondary" disabled={busy} onClick={() => void changeCourseStatus(selectedCourse, "unpublish")}>Unpublish course</button></div>}
+      {selectedCourse && selectedCourse.status === "Draft" && (builderMode === "ai-guided" || builderMode === "ai-full") && <div className="ts-ai-generator-slot" style={{ display: builderPanel === "index" ? "block" : "none" }} aria-hidden={builderPanel !== "index"}>
         <div className="ts-ai-workspace">
           <button type="button" className="ts-text-button" onClick={() => { setBuilderMode("choose"); setBuilderPanel("mode"); }}>← Back to course-building choices</button>
           <CourseGenerationStudio
