@@ -174,6 +174,7 @@ export default function TeacherDashboard() {
   const [notice, setNotice] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [theme, setTheme] = useState<"light" | "ai" | "dark">("light");
+  const [themeReady, setThemeReady] = useState(false);
   const [brightness, setBrightness] = useState(100);
   const [stickyNotes, setStickyNotes] = useState("");
   const [stickyNotesSaved, setStickyNotesSaved] = useState(false);
@@ -210,18 +211,20 @@ export default function TeacherDashboard() {
         if (cancelled) return;
         if (savedTheme === "dark" || savedTheme === "ai" || savedTheme === "light") setTheme(savedTheme);
         if (Number.isFinite(savedBrightness) && savedBrightness >= 70 && savedBrightness <= 120) setBrightness(savedBrightness);
+        setThemeReady(true);
       });
-    } catch { /* Settings remain usable for this session if storage is unavailable. */ }
+    } catch { setThemeReady(true); /* Settings remain usable for this session if storage is unavailable. */ }
     return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
+    if (!themeReady) return;
     try {
       window.localStorage.setItem("vt-global-theme", theme);
       window.dispatchEvent(new CustomEvent("vt-theme-change", { detail: theme }));
       window.localStorage.setItem("vt-teacher-brightness", String(brightness));
     } catch { /* Ignore unavailable browser storage. */ }
-  }, [theme, brightness]);
+  }, [theme, brightness, themeReady]);
 
   useEffect(() => {
     const syncTheme = (event: Event) => {
