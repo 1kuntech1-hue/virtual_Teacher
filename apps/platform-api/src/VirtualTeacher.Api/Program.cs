@@ -132,6 +132,21 @@ if (app.Environment.IsDevelopment())
     // use explicit CREATE TABLE statements for existing development databases,
     // because EnsureCreated does not evolve an existing schema.
     await database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS TeacherRegistrationRequests (
+            Id CHAR(36) NOT NULL PRIMARY KEY,
+            UserId CHAR(36) NOT NULL,
+            PhoneNumber VARCHAR(32) NOT NULL,
+            Status VARCHAR(24) NOT NULL DEFAULT 'Pending',
+            TenantId CHAR(36) NULL,
+            VerifiedByName VARCHAR(120) NULL,
+            RequestedAtUtc DATETIME(6) NOT NULL,
+            ReviewedAtUtc DATETIME(6) NULL,
+            INDEX IX_TeacherRegistrationRequests_UserId_Status (UserId, Status),
+            INDEX IX_TeacherRegistrationRequests_Status_RequestedAtUtc (Status, RequestedAtUtc),
+            CONSTRAINT FK_TeacherRegistrationRequests_AspNetUsers_UserId
+                FOREIGN KEY (UserId) REFERENCES AspNetUsers (Id) ON DELETE CASCADE
+        ) CHARACTER SET utf8mb4;
+
         CREATE TABLE IF NOT EXISTS TeacherAvatarProfiles (
             Id CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL PRIMARY KEY,
             UserId CHAR(36) COLLATE utf8mb4_0900_ai_ci NOT NULL,
@@ -315,6 +330,10 @@ var platformAdmin = app.MapGroup("/api/v1/platform")
 platformAdmin.MapGet("/overview", PlatformAdminEndpoints.Overview);
 platformAdmin.MapGet("/institutions", PlatformAdminEndpoints.ListInstitutions);
 platformAdmin.MapGet("/teachers", PlatformAdminEndpoints.ListTeachers);
+platformAdmin.MapGet("/teacher-requests", PlatformAdminEndpoints.ListTeacherRequests);
+platformAdmin.MapPost("/teacher-requests/{requestId:guid}/approve", PlatformAdminEndpoints.ApproveTeacherRequest);
+platformAdmin.MapPost("/teachers/{tenantId:guid}/{userId:guid}/block", PlatformAdminEndpoints.BlockTeacher);
+platformAdmin.MapPost("/teachers/{tenantId:guid}/{userId:guid}/unblock", PlatformAdminEndpoints.UnblockTeacher);
 platformAdmin.MapGet("/online-learners", PlatformAdminEndpoints.ListOnlineLearners);
 platformAdmin.MapGet("/accounts", PlatformAdminEndpoints.ListAccounts);
 platformAdmin.MapGet("/institution-students", PlatformAdminEndpoints.ListInstitutionStudents);
