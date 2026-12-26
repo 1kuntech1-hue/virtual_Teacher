@@ -667,7 +667,7 @@ export default function TeacherAvatarStudio({
               <label>Teacher portrait for this render<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => setRenderPortraitFile(event.target.files?.[0] ?? null)}/><small>{renderPortraitFile?.name || "Choose a clear, front-facing portrait (max 20 MB)."}</small></label>
               <label>Generated teacher speech audio<input type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/x-m4a" onChange={event => setRenderAudioFile(event.target.files?.[0] ?? null)}/><small>{renderAudioFile?.name || "Choose WAV, MP3, FLAC or M4A audio (max 100 MB)."}</small></label>
               <button type="button" className="ts-primary" disabled={renderBusy || !teachingPlan || !renderPortraitFile || !renderAudioFile || !state?.profile?.consentActive || selectedAvatarEngine !== "infinitetalk"} onClick={() => void generateAvatarPreview()}>{renderBusy ? "Generating avatar video in Colab…" : "Generate InfiniteTalk preview"}</button>
-              {selectedAvatarEngine !== "longcat-avatar-1.6" && <small>InfiniteTalk is the only connected renderer. LongCat and the other engines are shown as future options and cannot be selected yet.</small>}
+              {selectedAvatarEngine !== "infinitetalk" && <small>InfiniteTalk is the only connected renderer. LongCat and the other engines are shown as future options and cannot be selected yet.</small>}
               {renderVideoUrl && <div className="ts-avatar-render-result"><video controls playsInline src={renderVideoUrl}/><small>{renderSeconds ? "Render time: " + renderSeconds + " seconds" : "Preview generated"} · Not published to students.</small></div>}
             </div>
           </>}
