@@ -292,8 +292,8 @@ public static class PlatformAdminEndpoints
         }
 
         var verification = await db.TeacherRegistrationRequests
-            .Where(x => x.UserId == user.Id && x.Status == "Approved")
-            .OrderByDescending(x => x.ReviewedAtUtc).FirstOrDefaultAsync(ct);
+            .Where(x => x.UserId == user.Id)
+            .OrderByDescending(x => x.RequestedAtUtc).FirstOrDefaultAsync(ct);
         if (verification is null)
         {
             verification = new TeacherRegistrationRequest
