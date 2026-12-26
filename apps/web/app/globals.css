@@ -2043,3 +2043,43 @@ html[data-theme="dark"] .vt-global-theme select{
   color:#f3f4f6!important;
 }
 
+/* Apply the same readable charcoal palette to admin, role and authentication pages. */
+html[data-theme="dark"] :is(.superadmin-shell,.role-shell,.auth-experience){
+  background:#17191f!important;
+  color:#f3f4f6!important;
+}
+html[data-theme="dark"] :is(.superadmin-shell,.role-shell,.auth-experience) :is(
+  [class*="card"],[class*="panel"],[class*="modal"],[class*="menu"],
+  [class*="form"],[class*="table"],[class*="sidebar"],[class*="header"],
+  [class*="welcome"],[class*="metric"],[class*="detail"],[class*="empty"],
+  .panel,.role-chip
+){
+  background:#20232b!important;
+  border-color:#3b414c!important;
+  color:#f3f4f6!important;
+}
+html[data-theme="dark"] :is(.superadmin-shell,.role-shell,.auth-experience) :is(
+  h1,h2,h3,h4,h5,h6,strong,b,label,p,small,span,li,td,th,em,summary
+){color:#f3f4f6!important}
+html[data-theme="dark"] :is(.superadmin-shell,.role-shell,.auth-experience) :is(input,select,textarea){
+  background:#1b1e25!important;
+  border-color:#4a515d!important;
+  color:#f5f6f8!important;
+  color-scheme:dark;
+}
+html[data-theme="dark"] :is(.superadmin-shell,.role-shell,.auth-experience) button,
+html[data-theme="dark"] :is(.superadmin-shell,.role-shell,.auth-experience) a{
+  color:#f3f4f6!important;
+  border-color:#454c58!important;
+}
+html[data-theme="dark"] :is(.superadmin-shell,.role-shell,.auth-experience) button:not(.primary-button):not(.ts-primary),
+html[data-theme="dark"] :is(.superadmin-shell,.role-shell,.auth-experience) .secondary-button{
+  background:#2b3039!important;
+  color:#f3f4f6!important;
+}
+html[data-theme="dark"] :is(.superadmin-shell,.role-shell,.auth-experience) .primary-button{
+  background:#e5e7eb!important;
+  border-color:#e5e7eb!important;
+  color:#20232b!important;
+}
+
