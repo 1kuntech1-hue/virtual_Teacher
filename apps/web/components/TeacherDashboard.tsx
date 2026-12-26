@@ -213,7 +213,7 @@ export default function TeacherDashboard() {
         if (Number.isFinite(savedBrightness) && savedBrightness >= 70 && savedBrightness <= 120) setBrightness(savedBrightness);
         setThemeReady(true);
       });
-    } catch { setThemeReady(true); /* Settings remain usable for this session if storage is unavailable. */ }
+    } catch { void Promise.resolve().then(() => { if (!cancelled) setThemeReady(true); }); /* Settings remain usable for this session if storage is unavailable. */ }
     return () => { cancelled = true; };
   }, []);
 
