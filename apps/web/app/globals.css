@@ -1897,3 +1897,149 @@ html[data-theme="dark"] .superadmin-sidebar button.active{background:#252b35!imp
 html[data-theme="dark"] .superadmin-detail-modal .superadmin-panel-heading button{background:#20252e!important;border-color:#3a424e!important;color:#e7ebf2!important}
 html[data-theme="dark"] .superadmin-notice{background:#173326!important;color:#b6e8c9!important}
 html[data-theme="dark"] .superadmin-error{background:#3a2022!important;color:#ffc3c3!important}
+
+/* Multi-page private sticky notes and published-course lock notice. */
+.ts-sticky-note-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ts-sticky-note-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0 10px}
+.ts-sticky-note-tabs button{padding:8px 13px;border:1px solid #d8e0eb;border-radius:8px;background:#f5f7fa;color:#53657c;font-size:11px;font-weight:750;cursor:pointer}
+.ts-sticky-note-tabs button.active{border-color:#8ea7c5;background:#eaf0f7;color:#263c58}
+.ts-published-lock{margin:10px 0;padding:12px 14px;border:1px solid #d9e0e9;border-radius:9px;background:#f3f5f8;color:#536174;font-size:11px;line-height:1.6}
+.ts-published-lock-panel{display:grid;gap:7px;margin:14px 0;padding:18px;border:1px solid #d9e0e9;border-radius:12px;background:#f3f5f8}
+.ts-published-lock-panel strong{color:#273346;font-size:13px}
+.ts-published-lock-panel p{margin:0;color:#5d6878;font-size:11px;line-height:1.6}
+.ts-avatar-engine-option:has(input:disabled){cursor:not-allowed;opacity:.72}
+.ts-avatar-engine-option input:disabled{cursor:not-allowed}
+
+/* Dark mode: charcoal and soft grey surfaces, with white readable text.
+   This intentionally replaces the older near-black/blue palette and catches
+   nested cards, menus, file inputs, buttons and avatar studio sub-panels. */
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --vt-dark-bg:#17191f;
+  --vt-dark-surface:#20232b;
+  --vt-dark-raised:#292d36;
+  --vt-dark-inset:#1b1e25;
+  --vt-dark-border:#3b414c;
+  --vt-dark-text:#f3f4f6;
+  --vt-dark-muted:#d0d4dc;
+}
+html[data-theme="dark"] body,
+html[data-theme="dark"] .teacher-studio{
+  background:var(--vt-dark-bg)!important;
+  color:var(--vt-dark-text)!important;
+}
+html[data-theme="dark"] .teacher-studio :is(
+  .ts-header,.ts-settings-panel,.ts-nav,.ts-card,.ts-panel,.ts-page,
+  .ts-metrics article,.ts-action-grid button,.ts-course-card,.ts-empty,
+  .ts-create-course,.ts-builder-head,.ts-builder-panel,.ts-chapter,
+  .ts-outline,.ts-avatar-panel,.ts-loading,.ts-access,.ts-ai-studio,
+  .ts-ai-config,.ts-ai-plan,.ts-ai-generated,.ts-ai-review,
+  .ts-ai-chapter-editor,.ts-ai-generated-lesson,.ts-build-mode,
+  .ts-build-mode-grid>button,.ts-avatar-card,.ts-avatar-progress,
+  .ts-avatar-engine-picker,.ts-avatar-engine-option,.ts-avatar-render-controls,
+  .ts-avatar-teaching-planner,.ts-avatar-teaching-detail,
+  .ts-avatar-segment-list button,.ts-avatar-omissions,.ts-sticky-note-paper,
+  .ts-sticky-note-tabs button,.ts-published-lock,.ts-published-lock-panel,
+  .ts-course-sticky-notes,.ts-course-settings,.ts-lesson,.ts-course-management,
+  [class*="card"],[class*="panel"],[class*="modal"],[class*="menu"],
+  [class*="popover"],[class*="dropdown"],[class*="picker"],[class*="review"],
+  [class*="config"],[class*="generated"],[class*="chapter"],[class*="lesson"],
+  [class*="note"],[class*="render"],[class*="board"],[class*="diagram"],
+  [class*="source"],[class*="teaching"],[class*="segment"],[class*="settings"]
+){
+  background-color:var(--vt-dark-surface)!important;
+  border-color:var(--vt-dark-border)!important;
+  color:var(--vt-dark-text)!important;
+}
+html[data-theme="dark"] .teacher-studio :is(
+  h1,h2,h3,h4,h5,h6,strong,b,label,p,small,span,li,td,th,
+  em,summary,legend,figcaption
+){color:var(--vt-dark-text)!important}
+html[data-theme="dark"] .teacher-studio :is(
+  input,select,textarea,[contenteditable="true"]
+){
+  background:var(--vt-dark-inset)!important;
+  border-color:#4a515d!important;
+  color:#f5f6f8!important;
+  color-scheme:dark;
+}
+html[data-theme="dark"] .teacher-studio select option{background:#20232b;color:#f3f4f6}
+html[data-theme="dark"] .teacher-studio button,
+html[data-theme="dark"] .teacher-studio a{
+  border-color:#454c58;
+  color:#f3f4f6;
+}
+html[data-theme="dark"] .teacher-studio button:not(.ts-primary):not(.ts-danger-button),
+html[data-theme="dark"] .teacher-studio .ts-secondary,
+html[data-theme="dark"] .teacher-studio .ts-settings-trigger,
+html[data-theme="dark"] .teacher-studio .ts-settings-close,
+html[data-theme="dark"] .teacher-studio .ts-settings-reset,
+html[data-theme="dark"] .teacher-studio .ts-header-right>button{
+  background:#2b3039!important;
+  border:1px solid #454c58!important;
+  color:#f3f4f6!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-primary{
+  background:#e5e7eb!important;
+  border:1px solid #e5e7eb!important;
+  color:#20232b!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-danger-button{
+  background:#43292e!important;
+  border:1px solid #70434b!important;
+  color:#ffe2e5!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-nav button.active,
+html[data-theme="dark"] .teacher-studio .ts-sticky-note-tabs button.active,
+html[data-theme="dark"] .teacher-studio .ts-avatar-engine-option.selected,
+html[data-theme="dark"] .teacher-studio .ts-build-mode-grid>button:hover{
+  background:#343a45!important;
+  border-color:#626b79!important;
+  color:#fff!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-avatar-engine-tags em,
+html[data-theme="dark"] .teacher-studio .ts-avatar-engine-kind,
+html[data-theme="dark"] .teacher-studio .ts-status{
+  background:#343a45!important;
+  color:#f0f2f5!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-status.published{
+  background:#294438!important;
+  color:#d6f4e2!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-alert.error{
+  background:#492b30!important;
+  color:#ffe1e4!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-alert.success{
+  background:#294438!important;
+  color:#d6f4e2!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-avatar-engine-warning,
+html[data-theme="dark"] .teacher-studio .ts-published-lock{
+  background:#303640!important;
+  border-color:#4a515d!important;
+  color:#f0f2f5!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-avatar-render-controls input[type="file"],
+html[data-theme="dark"] .teacher-studio .ts-avatar-provider-note,
+html[data-theme="dark"] .teacher-studio .ts-ai-outcomes{
+  background:#1b1e25!important;
+  border-color:#454c58!important;
+  color:#f0f2f5!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-avatar-preview-screen,
+html[data-theme="dark"] .teacher-studio .ts-avatar-render-result video{
+  background:#111318!important;
+}
+html[data-theme="dark"] .vt-global-theme{
+  background:#20232b!important;
+  border-color:#454c58!important;
+  color:#f3f4f6!important;
+}
+html[data-theme="dark"] .vt-global-theme select{
+  background:#1b1e25!important;
+  border-color:#454c58!important;
+  color:#f3f4f6!important;
+}
+
