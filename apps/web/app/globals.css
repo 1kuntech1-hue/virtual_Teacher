@@ -1800,3 +1800,85 @@ html[data-theme="dark"] .superadmin-sidebar button.active{background:#252a34!imp
 html[data-theme="dark"] .teacher-studio .ts-nav button,
 html[data-theme="dark"] .teacher-studio .ts-header button,
 html[data-theme="dark"] .teacher-studio .ts-settings-panel button{color:#e8edf5}
+
+
+/* Dark theme surface system: no bright white cards or panels. */
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --vt-dark-bg:#0c0e12;
+  --vt-dark-surface:#15181e;
+  --vt-dark-raised:#1b1f27;
+  --vt-dark-inset:#101318;
+  --vt-dark-border:#303640;
+  --vt-dark-text:#e7ebf2;
+  --vt-dark-muted:#a3adbb;
+}
+html[data-theme="dark"] body{background:var(--vt-dark-bg)!important;color:var(--vt-dark-text)!important}
+html[data-theme="dark"] :is(.superadmin-shell,.role-shell,.teacher-studio,.auth-experience){background:var(--vt-dark-bg)!important;color:var(--vt-dark-text)!important}
+html[data-theme="dark"] :is(
+  .superadmin-header,.superadmin-sidebar,.superadmin-panel,.superadmin-login,
+  .role-header,.role-welcome,.role-grid>.panel,.auth-form-side,.auth-form-wrap,
+  .teacher-studio .ts-header,.teacher-studio .ts-nav,.teacher-studio .ts-settings-panel,
+  .teacher-studio .ts-metrics article,.teacher-studio .ts-action-grid button,
+  .teacher-studio .ts-course-card,.teacher-studio .ts-empty,.teacher-studio .ts-create-course,
+  .teacher-studio .ts-builder-head,.teacher-studio .ts-builder-panel,.teacher-studio .ts-chapter,
+  .teacher-studio .ts-outline,.teacher-studio .ts-avatar-panel,.teacher-studio .ts-loading,
+  .teacher-studio .ts-access,.teacher-studio .ts-avatar-engine-picker,
+  .teacher-studio .ts-avatar-engine-option,.teacher-studio .ts-avatar-render-controls,
+  .teacher-studio .ts-ai-studio,.teacher-studio .ts-ai-config,.teacher-studio .ts-ai-plan,
+  .teacher-studio .ts-ai-generated,.teacher-studio .ts-ai-review,.teacher-studio .ts-ai-chapter-editor,
+  .teacher-studio .ts-ai-generated-lesson,.teacher-studio .ts-build-mode,
+  .teacher-studio .ts-build-mode-grid>button,.teacher-studio .ts-avatar-teaching-detail,
+  .teacher-studio .ts-avatar-segment-list button,.teacher-studio .ts-avatar-omissions,
+  [class*="superadmin-"][class*="card"],[class*="superadmin-"][class*="panel"],
+  [class*="superadmin-"][class*="modal"],[class*="role-"][class*="card"],
+  [class*="role-"][class*="panel"],[class*="auth-"][class*="card"],
+  [class*="auth-"][class*="panel"]
+){background:var(--vt-dark-surface)!important;border-color:var(--vt-dark-border)!important;color:var(--vt-dark-text)!important}
+html[data-theme="dark"] :is(
+  .teacher-studio [class*="card"],.teacher-studio [class*="panel"],
+  .teacher-studio [class*="box"],.teacher-studio [class*="modal"],
+  .teacher-studio [class*="popover"],.teacher-studio [class*="menu"],
+  .teacher-studio [class*="outline"],.teacher-studio [class*="review"],
+  .teacher-studio [class*="config"],.teacher-studio [class*="source"],
+  .teacher-studio [class*="generated"],.teacher-studio [class*="lesson"],
+  .teacher-studio [class*="chapter"],.teacher-studio [class*="settings"],
+  .teacher-studio [class*="consent"],.teacher-studio [class*="progress"],
+  .teacher-studio [class*="picker"],.teacher-studio [class*="library"],
+  .teacher-studio [class*="empty"],.teacher-studio [class*="note"],
+  .teacher-studio [class*="metric"],.teacher-studio [class*="render"],
+  .teacher-studio [class*="teaching"],.teacher-studio [class*="segment"]
+){background-color:var(--vt-dark-raised)!important;border-color:var(--vt-dark-border)!important;color:var(--vt-dark-text)!important}
+html[data-theme="dark"] :is(
+  .superadmin-shell,.role-shell,.auth-experience,.teacher-studio
+) :is(h1,h2,h3,h4,h5,strong,b,th){color:#f0f3f8!important}
+html[data-theme="dark"] :is(
+  .superadmin-shell,.role-shell,.auth-experience,.teacher-studio
+) :is(p,small,label,span,li,td,caption,.panel-muted,.eyebrow){color:var(--vt-dark-muted)}
+html[data-theme="dark"] :is(input,select,textarea){
+  background:var(--vt-dark-inset)!important;
+  border-color:#3a424e!important;
+  color:var(--vt-dark-text)!important;
+  color-scheme:dark;
+}
+html[data-theme="dark"] select option{background:#15181e;color:#e7ebf2}
+html[data-theme="dark"] :is(button,a).secondary-button,
+html[data-theme="dark"] :is(button,a).ts-secondary,
+html[data-theme="dark"] .teacher-studio .ts-course-management button,
+html[data-theme="dark"] .teacher-studio .ts-lesson button{
+  background:#20252e!important;border-color:#3a424e!important;color:#e3e8f0!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-status{background:#252b35!important;color:#c4ccd8!important}
+html[data-theme="dark"] .teacher-studio .ts-status.published{background:#173527!important;color:#a7dfbd!important}
+html[data-theme="dark"] .teacher-studio .ts-alert.error{background:#3a2022!important;color:#ffc3c3!important}
+html[data-theme="dark"] .teacher-studio .ts-alert.success{background:#183326!important;color:#b8e8c8!important}
+html[data-theme="dark"] .teacher-studio .ts-avatar-provider-note,
+html[data-theme="dark"] .teacher-studio .ts-ai-outcomes,
+html[data-theme="dark"] .teacher-studio .ts-ai-file input,
+html[data-theme="dark"] .teacher-studio .ts-avatar-render-controls input[type=file]{
+  background:var(--vt-dark-inset)!important;border-color:var(--vt-dark-border)!important;color:var(--vt-dark-muted)!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-nav button{color:#cbd3df!important}
+html[data-theme="dark"] .teacher-studio .ts-nav button.active{background:#252c37!important;color:#fff!important}
+html[data-theme="dark"] .vt-global-theme{background:#171b22!important;border-color:#343c48!important;color:#e7ebf2!important}
+html[data-theme="dark"] .vt-global-theme select{background:#101318!important;border-color:#3a424e!important;color:#e7ebf2!important}
