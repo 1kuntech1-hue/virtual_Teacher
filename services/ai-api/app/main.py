@@ -236,3 +236,116 @@ async def avatar_render_job_video(job_id: str):
         raise HTTPException(status_code=504, detail="Timed out while downloading the rendered video.") from exc
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail="Could not download the rendered video from Colab.") from exc
+
+# InfiniteTalk is an independent provider. It has a different Wan-based inference
+# pipeline and must not be routed through the LongCat worker.
+@app.get("/api/v1/avatar/infinitetalk/health", tags=["virtual-teacher"])
+async def infinitetalk_worker_health():
+    if not settings.infinitetalk_worker_base_url or not settings.infinitetalk_worker_token:
+        return {
+            "status": "not_configured",
+            "detail": "Start the InfiniteTalk Colab notebook and configure INFINITETALK_WORKER_BASE_URL and INFINITETALK_WORKER_TOKEN.",
+        }
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.get(
+                settings.infinitetalk_worker_base_url.rstrip("/") + "/health",
+                headers={"Authorization": f"Bearer {settings.infinitetalk_worker_token}"},
+            )
+        if response.status_code >= 400:
+            raise HTTPException(status_code=response.status_code, detail="InfiniteTalk worker health check failed.")
+        return response.json()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach the InfiniteTalk Colab worker. Check its tunnel URL and runtime.") from exc
+
+
+@app.post("/api/v1/avatar/infinitetalk/render", status_code=202, tags=["virtual-teacher"])
+async def render_infinitetalk_avatar(
+    image: Annotated[UploadFile, File()],
+    audio: Annotated[UploadFile, File()],
+    prompt: Annotated[str, Form()] = "A realistic professional teacher delivering an educational lesson. Preserve the teacher identity from the reference portrait. Use natural eye contact, accurate lip synchronization, subtle facial expressions, coordinated head movement and restrained explanatory upper-body motion.",
+    resolution: Annotated[str, Form()] = "480p",
+):
+    if not settings.infinitetalk_worker_base_url or not settings.infinitetalk_worker_token:
+        raise HTTPException(status_code=503, detail="InfiniteTalk Colab worker is not configured. Start the InfiniteTalk notebook and set INFINITETALK_WORKER_BASE_URL and INFINITETALK_WORKER_TOKEN.")
+    if resolution not in ("480p", "720p"):
+        raise HTTPException(status_code=422, detail="Resolution must be 480p or 720p.")
+    image_bytes = await image.read()
+    audio_bytes = await audio.read()
+    if not image_bytes or len(image_bytes) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Teacher image must be non-empty and no larger than 20 MB.")
+    if not audio_bytes or len(audio_bytes) > 100 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Speech audio must be non-empty and no larger than 100 MB.")
+    files = {
+        "image": (image.filename or "teacher.png", image_bytes, image.content_type or "image/png"),
+        "audio": (audio.filename or "speech.wav", audio_bytes, audio.content_type or "audio/wav"),
+    }
+    data = {"prompt": prompt, "resolution": resolution}
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=30.0)) as client:
+            response = await client.post(
+                settings.infinitetalk_worker_base_url.rstrip("/") + "/v1/render",
+                headers={"Authorization": f"Bearer {settings.infinitetalk_worker_token}"},
+                files=files,
+                data=data,
+            )
+        if response.status_code >= 400:
+            try:
+                detail = response.json().get("detail", "InfiniteTalk render submission failed.")
+            except ValueError:
+                detail = "InfiniteTalk render submission failed (HTTP " + str(response.status_code) + ")."
+            raise HTTPException(status_code=response.status_code, detail=detail)
+        return JSONResponse(content=response.json(), status_code=response.status_code)
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="Could not submit the InfiniteTalk job to Colab in time.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach the InfiniteTalk Colab worker. Check its tunnel URL and runtime.") from exc
+
+
+@app.get("/api/v1/avatar/infinitetalk/jobs/{job_id}", tags=["virtual-teacher"])
+async def infinitetalk_render_job_status(job_id: str):
+    if not settings.infinitetalk_worker_base_url or not settings.infinitetalk_worker_token:
+        raise HTTPException(status_code=503, detail="InfiniteTalk Colab worker is not configured.")
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.get(
+                settings.infinitetalk_worker_base_url.rstrip("/") + f"/v1/jobs/{job_id}",
+                headers={"Authorization": f"Bearer {settings.infinitetalk_worker_token}"},
+            )
+        if response.status_code >= 400:
+            try:
+                detail = response.json().get("detail", "InfiniteTalk job lookup failed.")
+            except ValueError:
+                detail = "InfiniteTalk job lookup failed."
+            raise HTTPException(status_code=response.status_code, detail=detail)
+        return response.json()
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach the InfiniteTalk Colab worker.") from exc
+
+
+@app.get("/api/v1/avatar/infinitetalk/jobs/{job_id}/video", tags=["virtual-teacher"])
+async def infinitetalk_render_job_video(job_id: str):
+    if not settings.infinitetalk_worker_base_url or not settings.infinitetalk_worker_token:
+        raise HTTPException(status_code=503, detail="InfiniteTalk Colab worker is not configured.")
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(600.0, connect=30.0)) as client:
+            response = await client.get(
+                settings.infinitetalk_worker_base_url.rstrip("/") + f"/v1/jobs/{job_id}/video",
+                headers={"Authorization": f"Bearer {settings.infinitetalk_worker_token}"},
+            )
+        if response.status_code >= 400:
+            try:
+                detail = response.json().get("detail", "InfiniteTalk rendered video is not available.")
+            except ValueError:
+                detail = "InfiniteTalk rendered video is not available."
+            raise HTTPException(status_code=response.status_code, detail=detail)
+        return Response(
+            content=response.content,
+            media_type="video/mp4",
+            headers={"Content-Disposition": response.headers.get("content-disposition", 'attachment; filename="virtual-teacher-infinitetalk.mp4"')},
+        )
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="Timed out while downloading the InfiniteTalk video.") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not download the InfiniteTalk video from Colab.") from exc
+
