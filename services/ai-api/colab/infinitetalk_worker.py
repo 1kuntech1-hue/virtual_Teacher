@@ -42,6 +42,7 @@ def model_files_ready() -> bool:
         and (WAN_CHECKPOINT / "diffusion_pytorch_model.safetensors.index.json").is_file()
         and INFINITETALK_CHECKPOINT.is_file()
         and INFINITETALK_QUANT.is_file()
+        and INFINITETALK_QUANT.with_suffix(".json").is_file()
         and WAV2VEC_CHECKPOINT.is_dir()
         and (WAV2VEC_CHECKPOINT / "config.json").is_file()
     )
