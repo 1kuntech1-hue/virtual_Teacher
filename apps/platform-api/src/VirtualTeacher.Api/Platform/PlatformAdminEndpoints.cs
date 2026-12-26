@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using VirtualTeacher.Api.Auth;
 using VirtualTeacher.Api.Data;
 using VirtualTeacher.Api.Lms;
 
 namespace VirtualTeacher.Api.Platform;
 
-public sealed record AddPlatformTeacherRequest(Guid TenantId, string Email);
+public sealed record AddPlatformTeacherRequest(Guid TenantId, string Email, string VerifiedByName);
 
 public static class PlatformAdminEndpoints
 {
@@ -73,9 +74,92 @@ public static class PlatformAdminEndpoints
                 user.DisplayName,
                 membership.JoinedAtUtc,
                 assignedCourses = db.CourseTeachers.IgnoreQueryFilters()
-                    .Count(a => a.TenantId == tenant.Id && a.TeacherUserId == user.Id)
+                    .Count(a => a.TenantId == tenant.Id && a.TeacherUserId == user.Id),
+                verifiedByName = db.TeacherRegistrationRequests.Where(r => r.UserId == user.Id && r.Status == "Approved")
+                    .OrderByDescending(r => r.ReviewedAtUtc).Select(r => r.VerifiedByName).FirstOrDefault(),
+                isBlocked = user.LockoutEnd != null && user.LockoutEnd > DateTimeOffset.UtcNow
             }).ToListAsync(ct);
         return Results.Ok(items);
+    }
+
+    public static async Task<IResult> ListTeacherRequests(ApplicationDbContext db, CancellationToken ct)
+    {
+        var items = await (from request in db.TeacherRegistrationRequests.AsNoTracking()
+            join user in db.Users.AsNoTracking() on request.UserId equals user.Id
+            orderby request.RequestedAtUtc descending
+            select new
+            {
+                request.Id,
+                userId = user.Id,
+                user.DisplayName,
+                user.Email,
+                phoneNumber = request.PhoneNumber,
+                request.Status,
+                request.RequestedAtUtc,
+                request.VerifiedByName,
+                request.TenantId
+            }).ToListAsync(ct);
+        return Results.Ok(items);
+    }
+
+    public sealed record ApproveTeacherRequestBody(Guid TenantId, string VerifiedByName);
+
+    public static async Task<IResult> ApproveTeacherRequest(
+        Guid requestId, ApproveTeacherRequestBody body, ApplicationDbContext db, CancellationToken ct)
+    {
+        var verifier = body.VerifiedByName?.Trim();
+        if (body.TenantId == Guid.Empty || string.IsNullOrWhiteSpace(verifier) || verifier.Length > 120)
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["approval"] = ["Choose an institution and enter the name of the person who verified the teacher."]
+            });
+        if (!await db.Tenants.AnyAsync(x => x.Id == body.TenantId, ct))
+            return Results.NotFound(new { error = "Institution not found." });
+
+        var request = await db.TeacherRegistrationRequests.SingleOrDefaultAsync(x => x.Id == requestId, ct);
+        if (request is null) return Results.NotFound(new { error = "Teacher request not found." });
+        if (request.Status != "Pending") return Results.Conflict(new { error = "This teacher request has already been reviewed." });
+
+        var membership = await db.TenantMemberships.SingleOrDefaultAsync(
+            x => x.TenantId == body.TenantId && x.UserId == request.UserId, ct);
+        if (membership is null)
+            db.TenantMemberships.Add(new TenantMembership
+            {
+                Id = Guid.NewGuid(), TenantId = body.TenantId, UserId = request.UserId,
+                Role = TenantRoles.Teacher, JoinedAtUtc = DateTimeOffset.UtcNow
+            });
+        else if (membership.Role == TenantRoles.Owner)
+            return Results.Conflict(new { error = "An institution Owner cannot be changed to Teacher." });
+        else membership.Role = TenantRoles.Teacher;
+
+        request.Status = "Approved";
+        request.TenantId = body.TenantId;
+        request.VerifiedByName = verifier;
+        request.ReviewedAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { message = "Teacher verified and added.", verifiedByName = verifier });
+    }
+
+    public static async Task<IResult> BlockTeacher(
+        Guid tenantId, Guid userId, ApplicationDbContext db, CancellationToken ct)
+        => await SetTeacherBlocked(tenantId, userId, true, db, ct);
+
+    public static async Task<IResult> UnblockTeacher(
+        Guid tenantId, Guid userId, ApplicationDbContext db, CancellationToken ct)
+        => await SetTeacherBlocked(tenantId, userId, false, db, ct);
+
+    private static async Task<IResult> SetTeacherBlocked(
+        Guid tenantId, Guid userId, bool blocked, ApplicationDbContext db, CancellationToken ct)
+    {
+        var isTeacher = await db.TenantMemberships.AnyAsync(
+            x => x.TenantId == tenantId && x.UserId == userId && x.Role == TenantRoles.Teacher, ct);
+        if (!isTeacher) return Results.NotFound(new { error = "Teacher membership was not found." });
+        var user = await db.Users.SingleOrDefaultAsync(x => x.Id == userId, ct);
+        if (user is null) return Results.NotFound(new { error = "Teacher account was not found." });
+        user.LockoutEnabled = true;
+        user.LockoutEnd = blocked ? DateTimeOffset.UtcNow.AddYears(100) : null;
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { message = blocked ? "Teacher account blocked." : "Teacher account restored.", isBlocked = blocked });
     }
 
     public static async Task<IResult> ListOnlineLearners(ApplicationDbContext db, CancellationToken ct)
@@ -166,7 +250,9 @@ public static class PlatformAdminEndpoints
         CancellationToken ct)
     {
         var email = request.Email?.Trim();
+        var verifier = request.VerifiedByName?.Trim();
         if (request.TenantId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(verifier) || verifier.Length > 120 ||
             string.IsNullOrWhiteSpace(email) ||
             email.Length > 256 ||
             !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
@@ -205,8 +291,24 @@ public static class PlatformAdminEndpoints
             membership.Role = TenantRoles.Teacher;
         }
 
+        var verification = await db.TeacherRegistrationRequests
+            .Where(x => x.UserId == user.Id && x.Status == "Approved")
+            .OrderByDescending(x => x.ReviewedAtUtc).FirstOrDefaultAsync(ct);
+        if (verification is null)
+        {
+            verification = new TeacherRegistrationRequest
+            {
+                Id = Guid.NewGuid(), UserId = user.Id, PhoneNumber = user.PhoneNumber ?? "",
+                Status = "Approved", RequestedAtUtc = DateTimeOffset.UtcNow
+            };
+            db.TeacherRegistrationRequests.Add(verification);
+        }
+        verification.Status = "Approved";
+        verification.TenantId = request.TenantId;
+        verification.VerifiedByName = verifier;
+        verification.ReviewedAtUtc = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
-        return Results.Ok(new { message = "Teacher added to the institution.", userId = user.Id, email = user.Email });
+        return Results.Ok(new { message = "Teacher added to the institution.", userId = user.Id, email = user.Email, verifiedByName = verifier });
     }
 
     public static async Task<IResult> RemoveTeacher(
