@@ -223,6 +223,15 @@ export default function TeacherDashboard() {
     } catch { /* Ignore unavailable browser storage. */ }
   }, [theme, brightness]);
 
+  useEffect(() => {
+    const syncTheme = (event: Event) => {
+      const next = (event as CustomEvent<"light" | "ai" | "dark">).detail;
+      if (next === "light" || next === "ai" || next === "dark") setTheme(next);
+    };
+    window.addEventListener("vt-theme-change", syncTheme);
+    return () => window.removeEventListener("vt-theme-change", syncTheme);
+  }, []);
+
   const selectedCourse = useMemo(() => courses.find(x => x.id === selectedCourseId) ?? null, [courses, selectedCourseId]);
   const selectedChapter = useMemo(() => chapters.find(x => x.id === selectedChapterId) ?? null, [chapters, selectedChapterId]);
   const filteredCourses = useMemo(() => courses.filter(x => (x.title + " " + x.description).toLowerCase().includes(search.toLowerCase())), [courses, search]);
