@@ -2082,4 +2082,25 @@ html[data-theme="dark"] :is(.superadmin-shell,.role-shell,.auth-experience) .pri
   border-color:#e5e7eb!important;
   color:#20232b!important;
 }
+html[data-theme="dark"] .teacher-studio .ts-avatar-board-diagram-step>span{
+  background:#292d36!important;
+  border-color:#555e6b!important;
+  color:#f3f4f6!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-avatar-board-diagram-step>b{
+  color:#d9dee6!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-avatar-plan-summary,
+html[data-theme="dark"] .teacher-studio .ts-avatar-plan-closing,
+html[data-theme="dark"] .teacher-studio .ts-avatar-plan-summary strong,
+html[data-theme="dark"] .teacher-studio .ts-avatar-plan-closing p{
+  background:#292d36!important;
+  border-color:#454c58!important;
+  color:#f3f4f6!important;
+}
+html[data-theme="dark"] .teacher-studio .ts-header-right>button{
+  background:#2b3039!important;
+  border-color:#454c58!important;
+  color:#f3f4f6!important;
+}
 
