@@ -10,18 +10,21 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved === "light" || saved === "ai" || saved === "dark") setTheme(saved);
-    } catch { /* Use the default theme when storage is unavailable. */ }
-
-    setReady(true);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      try {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved === "light" || saved === "ai" || saved === "dark") setTheme(saved);
+      } catch { /* Use the default theme when storage is unavailable. */ }
+      setReady(true);
+    });
     const syncTheme = (event: Event) => {
       const value = (event as CustomEvent<Theme>).detail;
       if (value === "light" || value === "ai" || value === "dark") setTheme(value);
     };
     window.addEventListener("vt-theme-change", syncTheme);
-    return () => window.removeEventListener("vt-theme-change", syncTheme);
+    return () => { cancelled = true; window.removeEventListener("vt-theme-change", syncTheme); };
   }, []);
 
   useEffect(() => {
