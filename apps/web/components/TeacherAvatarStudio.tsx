@@ -104,11 +104,13 @@ function formatSize(bytes: number): string {
 export default function TeacherAvatarStudio({
   defaultName,
   tenantId,
-  publishedCourses
+  publishedCourses,
+  onOpenCourseBuilder
 }: {
   defaultName: string;
   tenantId: string;
   publishedCourses: PublishedCourse[];
+  onOpenCourseBuilder: (courseId: string) => void;
 }) {
   const [state, setState] = useState<AvatarState | null>(null);
   const [displayName, setDisplayName] = useState(defaultName);
@@ -120,7 +122,6 @@ export default function TeacherAvatarStudio({
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [courseChapters, setCourseChapters] = useState<CourseChapter[]>([]);
   const [courseLessons, setCourseLessons] = useState<CourseLesson[]>([]);
-  const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([]);
   const [selectedLessonId, setSelectedLessonId] = useState("");
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [selectedModel, setSelectedModel] = useState("");
@@ -263,9 +264,9 @@ export default function TeacherAvatarStudio({
         ));
         if (!active) return;
         setCourseChapters(ordered);
-        setCourseLessons(lessonGroups.flat().filter(lesson => lesson.isPublished).sort((a, b) => a.sequence - b.sequence));
-        setSelectedLessonIds([]);
-        setSelectedLessonId("");
+        const publishedLessons = lessonGroups.flat().filter(lesson => lesson.isPublished).sort((a, b) => a.sequence - b.sequence);
+        setCourseLessons(publishedLessons);
+        setSelectedLessonId(publishedLessons[0]?.id ?? "");
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Could not load published course lessons.");
       } finally {
@@ -362,9 +363,12 @@ export default function TeacherAvatarStudio({
     finally { setBusy(false); }
   }
 
-  function toggleLesson(id: string) {
-    setSelectedLessonIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
+  function chooseLesson(id: string) {
     setSelectedLessonId(id);
+    setTeachingPlan(null);
+    setActiveTeachingSegment(0);
+    setActiveBoardActionIndex(0);
+    setRenderVideoUrl(current => { if (current) URL.revokeObjectURL(current); return ""; });
   }
 
   async function prepareTeachingPlan() {
@@ -519,7 +523,7 @@ export default function TeacherAvatarStudio({
       <div className={state?.profile ? "complete" : "current"}><span>01</span><div><strong>Identity</strong><small>{state?.profile ? "Saved" : "Set up profile"}</small></div></div>
       <div className={consentActive ? "complete" : ""}><span>02</span><div><strong>Permission</strong><small>{consentActive ? "Confirmed" : "Required"}</small></div></div>
       <div className={(state?.media.length ?? 0) > 0 ? "complete" : ""}><span>03</span><div><strong>Source media</strong><small>{state?.media.length ? (state.media.length + " uploaded") : "Add photo or video"}</small></div></div>
-      <div className={selectedCourseId && selectedLessonIds.length ? "complete" : ""}><span>04</span><div><strong>Course lessons</strong><small>{selectedLessonIds.length ? selectedLessonIds.length + " selected" : "Choose published lessons"}</small></div></div>
+      <div className={selectedCourseId && selectedLessonId ? "complete" : ""}><span>04</span><div><strong>Course lessons</strong><small>{selectedLessonId ? "1 lesson selected" : "Choose a published lesson"}</small></div></div>
     </div>
 
     <div className="ts-avatar-workspace">
@@ -583,15 +587,15 @@ export default function TeacherAvatarStudio({
                 const lessons = courseLessons.filter(lesson => lesson.chapterId === chapter.id);
                 if (!lessons.length) return null;
                 return <div className="ts-avatar-course-chapter" key={chapter.id}><strong>Chapter {chapter.sequence} · {chapter.title}</strong>
-                  {lessons.map(lesson => <div className={selectedLessonIds.includes(lesson.id) ? "ts-avatar-course-lesson-row selected" : "ts-avatar-course-lesson-row"} key={lesson.id}>
-                    <label><input type="checkbox" checked={selectedLessonIds.includes(lesson.id)} onChange={() => toggleLesson(lesson.id)}/>
+                  {lessons.map(lesson => <div className={selectedLessonId === lesson.id ? "ts-avatar-course-lesson-row selected" : "ts-avatar-course-lesson-row"} key={lesson.id}>
+                    <label><input type="radio" name="avatar-course-lesson" checked={selectedLessonId === lesson.id} onChange={() => chooseLesson(lesson.id)}/>
                       <span><b>{lesson.title}</b><small>{lesson.description || "Published lesson"} · {lesson.durationMinutes ?? 10} min</small></span>
                     </label>
-                    <button type="button" onClick={() => { setSelectedLessonId(lesson.id); setTeachingPlan(null); }}>Preview</button>
+                    <button type="button" onClick={() => chooseLesson(lesson.id)}>Preview</button>
                   </div>)}
                 </div>;
               })}
-            </div> : <p className="ts-avatar-empty">This course has no published lessons yet. Publish lessons from Course Builder first.</p>}
+            </div> : <div className="ts-avatar-empty ts-avatar-no-lessons"><strong>This course is published, but none of its lessons are published yet.</strong><p>To prepare a teaching plan, first unpublish this course, publish the lessons you want students to access in Course Builder, and then publish the course again. The published lesson content will appear here automatically.</p><button type="button" className="ts-secondary" onClick={() => onOpenCourseBuilder(selectedCourse.id)}>Open this course in Course Builder</button></div>}
             {selectedLesson && <article className="ts-avatar-script-preview"><div><span>LESSON SCRIPT PREVIEW</span><button type="button" className="ts-text-button" onClick={() => void copySelectedScript()}>Copy script</button></div><h5>{selectedLesson.title}</h5><p>{selectedLesson.description}</p><pre>{selectedLesson.content || "No lesson content is available."}</pre></article>}
             <section className="ts-avatar-teaching-planner">
               <div className="ts-avatar-card-heading"><div><span>04 / INTELLIGENT TEACHING PREPARATION</span><h4>Prepare how the teacher will teach</h4><p>The AI studies the selected published lesson and creates a focused teaching plan. It does not simply read the book aloud.</p></div><b>TEACHING BRAIN</b></div>
