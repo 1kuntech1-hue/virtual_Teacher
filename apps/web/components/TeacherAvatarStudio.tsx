@@ -429,7 +429,6 @@ export default function TeacherAvatarStudio({
       form.append("audio", renderAudioFile);
       form.append("prompt", prompt.slice(0, 1750));
       form.append("resolution", "480p");
-      form.append("use_int8", "true");
       const response = await fetch(AI_API + "/api/v1/avatar/infinitetalk/render", { method: "POST", body: form, cache: "no-store" });
       const submitted = await response.json().catch(() => null);
       if (!response.ok) throw new Error(submitted?.detail || "Avatar generation failed (" + response.status + ").");
@@ -438,14 +437,14 @@ export default function TeacherAvatarStudio({
       let job: { status: string; error?: string; render_seconds?: number } | null = null;
       for (let attempt = 0; attempt < 1440; attempt++) {
         await new Promise(resolve => window.setTimeout(resolve, 5000));
-        const statusResponse = await fetch(AI_API + "/api/v1/avatar/jobs/" + encodeURIComponent(submitted.jobId), { cache: "no-store" });
+        const statusResponse = await fetch(AI_API + "/api/v1/avatar/infinitetalk/jobs/" + encodeURIComponent(submitted.jobId), { cache: "no-store" });
         const statusData = await statusResponse.json().catch(() => null);
         if (!statusResponse.ok) throw new Error(statusData?.detail || "Could not check avatar render status.");
         job = statusData;
         if (job?.status === "completed" || job?.status === "failed") break;
       }
       if (!job || job.status !== "completed") throw new Error(job?.error || "Avatar render did not finish within the two-hour preview window.");
-      const videoResponse = await fetch(AI_API + "/api/v1/avatar/jobs/" + encodeURIComponent(submitted.jobId) + "/video", { cache: "no-store" });
+      const videoResponse = await fetch(AI_API + "/api/v1/avatar/infinitetalk/jobs/" + encodeURIComponent(submitted.jobId) + "/video", { cache: "no-store" });
       if (!videoResponse.ok) {
         const data = await videoResponse.json().catch(() => null);
         throw new Error(data?.detail || "Could not download the generated avatar video.");
