@@ -20,7 +20,8 @@ public static class AuthEndpoints
 
         var phoneNumber = request.PhoneNumber?.Trim();
         if (request.RequestTeacherAccess && (string.IsNullOrWhiteSpace(phoneNumber) ||
-            phoneNumber.Length < 7 || phoneNumber.Length > 32))
+            phoneNumber.Length > 32 || phoneNumber.Count(char.IsDigit) is < 7 or > 15 ||
+            phoneNumber.Any(ch => !char.IsDigit(ch) && ch is not '+' and not '-' and not '(' and not ')' and not ' ')))
             return Results.ValidationProblem(new Dictionary<string, string[]>
             {
                 ["phoneNumber"] = ["Enter a valid mobile number (7 to 32 characters)."]
