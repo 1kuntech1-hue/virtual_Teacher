@@ -51,7 +51,7 @@ type CourseLesson = {
 };
 type TeachingBoardAction = { action: "write_text" | "draw_diagram" | "show_formula" | "show_code" | "highlight" | "clear_board" | "show_image"; title: string; content: string; visualBrief: string; language: string | null };
 type TeachingSegment = { sequence: number; purpose: string; spokenText: string; expression: string; gesture: string; gazeTarget: string; headMovement: string; handGesture: string; bodyMovement: string; gestureIntensity: string; boardInteraction: string; boardActions: TeachingBoardAction[]; checkUnderstanding: boolean };
-type AvatarEngineOption = { id: string; name: string; description: string; capabilities: string[]; sourceModes: string; hardware: string; languageNote: string; licenseNote: string; tier: "full-motion" | "lip-sync" | "research"; };
+type AvatarEngineOption = { id: string; name: string; description: string; capabilities: string[]; sourceModes: string; hardware: string; languageNote: string; licenseNote: string; tier: "full-motion" | "lip-sync" | "research"; available: boolean; };
 type TeachingPlan = { provider: string; model: string; courseTitle: string; lessonTitle: string; teachingGoal: string; omittedMaterial: string[]; segments: TeachingSegment[]; closingQuestion: string; requiresTeacherReview: boolean };
 type AvailableModels = { models: { name: string }[] };
 
@@ -62,13 +62,13 @@ const BASE = "/api/v1/teacher/avatar";
 const COURSE_BASE = "/api/v1/tenant/teacher/courses";
 const DEFAULT_TEACHING_INSTRUCTIONS = `Teach the student; do not read the published lesson word for word. First understand the complete lesson and identify its essential concepts, learning objectives, important facts, and likely misconceptions. Omit administrative wording, repetition, generic filler, and material students can read independently, but never omit essential definitions, formulas, rules, caveats, or safety warnings. Explain one concept at a time in natural spoken language. Use multiple genuinely different examples for difficult concepts, including simple, worked, practical, and real-world examples where appropriate. If the student struggles, explain again in a different way with an analogy or simpler demonstration. Use the smart board when a diagram, formula, code example, comparison, or step-by-step visual will improve understanding. Match facial expression and gesture cues to the teaching moment. Ask short questions to check understanding. Keep the published lesson as the factual source of truth and never invent facts.`;
 const AVATAR_ENGINES: AvatarEngineOption[] = [
-  { id: "longcat-avatar-1.6", name: "LongCat-Video-Avatar 1.6", description: "Full audio-driven character animation with coordinated facial expression, head and body movement; best first full-motion candidate to benchmark.", capabilities: ["Lip sync", "Facial expression", "Head movement", "Body movement", "Full-body motion"], sourceModes: "Image + audio; video continuation workflows", hardware: "High-end GPU; large model and disk footprint. Colab GPU availability and VRAM must be checked.", languageNote: "English and Chinese are documented; test Hindi audio before choosing.", licenseNote: "MIT model licence; check dependency licences too.", tier: "full-motion" },
-  { id: "longcat-avatar-1.5", name: "LongCat-Video-Avatar 1.5", description: "Earlier full-motion release with audio-driven facial, head, upper-body and full-body animation.", capabilities: ["Lip sync", "Facial expression", "Head movement", "Body movement", "Hand/body motion"], sourceModes: "Image + audio; video-to-video / continuation", hardware: "High-end GPU; large model and disk footprint.", languageNote: "Whisper-based audio encoder; test Hindi pronunciation and timing.", licenseNote: "MIT model licence; verify all dependencies.", tier: "full-motion" },
-  { id: "infinitetalk", name: "InfiniteTalk", description: "Audio-driven video generation designed to coordinate lip motion, head movement, posture and facial expression over long sequences.", capabilities: ["Lip sync", "Facial expression", "Head movement", "Body posture"], sourceModes: "Image-to-video and video-to-video", hardware: "Very demanding GPU; Wan 14B-based pipeline.", languageNote: "Validate Hindi and English audio in our own benchmark.", licenseNote: "Apache-2.0 repository licence; verify model-weight and dependency terms.", tier: "full-motion" },
-  { id: "echomimic-v3", name: "EchoMimicV3", description: "Unified multimodal human-animation research model; benchmark its portrait and body-motion tasks against our teaching needs.", capabilities: ["Audio-driven facial animation", "Head movement", "Human/body animation tasks"], sourceModes: "Model-specific image/audio/video tasks; verify exact workflow", hardware: "GPU required; published setup and VRAM needs vary by task.", languageNote: "Test Hindi audio; do not assume multilingual performance.", licenseNote: "Apache-2.0 repository licence; verify checkpoint terms.", tier: "full-motion" },
-  { id: "musetalk", name: "MuseTalk 1.5", description: "Fast lip-sync-focused baseline. It does not provide the complete expressive hand/body teaching performance we want by itself.", capabilities: ["Lip sync", "Limited face-region animation"], sourceModes: "Portrait/video + generated audio", hardware: "GPU recommended; much lighter than full video-generation models.", languageNote: "Test each target language and voice.", licenseNote: "MIT code; verify model weights and dependency licences.", tier: "lip-sync" },
-  { id: "latentsync", name: "LatentSync", description: "Diffusion-based lip synchronization baseline for comparing mouth accuracy, not a complete full-body teacher.", capabilities: ["Lip sync", "Face-region animation"], sourceModes: "Video + audio", hardware: "GPU required; VRAM depends on version and resolution.", languageNote: "Test target languages with the same audio benchmark.", licenseNote: "Check the exact version and checkpoint licence before production.", tier: "lip-sync" },
-  { id: "aura", name: "Kyutai AURA", description: "Research talking-head option for real-time-style facial animation; not a full hand/body teaching solution.", capabilities: ["Talking-head animation", "Facial movement"], sourceModes: "Audio-driven talking head", hardware: "GPU required; benchmark the available checkpoint.", languageNote: "Verify target language support.", licenseNote: "Non-commercial model licence; research/testing only unless separate commercial rights are obtained.", tier: "research" }
+  { id: "longcat-avatar-1.6", name: "LongCat-Video-Avatar 1.6", description: "Full audio-driven character animation with coordinated facial expression, head and body movement; best first full-motion candidate to benchmark.", capabilities: ["Lip sync", "Facial expression", "Head movement", "Body movement", "Full-body motion"], sourceModes: "Image + audio; video continuation workflows", hardware: "High-end GPU; large model and disk footprint. Colab GPU availability and VRAM must be checked.", languageNote: "English and Chinese are documented; test Hindi audio before choosing.", licenseNote: "MIT model licence; check dependency licences too.", tier: "full-motion", available: false },
+  { id: "longcat-avatar-1.5", name: "LongCat-Video-Avatar 1.5", description: "Earlier full-motion release with audio-driven facial, head, upper-body and full-body animation.", capabilities: ["Lip sync", "Facial expression", "Head movement", "Body movement", "Hand/body motion"], sourceModes: "Image + audio; video-to-video / continuation", hardware: "High-end GPU; large model and disk footprint.", languageNote: "Whisper-based audio encoder; test Hindi pronunciation and timing.", licenseNote: "MIT model licence; verify all dependencies.", tier: "full-motion", available: false },
+  { id: "infinitetalk", name: "InfiniteTalk", description: "Connected audio-driven video renderer. Uses a teacher portrait and speech audio to generate synchronized lips, facial expression, head movement and posture.", capabilities: ["Lip sync", "Facial expression", "Head movement", "Body posture"], sourceModes: "Teacher portrait + speech audio", hardware: "Wan 2.1 14B pipeline; INT8 quantization and CPU offload enabled. A larger Colab GPU is strongly preferred.", languageNote: "Upstream uses a Chinese Wav2Vec2 encoder. Benchmark Hindi and English before production.", licenseNote: "Apache-2.0 model repository; verify dependency licences before commercial use.", tier: "full-motion", available: true },
+  { id: "echomimic-v3", name: "EchoMimicV3", description: "Unified multimodal human-animation research model; benchmark its portrait and body-motion tasks against our teaching needs.", capabilities: ["Audio-driven facial animation", "Head movement", "Human/body animation tasks"], sourceModes: "Model-specific image/audio/video tasks; verify exact workflow", hardware: "GPU required; published setup and VRAM needs vary by task.", languageNote: "Test Hindi audio; do not assume multilingual performance.", licenseNote: "Apache-2.0 repository licence; verify checkpoint terms.", tier: "full-motion", available: false },
+  { id: "musetalk", name: "MuseTalk 1.5", description: "Fast lip-sync-focused baseline. It does not provide the complete expressive hand/body teaching performance we want by itself.", capabilities: ["Lip sync", "Limited face-region animation"], sourceModes: "Portrait/video + generated audio", hardware: "GPU recommended; much lighter than full video-generation models.", languageNote: "Test each target language and voice.", licenseNote: "MIT code; verify model weights and dependency licences.", tier: "lip-sync", available: false },
+  { id: "latentsync", name: "LatentSync", description: "Diffusion-based lip synchronization baseline for comparing mouth accuracy, not a complete full-body teacher.", capabilities: ["Lip sync", "Face-region animation"], sourceModes: "Video + audio", hardware: "GPU required; VRAM depends on version and resolution.", languageNote: "Test target languages with the same audio benchmark.", licenseNote: "Check the exact version and checkpoint licence before production.", tier: "lip-sync", available: false },
+  { id: "aura", name: "Kyutai AURA", description: "Research talking-head option for real-time-style facial animation; not a full hand/body teaching solution.", capabilities: ["Talking-head animation", "Facial movement"], sourceModes: "Audio-driven talking head", hardware: "GPU required; benchmark the available checkpoint.", languageNote: "Verify target language support.", licenseNote: "Non-commercial model licence; research/testing only unless separate commercial rights are obtained.", tier: "research", available: false }
 ];
 const CONSENT_COPY = "I confirm that I own this photo/video or have permission to use it. I explicitly consent to Virtual Teacher storing this media in private application storage and using it to create a synthetic teaching avatar and lesson videos after an avatar-generation provider is configured. I understand that I can revoke this consent and delete my uploaded media.";
 
@@ -104,11 +104,13 @@ function formatSize(bytes: number): string {
 export default function TeacherAvatarStudio({
   defaultName,
   tenantId,
-  publishedCourses
+  publishedCourses,
+  onOpenCourseBuilder
 }: {
   defaultName: string;
   tenantId: string;
   publishedCourses: PublishedCourse[];
+  onOpenCourseBuilder: (courseId: string) => void;
 }) {
   const [state, setState] = useState<AvatarState | null>(null);
   const [displayName, setDisplayName] = useState(defaultName);
@@ -120,11 +122,10 @@ export default function TeacherAvatarStudio({
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [courseChapters, setCourseChapters] = useState<CourseChapter[]>([]);
   const [courseLessons, setCourseLessons] = useState<CourseLesson[]>([]);
-  const [selectedLessonIds, setSelectedLessonIds] = useState<string[]>([]);
   const [selectedLessonId, setSelectedLessonId] = useState("");
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [selectedModel, setSelectedModel] = useState("");
-  const [selectedAvatarEngine, setSelectedAvatarEngine] = useState("");
+  const [selectedAvatarEngine, setSelectedAvatarEngine] = useState("infinitetalk");
   const [modelLoading, setModelLoading] = useState(true);
   const [modelError, setModelError] = useState("");
   const [teacherInstructions, setTeacherInstructions] = useState(DEFAULT_TEACHING_INSTRUCTIONS);
@@ -136,6 +137,7 @@ export default function TeacherAvatarStudio({
   const [renderPortraitFile, setRenderPortraitFile] = useState<File | null>(null);
   const [renderAudioFile, setRenderAudioFile] = useState<File | null>(null);
   const [renderBusy, setRenderBusy] = useState(false);
+  const [infinitetalkWorkerStatus, setInfinitetalkWorkerStatus] = useState("checking");
   const [renderVideoUrl, setRenderVideoUrl] = useState("");
   const [renderSeconds, setRenderSeconds] = useState("");
   const [courseLoading, setCourseLoading] = useState(false);
@@ -143,6 +145,18 @@ export default function TeacherAvatarStudio({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch(AI_API + "/api/v1/avatar/infinitetalk/health", { cache: "no-store" })
+      .then(async response => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(data?.detail || "Worker status unavailable");
+        if (!cancelled) setInfinitetalkWorkerStatus(typeof data?.status === "string" ? data.status : "unavailable");
+      })
+      .catch(() => { if (!cancelled) setInfinitetalkWorkerStatus("unreachable"); });
+    return () => { cancelled = true; };
+  }, []);
 
   const load = useCallback(async () => {
     const data = await request<AvatarState>(BASE);
@@ -167,7 +181,8 @@ export default function TeacherAvatarStudio({
       if (!active) return;
       try {
         const savedEngine = window.localStorage.getItem("vt-avatar-engine");
-        if (savedEngine && AVATAR_ENGINES.some(engine => engine.id === savedEngine)) setSelectedAvatarEngine(savedEngine);
+        const availableEngine = AVATAR_ENGINES.find(engine => engine.id === savedEngine && engine.available);
+        setSelectedAvatarEngine(availableEngine?.id ?? "infinitetalk");
       } catch { /* Keep the default candidate for this session. */ }
     });
     return () => { active = false; };
@@ -249,9 +264,9 @@ export default function TeacherAvatarStudio({
         ));
         if (!active) return;
         setCourseChapters(ordered);
-        setCourseLessons(lessonGroups.flat().filter(lesson => lesson.isPublished).sort((a, b) => a.sequence - b.sequence));
-        setSelectedLessonIds([]);
-        setSelectedLessonId("");
+        const publishedLessons = lessonGroups.flat().filter(lesson => lesson.isPublished).sort((a, b) => a.sequence - b.sequence);
+        setCourseLessons(publishedLessons);
+        setSelectedLessonId(publishedLessons[0]?.id ?? "");
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : "Could not load published course lessons.");
       } finally {
@@ -348,9 +363,12 @@ export default function TeacherAvatarStudio({
     finally { setBusy(false); }
   }
 
-  function toggleLesson(id: string) {
-    setSelectedLessonIds(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
+  function chooseLesson(id: string) {
     setSelectedLessonId(id);
+    setTeachingPlan(null);
+    setActiveTeachingSegment(0);
+    setActiveBoardActionIndex(0);
+    setRenderVideoUrl(current => { if (current) URL.revokeObjectURL(current); return ""; });
   }
 
   async function prepareTeachingPlan() {
@@ -403,8 +421,8 @@ export default function TeacherAvatarStudio({
   }
 
   async function generateAvatarPreview() {
-    if (selectedAvatarEngine !== "longcat-avatar-1.6") {
-      setError("The selected avatar engine does not have a connected renderer yet. LongCat Avatar 1.6 is the first connected provider.");
+    if (selectedAvatarEngine !== "infinitetalk") {
+      setError("The selected avatar engine is not connected yet. InfiniteTalk is the active renderer.");
       return;
     }
     if (!teachingPlan || !renderPortraitFile || !renderAudioFile) {
@@ -428,8 +446,7 @@ export default function TeacherAvatarStudio({
       form.append("audio", renderAudioFile);
       form.append("prompt", prompt.slice(0, 1750));
       form.append("resolution", "480p");
-      form.append("use_int8", "true");
-      const response = await fetch(AI_API + "/api/v1/avatar/render", { method: "POST", body: form, cache: "no-store" });
+      const response = await fetch(AI_API + "/api/v1/avatar/infinitetalk/render", { method: "POST", body: form, cache: "no-store" });
       const submitted = await response.json().catch(() => null);
       if (!response.ok) throw new Error(submitted?.detail || "Avatar generation failed (" + response.status + ").");
       if (!submitted?.jobId) throw new Error("Avatar worker did not return a render job ID.");
@@ -437,14 +454,14 @@ export default function TeacherAvatarStudio({
       let job: { status: string; error?: string; render_seconds?: number } | null = null;
       for (let attempt = 0; attempt < 1440; attempt++) {
         await new Promise(resolve => window.setTimeout(resolve, 5000));
-        const statusResponse = await fetch(AI_API + "/api/v1/avatar/jobs/" + encodeURIComponent(submitted.jobId), { cache: "no-store" });
+        const statusResponse = await fetch(AI_API + "/api/v1/avatar/infinitetalk/jobs/" + encodeURIComponent(submitted.jobId), { cache: "no-store" });
         const statusData = await statusResponse.json().catch(() => null);
         if (!statusResponse.ok) throw new Error(statusData?.detail || "Could not check avatar render status.");
         job = statusData;
         if (job?.status === "completed" || job?.status === "failed") break;
       }
       if (!job || job.status !== "completed") throw new Error(job?.error || "Avatar render did not finish within the two-hour preview window.");
-      const videoResponse = await fetch(AI_API + "/api/v1/avatar/jobs/" + encodeURIComponent(submitted.jobId) + "/video", { cache: "no-store" });
+      const videoResponse = await fetch(AI_API + "/api/v1/avatar/infinitetalk/jobs/" + encodeURIComponent(submitted.jobId) + "/video", { cache: "no-store" });
       if (!videoResponse.ok) {
         const data = await videoResponse.json().catch(() => null);
         throw new Error(data?.detail || "Could not download the generated avatar video.");
@@ -454,7 +471,7 @@ export default function TeacherAvatarStudio({
       if (renderVideoUrl) URL.revokeObjectURL(renderVideoUrl);
       setRenderVideoUrl(URL.createObjectURL(blob));
       setRenderSeconds(job.render_seconds ? String(job.render_seconds) : "");
-      setNotice("LongCat Avatar 1.6 generated a preview. Review identity, lip-sync, expressions and body movement before publishing.");
+      setNotice("InfiniteTalk generated a preview. Review identity, lip-sync, expressions and body movement before publishing.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not generate the avatar preview.");
     } finally {
@@ -506,7 +523,7 @@ export default function TeacherAvatarStudio({
       <div className={state?.profile ? "complete" : "current"}><span>01</span><div><strong>Identity</strong><small>{state?.profile ? "Saved" : "Set up profile"}</small></div></div>
       <div className={consentActive ? "complete" : ""}><span>02</span><div><strong>Permission</strong><small>{consentActive ? "Confirmed" : "Required"}</small></div></div>
       <div className={(state?.media.length ?? 0) > 0 ? "complete" : ""}><span>03</span><div><strong>Source media</strong><small>{state?.media.length ? (state.media.length + " uploaded") : "Add photo or video"}</small></div></div>
-      <div className={selectedCourseId && selectedLessonIds.length ? "complete" : ""}><span>04</span><div><strong>Course lessons</strong><small>{selectedLessonIds.length ? selectedLessonIds.length + " selected" : "Choose published lessons"}</small></div></div>
+      <div className={selectedCourseId && selectedLessonId ? "complete" : ""}><span>04</span><div><strong>Course lessons</strong><small>{selectedLessonId ? "1 lesson selected" : "Choose a published lesson"}</small></div></div>
     </div>
 
     <div className="ts-avatar-workspace">
@@ -570,15 +587,15 @@ export default function TeacherAvatarStudio({
                 const lessons = courseLessons.filter(lesson => lesson.chapterId === chapter.id);
                 if (!lessons.length) return null;
                 return <div className="ts-avatar-course-chapter" key={chapter.id}><strong>Chapter {chapter.sequence} · {chapter.title}</strong>
-                  {lessons.map(lesson => <div className={selectedLessonIds.includes(lesson.id) ? "ts-avatar-course-lesson-row selected" : "ts-avatar-course-lesson-row"} key={lesson.id}>
-                    <label><input type="checkbox" checked={selectedLessonIds.includes(lesson.id)} onChange={() => toggleLesson(lesson.id)}/>
+                  {lessons.map(lesson => <div className={selectedLessonId === lesson.id ? "ts-avatar-course-lesson-row selected" : "ts-avatar-course-lesson-row"} key={lesson.id}>
+                    <label><input type="radio" name="avatar-course-lesson" checked={selectedLessonId === lesson.id} onChange={() => chooseLesson(lesson.id)}/>
                       <span><b>{lesson.title}</b><small>{lesson.description || "Published lesson"} · {lesson.durationMinutes ?? 10} min</small></span>
                     </label>
-                    <button type="button" onClick={() => { setSelectedLessonId(lesson.id); setTeachingPlan(null); }}>Preview</button>
+                    <button type="button" onClick={() => chooseLesson(lesson.id)}>Preview</button>
                   </div>)}
                 </div>;
               })}
-            </div> : <p className="ts-avatar-empty">This course has no published lessons yet. Publish lessons from Course Builder first.</p>}
+            </div> : <div className="ts-avatar-empty ts-avatar-no-lessons"><strong>This course is published, but none of its lessons are published yet.</strong><p>To prepare a teaching plan, first unpublish this course, publish the lessons you want students to access in Course Builder, and then publish the course again. The published lesson content will appear here automatically.</p><button type="button" className="ts-secondary" onClick={() => onOpenCourseBuilder(selectedCourse.id)}>Open this course in Course Builder</button></div>}
             {selectedLesson && <article className="ts-avatar-script-preview"><div><span>LESSON SCRIPT PREVIEW</span><button type="button" className="ts-text-button" onClick={() => void copySelectedScript()}>Copy script</button></div><h5>{selectedLesson.title}</h5><p>{selectedLesson.description}</p><pre>{selectedLesson.content || "No lesson content is available."}</pre></article>}
             <section className="ts-avatar-teaching-planner">
               <div className="ts-avatar-card-heading"><div><span>04 / INTELLIGENT TEACHING PREPARATION</span><h4>Prepare how the teacher will teach</h4><p>The AI studies the selected published lesson and creates a focused teaching plan. It does not simply read the book aloud.</p></div><b>TEACHING BRAIN</b></div>
@@ -602,15 +619,15 @@ export default function TeacherAvatarStudio({
                 <div className="ts-avatar-engine-heading"><div><span>AVATAR GENERATION ENGINE</span><strong>Choose what animates the teacher</strong><small>Try every candidate separately. Your choice is saved in this browser; it does not change the teaching AI model.</small></div><b>ENGINE LAB</b></div>
                 <div className="ts-avatar-engine-list">
                   {AVATAR_ENGINES.map(engine => <label key={engine.id} className={selectedAvatarEngine === engine.id ? "ts-avatar-engine-option selected" : "ts-avatar-engine-option"}>
-                    <input type="radio" name="avatar-engine" value={engine.id} checked={selectedAvatarEngine === engine.id} onChange={() => {
+                    <input type="radio" name="avatar-engine" value={engine.id} checked={selectedAvatarEngine === engine.id} disabled={!engine.available} onChange={() => {
                       setSelectedAvatarEngine(engine.id);
                       try { window.localStorage.setItem("vt-avatar-engine", engine.id); } catch { /* Keep the selection for this session. */ }
                     }}/>
                     <span className="ts-avatar-engine-option-main"><strong>{engine.name}</strong><small>{engine.description}</small><span className="ts-avatar-engine-tags">{engine.capabilities.map(capability => <em key={capability}>{capability}</em>)}</span><small><b>Input:</b> {engine.sourceModes} · <b>Hardware:</b> {engine.hardware}</small><small><b>Language:</b> {engine.languageNote}</small><small><b>Licence:</b> {engine.licenseNote}</small></span>
-                    <span className={"ts-avatar-engine-kind " + engine.tier}>{engine.tier === "full-motion" ? "Full motion" : engine.tier === "lip-sync" ? "Lip sync" : "Research"}</span>
+                    <span className={"ts-avatar-engine-kind " + engine.tier}>{engine.available ? "Connected" : "Planned"}</span>
                   </label>)}
                 </div>
-                <p className="ts-avatar-engine-warning">LongCat Avatar 1.6 has the first connected render adapter and requires the Colab worker. Other engines remain selectable for comparison but are not connected yet. Selecting an engine never silently switches providers.</p>
+                <p className="ts-avatar-engine-warning">InfiniteTalk worker status: <strong>{infinitetalkWorkerStatus}</strong>. Start the InfiniteTalk Colab notebook and configure its URL/token in services/ai-api/.env. LongCat and the other engines remain planned.</p>
               </section>
               <label className="ts-avatar-teaching-prompt">Teacher instructions · editable
                 <textarea value={teacherInstructions} onChange={event => setTeacherInstructions(event.target.value)} rows={6}/>
@@ -662,12 +679,12 @@ export default function TeacherAvatarStudio({
                 <div className="ts-avatar-plan-closing"><b>Understanding check</b><p>{teachingPlan.closingQuestion}</p></div>
               </>}
             </section>
-            <div className="ts-avatar-video-action"><div><strong>Generate an avatar preview</strong><small>LongCat Avatar 1.6 is connected to the Colab worker. This first preview requires a teacher portrait and an audio recording; TTS is not connected yet.</small></div></div>
+            <div className="ts-avatar-video-action"><div><strong>Generate an avatar preview</strong><small>InfiniteTalk is connected through its own Colab worker. This preview requires a teacher portrait and speech audio; TTS is not connected yet.</small></div></div>
             <div className="ts-avatar-render-controls">
               <label>Teacher portrait for this render<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => setRenderPortraitFile(event.target.files?.[0] ?? null)}/><small>{renderPortraitFile?.name || "Choose a clear, front-facing portrait (max 20 MB)."}</small></label>
               <label>Generated teacher speech audio<input type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/x-m4a" onChange={event => setRenderAudioFile(event.target.files?.[0] ?? null)}/><small>{renderAudioFile?.name || "Choose WAV, MP3, FLAC or M4A audio (max 100 MB)."}</small></label>
-              <button type="button" className="ts-primary" disabled={renderBusy || !teachingPlan || !renderPortraitFile || !renderAudioFile || !state?.profile?.consentActive || selectedAvatarEngine !== "longcat-avatar-1.6"} onClick={() => void generateAvatarPreview()}>{renderBusy ? "Generating avatar video in Colab…" : "Generate LongCat preview"}</button>
-              {selectedAvatarEngine !== "longcat-avatar-1.6" && <small>Only LongCat Avatar 1.6 is connected for rendering in this first integration. Other options remain available for later adapters.</small>}
+              <button type="button" className="ts-primary" disabled={renderBusy || infinitetalkWorkerStatus !== "ready" || !teachingPlan || !renderPortraitFile || !renderAudioFile || !state?.profile?.consentActive || selectedAvatarEngine !== "infinitetalk"} onClick={() => void generateAvatarPreview()}>{renderBusy ? "Generating avatar video in Colab…" : "Generate InfiniteTalk preview"}</button>
+              {selectedAvatarEngine !== "infinitetalk" && <small>InfiniteTalk is the only connected renderer. LongCat and the other engines are shown as future options and cannot be selected yet.</small>}
               {renderVideoUrl && <div className="ts-avatar-render-result"><video controls playsInline src={renderVideoUrl}/><small>{renderSeconds ? "Render time: " + renderSeconds + " seconds" : "Preview generated"} · Not published to students.</small></div>}
             </div>
           </>}

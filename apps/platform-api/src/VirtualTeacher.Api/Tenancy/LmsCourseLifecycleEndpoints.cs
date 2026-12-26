@@ -84,6 +84,9 @@ public static class LmsCourseLifecycleEndpoints
         if (tenant.Role == TenantRoles.Teacher && course.CreatedByUserId != GetUserId(http))
             return Results.NotFound();
 
+        if (course.Status == LmsStatuses.Published)
+            return Results.Conflict(new { error = "Published courses cannot be deleted. Unpublish the course first." });
+
         var hasEnrollments = await db.CourseEnrollments.AnyAsync(x => x.CourseId == courseId, ct)
             || await db.OnlineCourseEnrollments.AnyAsync(x => x.CourseId == courseId, ct);
         if (hasEnrollments)

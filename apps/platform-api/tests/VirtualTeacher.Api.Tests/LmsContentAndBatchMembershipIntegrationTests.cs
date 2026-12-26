@@ -56,7 +56,7 @@ public sealed class LmsContentAndBatchMembershipIntegrationTests : IClassFixture
                 new TenantMembership { Id = Guid.NewGuid(), TenantId = tenantId, UserId = studentId, Role = TenantRoles.Student, JoinedAtUtc = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();
             tenantContext.Set(tenantId, TenantRoles.Owner);
-            db.Courses.Add(new Course { Id = courseId, Title = "Published test course", Description = "Course for content integration test", Status = LmsStatuses.Published, CreatedByUserId = ownerId, CreatedAtUtc = DateTimeOffset.UtcNow, UpdatedAtUtc = DateTimeOffset.UtcNow });
+            db.Courses.Add(new Course { Id = courseId, Title = "Published test course", Description = "Course for content integration test", Status = LmsStatuses.Draft, CreatedByUserId = ownerId, CreatedAtUtc = DateTimeOffset.UtcNow, UpdatedAtUtc = DateTimeOffset.UtcNow });
             db.CourseTeachers.Add(new CourseTeacher { Id = Guid.NewGuid(), CourseId = courseId, TeacherUserId = teacherId, AssignedByUserId = ownerId, AssignedAtUtc = DateTimeOffset.UtcNow });
             db.CourseEnrollments.Add(new CourseEnrollment { Id = Guid.NewGuid(), CourseId = courseId, StudentUserId = studentId, Status = LmsStatuses.Active, EnrolledAtUtc = DateTimeOffset.UtcNow });
             db.Batches.Add(new Batch { Id = batchId, Name = $"Content Batch {suffix}", Description = "", Status = LmsStatuses.Planned, CreatedAtUtc = DateTimeOffset.UtcNow, UpdatedAtUtc = DateTimeOffset.UtcNow });
@@ -104,15 +104,25 @@ public sealed class LmsContentAndBatchMembershipIntegrationTests : IClassFixture
             new { isPublished = true });
         Assert.Equal(HttpStatusCode.OK, publishLesson.StatusCode);
 
+        var material = await SendJsonAsync(owner, HttpMethod.Post, ownerRoot + "/materials", tenantId,
+            new { fileName = "lesson-notes.pdf", contentType = "application/pdf", sizeBytes = 1024, storageKey = "tenant/course/notes-1", chapterId, lessonId });
+        Assert.Equal(HttpStatusCode.Created, material.StatusCode);
+
+        var publishCourse = await SendWithCsrfAsync(owner, HttpMethod.Post,
+            $"/api/v1/tenant/owner/courses/{courseId}/publish", tenantId);
+        Assert.Equal(HttpStatusCode.OK, publishCourse.StatusCode);
+
+        var lockedChapterUpdate = await SendJsonAsync(owner, HttpMethod.Put,
+            ownerRoot + $"/chapters/{chapterId}", tenantId,
+            new { title = "Changed after publish", description = "Should be blocked", sequence = 1 });
+        Assert.Equal(HttpStatusCode.Conflict, lockedChapterUpdate.StatusCode);
+
         var studentLessons = await GetForTenantAsync(student, studentRoot + $"/chapters/{chapterId}/lessons", tenantId);
         Assert.Equal(HttpStatusCode.OK, studentLessons.StatusCode);
         var visibleLessons = await studentLessons.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Contains(visibleLessons.EnumerateArray(), x => x.GetProperty("id").GetGuid() == lessonId);
         Assert.DoesNotContain(visibleLessons.EnumerateArray(), x => x.GetProperty("id").GetGuid() == hiddenLessonId);
 
-        var material = await SendJsonAsync(owner, HttpMethod.Post, ownerRoot + "/materials", tenantId,
-            new { fileName = "lesson-notes.pdf", contentType = "application/pdf", sizeBytes = 1024, storageKey = "tenant/course/notes-1", chapterId, lessonId });
-        Assert.Equal(HttpStatusCode.Created, material.StatusCode);
         var studentMaterials = await GetForTenantAsync(student, studentRoot + "/materials", tenantId);
         Assert.Equal(HttpStatusCode.OK, studentMaterials.StatusCode);
         var materialJson = await studentMaterials.Content.ReadAsStringAsync();

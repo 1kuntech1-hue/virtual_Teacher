@@ -36,6 +36,7 @@ public sealed class LmsCourseLifecycleIntegrationTests : IClassFixture<TestWebAp
         var studentEmail = $"lifecycle-student-{suffix}@example.com";
         var ownerCourseId = Guid.NewGuid();
         var adminCourseId = Guid.NewGuid();
+        var teacherCourseId = Guid.NewGuid();
         var foreignCourseId = Guid.NewGuid();
 
         await using (var scope = _factory.Services.CreateAsyncScope())
@@ -71,7 +72,8 @@ public sealed class LmsCourseLifecycleIntegrationTests : IClassFixture<TestWebAp
             tenantContext.Set(tenantId, TenantRoles.Owner);
             db.Courses.AddRange(
                 NewCourse(ownerCourseId, ownerId, "Owner lifecycle course", LmsStatuses.Draft),
-                NewCourse(adminCourseId, ownerId, "Admin lifecycle course", LmsStatuses.Draft));
+                NewCourse(adminCourseId, ownerId, "Admin lifecycle course", LmsStatuses.Draft),
+                NewCourse(teacherCourseId, teacherId, "Teacher lifecycle course", LmsStatuses.Published));
             db.CourseEnrollments.AddRange(
                 new CourseEnrollment { Id = Guid.NewGuid(), CourseId = ownerCourseId, StudentUserId = studentId, Status = LmsStatuses.Active, EnrolledAtUtc = DateTimeOffset.UtcNow },
                 new CourseEnrollment { Id = Guid.NewGuid(), CourseId = adminCourseId, StudentUserId = studentId, Status = LmsStatuses.Active, EnrolledAtUtc = DateTimeOffset.UtcNow });
@@ -115,6 +117,12 @@ public sealed class LmsCourseLifecycleIntegrationTests : IClassFixture<TestWebAp
         var republish = await SendWithCsrfAsync(ownerClient, HttpMethod.Post, ownerCoursePath + "/publish", tenantId);
         Assert.Equal(HttpStatusCode.Conflict, republish.StatusCode);
 
+        var unpublishOwner = await SendWithCsrfAsync(ownerClient, HttpMethod.Post, ownerCoursePath + "/unpublish", tenantId);
+        Assert.Equal(HttpStatusCode.OK, unpublishOwner.StatusCode);
+        Assert.Equal(LmsStatuses.Draft, (await unpublishOwner.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
+        var republishAfterUnpublish = await SendWithCsrfAsync(ownerClient, HttpMethod.Post, ownerCoursePath + "/publish", tenantId);
+        Assert.Equal(HttpStatusCode.OK, republishAfterUnpublish.StatusCode);
+
         var archiveOwner = await SendWithCsrfAsync(ownerClient, HttpMethod.Post, ownerCoursePath + "/archive", tenantId);
         Assert.Equal(HttpStatusCode.OK, archiveOwner.StatusCode);
         Assert.Equal(LmsStatuses.Archived, (await archiveOwner.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
@@ -125,12 +133,24 @@ public sealed class LmsCourseLifecycleIntegrationTests : IClassFixture<TestWebAp
 
         var publishAdmin = await SendWithCsrfAsync(adminClient, HttpMethod.Post, adminCoursePath + "/publish", tenantId);
         Assert.Equal(HttpStatusCode.OK, publishAdmin.StatusCode);
+        var unpublishAdmin = await SendWithCsrfAsync(adminClient, HttpMethod.Post, adminCoursePath + "/unpublish", tenantId);
+        Assert.Equal(HttpStatusCode.OK, unpublishAdmin.StatusCode);
+        var republishAdmin = await SendWithCsrfAsync(adminClient, HttpMethod.Post, adminCoursePath + "/publish", tenantId);
+        Assert.Equal(HttpStatusCode.OK, republishAdmin.StatusCode);
         var archiveAdmin = await SendWithCsrfAsync(adminClient, HttpMethod.Post, adminCoursePath + "/archive", tenantId);
         Assert.Equal(HttpStatusCode.OK, archiveAdmin.StatusCode);
 
         var archiveMissingCourse = await SendWithCsrfAsync(ownerClient, HttpMethod.Post,
             $"/api/v1/tenant/owner/courses/{Guid.NewGuid()}/archive", tenantId);
         Assert.Equal(HttpStatusCode.NotFound, archiveMissingCourse.StatusCode);
+
+        var teacherPublishedPath = $"/api/v1/tenant/teacher/courses/{teacherCourseId}";
+        var deletePublishedTeacherCourse = await SendWithCsrfAsync(teacherClient, HttpMethod.Delete, teacherPublishedPath, tenantId);
+        Assert.Equal(HttpStatusCode.Conflict, deletePublishedTeacherCourse.StatusCode);
+        var unpublishTeacherCourse = await SendWithCsrfAsync(teacherClient, HttpMethod.Post, teacherPublishedPath + "/unpublish", tenantId);
+        Assert.Equal(HttpStatusCode.OK, unpublishTeacherCourse.StatusCode);
+        var deleteUnpublishedTeacherCourse = await SendWithCsrfAsync(teacherClient, HttpMethod.Delete, teacherPublishedPath, tenantId);
+        Assert.Equal(HttpStatusCode.NoContent, deleteUnpublishedTeacherCourse.StatusCode);
 
         var teacherPublish = await SendWithCsrfAsync(teacherClient, HttpMethod.Post, ownerCoursePath + "/publish", tenantId);
         Assert.Equal(HttpStatusCode.Forbidden, teacherPublish.StatusCode);
