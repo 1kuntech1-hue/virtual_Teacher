@@ -1778,3 +1778,25 @@ html[data-theme="dark"] .vt-global-theme select{background:#0b0d11;color:#edf2f7
 .teacher-studio[data-theme="dark"] .ts-avatar-form-grid input,
 .teacher-studio[data-theme="dark"] .ts-avatar-form-grid select{background:#0b0d11!important;border-color:#343a45!important;color:#edf2f7!important}
 @media(max-width:650px){.vt-global-theme{right:10px;bottom:10px}}
+
+
+html[data-theme="ai"] body{background:#edf4ff}
+html[data-theme="ai"] .superadmin-shell,
+html[data-theme="ai"] .role-shell{background:#eaf2ff}
+html[data-theme="ai"] .superadmin-header,
+html[data-theme="ai"] .superadmin-sidebar,
+html[data-theme="ai"] .superadmin-panel,
+html[data-theme="ai"] .superadmin-login,
+html[data-theme="ai"] .panel,
+html[data-theme="ai"] .role-header,
+html[data-theme="ai"] .role-welcome{background:#f5f8ff;border-color:#cbdcf4}
+html[data-theme="ai"] .superadmin-brand,
+html[data-theme="ai"] .institution-brand{background:#2459a6}
+html[data-theme="dark"] .superadmin-sidebar button,
+html[data-theme="dark"] .superadmin-quicklinks button,
+html[data-theme="dark"] .superadmin-table tr,
+html[data-theme="dark"] .role-chip{background:#171a21!important;color:#e6ebf3!important;border-color:#303641!important}
+html[data-theme="dark"] .superadmin-sidebar button.active{background:#252a34!important;color:#fff!important}
+html[data-theme="dark"] .teacher-studio .ts-nav button,
+html[data-theme="dark"] .teacher-studio .ts-header button,
+html[data-theme="dark"] .teacher-studio .ts-settings-panel button{color:#e8edf5}
