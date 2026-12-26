@@ -150,9 +150,9 @@ async def course_outline(request: CourseOutlineRequest) -> CourseOutlineResponse
 async def render_avatar_video(
     image: Annotated[UploadFile, File()],
     audio: Annotated[UploadFile, File()],
-    prompt: Annotated[str, Form(default="A professional teacher giving a natural, expressive lesson. Maintain identity, make eye contact, use natural facial expressions, subtle head movement and purposeful explanatory hand and upper-body gestures.")],
-    resolution: Annotated[str, Form(default="480p")],
-    use_int8: Annotated[bool, Form(default=True)],
+    prompt: Annotated[str, Form()] = "A professional teacher giving a natural, expressive lesson. Maintain identity, make eye contact, use natural facial expressions, subtle head movement and purposeful explanatory hand and upper-body gestures.",
+    resolution: Annotated[str, Form()] = "480p",
+    use_int8: Annotated[bool, Form()] = True,
 ):
     if not settings.avatar_worker_base_url or not settings.avatar_worker_token:
         raise HTTPException(status_code=503, detail="Avatar rendering worker is not configured. Start the LongCat Colab worker and configure AVATAR_WORKER_BASE_URL and AVATAR_WORKER_TOKEN.")
