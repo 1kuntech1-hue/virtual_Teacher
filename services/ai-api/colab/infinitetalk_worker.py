@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -106,7 +107,7 @@ def run_render_job(
 
         output_prefix.parent.mkdir(parents=True, exist_ok=True)
         command = [
-            "python", "generate_infinitetalk.py",
+            sys.executable, "generate_infinitetalk.py",
             "--task", "infinitetalk-14B",
             "--ckpt_dir", str(WAN_CHECKPOINT),
             "--wav2vec_dir", str(WAV2VEC_CHECKPOINT),
