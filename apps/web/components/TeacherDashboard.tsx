@@ -621,7 +621,7 @@ export default function TeacherDashboard() {
       </div>
     </section>}
 
-    {tab === "virtual-teacher" && <section className="ts-page"><div className="ts-section-heading"><div><p className="ts-kicker">YOUR DIGITAL PRESENCE</p><h2>Virtual teacher</h2><p>This is where your personalised teaching avatar will be configured.</p></div></div><TeacherAvatarStudio defaultName={me?.displayName || ""} tenantId={tenant.id} publishedCourses={courses.filter(course => course.status === "Published")}/></section>}
+    {tab === "virtual-teacher" && <section className="ts-page"><div className="ts-section-heading"><div><p className="ts-kicker">YOUR DIGITAL PRESENCE</p><h2>Virtual teacher</h2><p>This is where your personalised teaching avatar will be configured.</p></div></div><TeacherAvatarStudio defaultName={me?.displayName || ""} tenantId={tenant.id} publishedCourses={courses.filter(course => course.status === "Published")} onOpenCourseBuilder={courseId => { setSelectedCourseId(courseId); setTab("builder"); setBuilderPanel("content"); setBuilderMode("manual"); void loadContent(courseId, tenant.id).catch(cause => setError(cause instanceof Error ? cause.message : "Could not open this course in Course Builder.")); }}/></section>}
     <footer className="ts-footer">Virtual Teacher · Your courses remain under your control. Review lesson content before publishing.</footer>
   </main>;
 }
