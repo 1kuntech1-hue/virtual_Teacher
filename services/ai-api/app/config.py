@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     cors_allowed_origins: str = "http://localhost:3000"
     avatar_worker_base_url: str = ""
     avatar_worker_token: str = ""
+    infinitetalk_worker_base_url: str = ""
+    infinitetalk_worker_token: str = ""
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[1] / ".env",
         env_file_encoding="utf-8",
