@@ -87,7 +87,7 @@ export default function SuperAdminDashboard() {
   const [detailBusy, setDetailBusy] = useState(false);
 
   const refresh = useCallback(async () => {
-    const [summary, institutionRows, teacherRows, learnerRows] = await Promise.all([
+    const [summary, institutionRows, teacherRows, learnerRows, teacherRequestRows] = await Promise.all([
       request<Overview>("/api/v1/platform/overview"),
       request<Institution[]>("/api/v1/platform/institutions"),
       request<Teacher[]>("/api/v1/platform/teachers"),
