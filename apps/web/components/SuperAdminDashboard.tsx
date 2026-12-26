@@ -22,11 +22,16 @@ type Institution = {
 type Teacher = {
   id: string; tenantId: string; institution: string; userId: string;
   email: string; displayName: string; joinedAtUtc: string; assignedCourses: number;
+  verifiedByName?: string | null; isBlocked: boolean;
+};
+type TeacherRequest = {
+  id: string; userId: string; displayName: string; email: string;
+  phoneNumber: string; status: string; requestedAtUtc: string;
 };
 type Learner = {
   id: string; email: string; displayName: string; createdAtUtc: string; enrolledCourses: number;
 };
-type Tab = "overview" | "teachers" | "learners" | "institutions" | "reports";
+type Tab = "overview" | "teacher-requests" | "teachers" | "learners" | "institutions" | "reports";
 
 const API = (process.env.NEXT_PUBLIC_PLATFORM_API_URL ?? "http://localhost:8080").replace(/\/$/, "");
 
@@ -55,6 +60,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
+  { id: "teacher-requests", label: "Teacher requests" },
   { id: "teachers", label: "Teachers" },
   { id: "learners", label: "Online learners" },
   { id: "institutions", label: "Institutions" },
@@ -69,8 +75,10 @@ export default function SuperAdminDashboard() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [teacherRequests, setTeacherRequests] = useState<TeacherRequest[]>([]);
   const [learners, setLearners] = useState<Learner[]>([]);
   const [teacherEmail, setTeacherEmail] = useState("");
+  const [verifiedByName, setVerifiedByName] = useState("");
   const [teacherTenantId, setTeacherTenantId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -83,12 +91,14 @@ export default function SuperAdminDashboard() {
       request<Overview>("/api/v1/platform/overview"),
       request<Institution[]>("/api/v1/platform/institutions"),
       request<Teacher[]>("/api/v1/platform/teachers"),
-      request<Learner[]>("/api/v1/platform/online-learners")
+      request<Learner[]>("/api/v1/platform/online-learners"),
+      request<TeacherRequest[]>("/api/v1/platform/teacher-requests")
     ]);
     setOverview(summary);
     setInstitutions(institutionRows);
     setTeachers(teacherRows);
     setLearners(learnerRows);
+    setTeacherRequests(teacherRequestRows);
     setTeacherTenantId(current => current || institutionRows[0]?.id || "");
   }, []);
 
@@ -151,12 +161,41 @@ export default function SuperAdminDashboard() {
     try {
       await request("/api/v1/platform/teachers", {
         method: "POST",
-        body: JSON.stringify({ tenantId: teacherTenantId, email: teacherEmail })
+        body: JSON.stringify({ tenantId: teacherTenantId, email: teacherEmail, verifiedByName })
       });
       setTeacherEmail("");
       await refresh();
       setNotice("Teacher added to the selected institution.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not add teacher."); }
+    finally { setBusy(false); }
+  }
+
+  async function approveTeacherRequest(item: TeacherRequest) {
+    if (!teacherTenantId || !verifiedByName.trim()) {
+      setError("Choose an institution and enter the verifier's name before approving a request.");
+      return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request(`/api/v1/platform/teacher-requests/${item.id}/approve`, {
+        method: "POST",
+        body: JSON.stringify({ tenantId: teacherTenantId, verifiedByName: verifiedByName.trim() })
+      });
+      await refresh();
+      setNotice(`${item.displayName} was verified and added as a teacher.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not approve teacher request."); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleTeacherBlock(teacher: Teacher) {
+    const action = teacher.isBlocked ? "unblock" : "block";
+    if (!window.confirm(`${teacher.isBlocked ? "Restore" : "Block"} ${teacher.email}'s teacher account?`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await request(`/api/v1/platform/teachers/${teacher.tenantId}/${teacher.userId}/${action}`, { method: "POST", body: "{}" });
+      await refresh();
+      setNotice(teacher.isBlocked ? "Teacher account restored." : "Teacher account blocked.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not update teacher account."); }
     finally { setBusy(false); }
   }
 
@@ -224,17 +263,26 @@ export default function SuperAdminDashboard() {
           <div className="superadmin-metrics">{cards.map(([label, value]) => <button type="button" className="superadmin-metric-card" key={label} onClick={() => void openMetric(label)} aria-label={`View details for ${label}`}><span>{label}</span><strong>{value.toLocaleString()}</strong><small>View details →</small></button>)}</div>
           <article className="superadmin-panel"><h3>Platform activity</h3><p>Published courses are available in the public catalogue. Online learners are accounts that are not linked to an institution.</p><div className="superadmin-quicklinks"><button onClick={() => setTab("teachers")}>Manage teachers</button><button onClick={() => setTab("learners")}>View online learners</button><button onClick={() => setTab("institutions")}>View institutions</button></div></article>
         </>}
+        {tab === "teacher-requests" && <article className="superadmin-panel">
+          <div className="superadmin-panel-heading"><h3>Teacher registration requests ({teacherRequests.filter(x => x.status === "Pending").length} pending)</h3><span>Call the applicant before approving</span></div>
+          <div className="superadmin-add-form">
+            <label>Institution for approval<select value={teacherTenantId} onChange={e => setTeacherTenantId(e.target.value)}><option value="">Choose institution</option>{institutions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+            <label>Verified by<input value={verifiedByName} onChange={e => setVerifiedByName(e.target.value)} maxLength={120} placeholder="Name of person who called and verified"/></label>
+          </div>
+          {teacherRequests.length ? <div className="superadmin-table-wrap"><table className="superadmin-table"><thead><tr><th>Applicant</th><th>Mobile number</th><th>Requested</th><th>Status</th><th>Action</th></tr></thead><tbody>{teacherRequests.map(item => <tr key={item.id}><td><strong>{item.displayName}</strong><small>{item.email}</small></td><td>{item.phoneNumber}</td><td>{new Date(item.requestedAtUtc).toLocaleString()}</td><td>{item.status}</td><td>{item.status === "Pending" ? <button disabled={busy || !teacherTenantId || !verifiedByName.trim()} onClick={() => void approveTeacherRequest(item)}>Verify & approve</button> : "Reviewed"}</td></tr>)}</tbody></table></div> : <p className="superadmin-empty">No teacher registration requests yet.</p>}
+        </article>}
         {tab === "teachers" && <>
           <article className="superadmin-panel">
             <h3>Add a teacher</h3><p>Enter an existing account email and choose the institution. If the teacher has not registered yet, ask them to create an account first.</p>
             <form className="superadmin-add-form" onSubmit={addTeacher}>
               <label>Teacher account email<input type="email" value={teacherEmail} onChange={e => setTeacherEmail(e.target.value)} placeholder="teacher@example.com" required /></label>
               <label>Institution<select value={teacherTenantId} onChange={e => setTeacherTenantId(e.target.value)} required><option value="">Choose institution</option>{institutions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-              <button disabled={busy || !teacherTenantId}>{busy ? "Please wait…" : "Add teacher"}</button>
+              <label>Verified by<input value={verifiedByName} onChange={e => setVerifiedByName(e.target.value)} required maxLength={120} placeholder="Name of person who verified"/></label>
+              <button disabled={busy || !teacherTenantId || !verifiedByName.trim()}>{busy ? "Please wait…" : "Add teacher"}</button>
             </form>
           </article>
           <article className="superadmin-panel"><div className="superadmin-panel-heading"><h3>Teachers ({teachers.length})</h3><span>Across all institutions</span></div>
-            {teachers.length ? <div className="superadmin-table-wrap"><table className="superadmin-table"><thead><tr><th>Teacher</th><th>Institution</th><th>Assigned courses</th><th>Action</th></tr></thead><tbody>{teachers.map(item => <tr key={item.id}><td><strong>{item.displayName || "Teacher"}</strong><small>{item.email}</small></td><td>{item.institution}</td><td>{item.assignedCourses}</td><td><button className="superadmin-danger" disabled={busy} onClick={() => void removeTeacher(item)}>Remove</button></td></tr>)}</tbody></table></div> : <p className="superadmin-empty">No teachers have been added yet.</p>}
+            {teachers.length ? <div className="superadmin-table-wrap"><table className="superadmin-table"><thead><tr><th>Teacher</th><th>Institution</th><th>Verified by</th><th>Assigned courses</th><th>Account</th><th>Action</th></tr></thead><tbody>{teachers.map(item => <tr key={item.id}><td><strong>{item.displayName || "Teacher"}</strong><small>{item.email}</small></td><td>{item.institution}</td><td>{item.verifiedByName || "Not recorded"}</td><td>{item.assignedCourses}</td><td>{item.isBlocked ? "Blocked" : "Active"}</td><td><button className={item.isBlocked ? "superadmin-secondary" : "superadmin-danger"} disabled={busy} onClick={() => void toggleTeacherBlock(item)}>{item.isBlocked ? "Unblock" : "Block"}</button> <button className="superadmin-danger" disabled={busy} onClick={() => void removeTeacher(item)}>Remove</button></td></tr>)}</tbody></table></div> : <p className="superadmin-empty">No teachers have been added yet.</p>}
           </article>
         </>}
         {tab === "learners" && <article className="superadmin-panel"><div className="superadmin-panel-heading"><h3>Online learners ({learners.length})</h3><span>Accounts not linked to an institution</span></div>
