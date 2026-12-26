@@ -18,15 +18,43 @@ public static class AuthEndpoints
         if (await users.FindByEmailAsync(email) is not null)
             return Results.Conflict(new { error = "An account with this email already exists." });
 
+        var phoneNumber = request.PhoneNumber?.Trim();
+        if (request.RequestTeacherAccess && (string.IsNullOrWhiteSpace(phoneNumber) ||
+            phoneNumber.Length < 7 || phoneNumber.Length > 32))
+            return Results.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["phoneNumber"] = ["Enter a valid mobile number (7 to 32 characters)."]
+            });
+
         var user = new ApplicationUser { Id = Guid.NewGuid(), UserName = email, Email = email,
+            PhoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? null : phoneNumber,
             DisplayName = displayName, CreatedAtUtc = DateTimeOffset.UtcNow };
         var created = await users.CreateAsync(user, request.Password);
         if (!created.Succeeded)
             return Results.ValidationProblem(created.Errors.GroupBy(x => x.Code)
                 .ToDictionary(g => g.Key, g => g.Select(x => x.Description).ToArray()));
 
-        // Public self-registration is deliberately Student-only. Teacher/Admin roles
-        // are granted through trusted administrative membership workflows.
+        // Public self-registration never grants Teacher privileges. A teacher-access
+        // request is queued for Super Admin verification before membership is granted.
+        if (request.RequestTeacherAccess)
+        {
+            db.TeacherRegistrationRequests.Add(new TeacherRegistrationRequest
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                PhoneNumber = phoneNumber!,
+                Status = "Pending",
+                RequestedAtUtc = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(ct);
+            return Results.Created("/api/v1/auth/register", new
+            {
+                message = "Registration received. Your teacher access request is awaiting verification.",
+                role = "Student",
+                teacherRequestStatus = "Pending"
+            });
+        }
+
         await signIn.SignInAsync(user, isPersistent: false);
         var response = await BuildUserResponse(user, db, ct);
         return Results.Created("/api/v1/me", response);
