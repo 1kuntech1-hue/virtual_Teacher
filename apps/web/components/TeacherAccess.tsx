@@ -38,6 +38,7 @@ export default function TeacherAccess() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -51,9 +52,9 @@ export default function TeacherAccess() {
     try {
       if (mode === "signup") {
         if (password !== confirm) throw new Error("Passwords do not match.");
-        await post<AuthResult>("/api/v1/auth/register", { email: email.trim(), password, displayName: name.trim() });
+        await post<AuthResult>("/api/v1/auth/register", { email: email.trim(), password, displayName: name.trim(), phoneNumber: phoneNumber.trim(), requestTeacherAccess: true });
         setMode("signin");
-        setNotice("Your account has been created. For security, new public registrations start as Student accounts. Ask your institution Owner or Admin to add this email as a Teacher. After approval, sign in here to open the Teacher Workspace.");
+        setNotice("Your registration and mobile number have been submitted. Super Admin will call to verify your details and approve Teacher access. You can sign in after approval.");
         setPassword(""); setConfirm("");
         return;
       }
@@ -102,10 +103,11 @@ export default function TeacherAccess() {
         </div>
         <form className="auth-fields" onSubmit={submit}>
           {mode === "signup" && <label>Full name<input value={name} onChange={event => setName(event.target.value)} required minLength={2} maxLength={120} autoComplete="name" placeholder="Your full name"/></label>}
+          {mode === "signup" && <label>Mobile number<input type="tel" value={phoneNumber} onChange={event => setPhoneNumber(event.target.value)} required minLength={7} maxLength={32} autoComplete="tel" placeholder="Enter your mobile number"/></label>}
           <label>Email address<input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={256} autoComplete="email" placeholder="you@example.com"/></label>
           <label>Password<div className="password-control"><input type={showPassword ? "text" : "password"} value={password} onChange={event => setPassword(event.target.value)} required minLength={mode === "signup" ? 10 : 1} maxLength={128} autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder={mode === "signup" ? "10+ characters, mixed case, number & symbol" : "Enter your password"}/><button type="button" onClick={() => setShowPassword(value => !value)}>{showPassword ? "Hide" : "Show"}</button></div></label>
           {mode === "signup" && <label>Confirm password<div className="password-control"><input type={showPassword ? "text" : "password"} value={confirm} onChange={event => setConfirm(event.target.value)} required minLength={10} maxLength={128} autoComplete="new-password" placeholder="Re-enter your password"/></div></label>}
-          {mode === "signup" && <p className="auth-signup-note">Registration does not grant Teacher privileges automatically. Your institution must add you as a Teacher before you can access teacher tools.</p>}
+          {mode === "signup" && <p className="auth-signup-note">Super Admin will contact you on this mobile number, verify your identity and approve your Teacher access. Registration alone does not grant Teacher privileges.</p>}
           <button type="submit" className="auth-primary" disabled={busy} aria-busy={busy}>{busy ? "Please wait…" : mode === "signin" ? "Sign in to Teacher Workspace" : "Create account"} <span>→</span></button>
         </form>
         {error && <p className="auth-feedback error" role="alert">{error}</p>}
