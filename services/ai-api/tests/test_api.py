@@ -258,3 +258,19 @@ def test_avatar_render_requires_configured_colab_worker(monkeypatch) -> None:
     )
     assert response.status_code == 503
     assert "Colab worker" in response.json()["detail"]
+
+def test_infinitetalk_render_requires_configured_colab_worker(monkeypatch) -> None:
+    from app.main import settings
+
+    monkeypatch.setattr(settings, "infinitetalk_worker_base_url", "")
+    monkeypatch.setattr(settings, "infinitetalk_worker_token", "")
+    response = client.post(
+        "/api/v1/avatar/infinitetalk/render",
+        files={
+            "image": ("teacher.png", b"fake-image", "image/png"),
+            "audio": ("speech.wav", b"fake-audio", "audio/wav"),
+        },
+        data={"resolution": "480p"},
+    )
+    assert response.status_code == 503
+    assert "InfiniteTalk Colab worker" in response.json()["detail"]
