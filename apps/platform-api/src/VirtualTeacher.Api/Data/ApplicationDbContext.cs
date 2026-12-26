@@ -29,6 +29,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<OnlineCourseEnrollment> OnlineCourseEnrollments => Set<OnlineCourseEnrollment>();
     public DbSet<CourseMaterial> CourseMaterials => Set<CourseMaterial>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<TeacherRegistrationRequest> TeacherRegistrationRequests => Set<TeacherRegistrationRequest>();
     public DbSet<TeacherAvatarProfile> TeacherAvatarProfiles => Set<TeacherAvatarProfile>();
     public DbSet<TeacherAvatarConsentEvent> TeacherAvatarConsentEvents => Set<TeacherAvatarConsentEvent>();
     public DbSet<TeacherAvatarMedia> TeacherAvatarMedia => Set<TeacherAvatarMedia>();
@@ -175,6 +176,16 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.HasOne<Course>().WithMany().HasForeignKey(x => new { x.TenantId, x.CourseId })
                 .HasPrincipalKey(x => new { x.TenantId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.StudentUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<TeacherRegistrationRequest>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.PhoneNumber).HasMaxLength(32).IsRequired();
+            e.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            e.Property(x => x.VerifiedByName).HasMaxLength(120);
+            e.HasIndex(x => new { x.UserId, x.Status });
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<SupportTicket>(e =>
