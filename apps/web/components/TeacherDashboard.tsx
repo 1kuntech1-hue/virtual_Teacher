@@ -173,7 +173,7 @@ export default function TeacherDashboard() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "ai" | "dark">("light");
   const [brightness, setBrightness] = useState(100);
   const [stickyNotes, setStickyNotes] = useState("");
   const [stickyNotesSaved, setStickyNotesSaved] = useState(false);
@@ -204,11 +204,11 @@ export default function TeacherDashboard() {
   useEffect(() => {
     let cancelled = false;
     try {
-      const savedTheme = window.localStorage.getItem("vt-teacher-theme");
+      const savedTheme = window.localStorage.getItem("vt-global-theme");
       const savedBrightness = Number(window.localStorage.getItem("vt-teacher-brightness"));
       void Promise.resolve().then(() => {
         if (cancelled) return;
-        if (savedTheme === "dark" || savedTheme === "light") setTheme(savedTheme);
+        if (savedTheme === "dark" || savedTheme === "ai" || savedTheme === "light") setTheme(savedTheme);
         if (Number.isFinite(savedBrightness) && savedBrightness >= 70 && savedBrightness <= 120) setBrightness(savedBrightness);
       });
     } catch { /* Settings remain usable for this session if storage is unavailable. */ }
@@ -217,7 +217,8 @@ export default function TeacherDashboard() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem("vt-teacher-theme", theme);
+      window.localStorage.setItem("vt-global-theme", theme);
+      window.dispatchEvent(new CustomEvent("vt-theme-change", { detail: theme }));
       window.localStorage.setItem("vt-teacher-brightness", String(brightness));
     } catch { /* Ignore unavailable browser storage. */ }
   }, [theme, brightness]);
@@ -482,7 +483,7 @@ export default function TeacherDashboard() {
 
   return <main className="teacher-studio" data-theme={theme} style={{ filter: `brightness(${brightness / 100})` }}>
     <header className="ts-header"><Link href="/" className="ts-brand">VT</Link><div className="ts-brand-copy"><span>VIRTUAL TEACHER</span><strong>Teacher Studio</strong></div><div className="ts-header-right"><span>{me?.displayName || me?.email} · {tenant.name}</span><Link href="/courses">Student catalogue</Link><button type="button" className="ts-settings-trigger" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(open => !open)}>⚙ Settings</button><button onClick={() => void signOut()}>Sign out</button></div></header>
-    {settingsOpen && <section className="ts-settings-panel" aria-label="Display settings"><div><strong>Display settings</strong><button type="button" className="ts-settings-close" onClick={() => setSettingsOpen(false)} aria-label="Close settings">×</button></div><label>Appearance<select value={theme} onChange={e => setTheme(e.target.value as "light" | "dark")}><option value="light">Light mode</option><option value="dark">Dark mode</option></select></label><label>Brightness <span>{brightness}%</span><input type="range" min="70" max="120" step="5" value={brightness} onChange={e => setBrightness(Number(e.target.value))}/></label><button type="button" className="ts-settings-reset" onClick={() => { setTheme("light"); setBrightness(100); }}>Reset display settings</button><small>Settings are saved in this browser.</small></section> }
+    {settingsOpen && <section className="ts-settings-panel" aria-label="Display settings"><div><strong>Display settings</strong><button type="button" className="ts-settings-close" onClick={() => setSettingsOpen(false)} aria-label="Close settings">×</button></div><label>Appearance<select value={theme} onChange={e => setTheme(e.target.value as "light" | "ai" | "dark")}><option value="light">Light</option><option value="ai">AI theme</option><option value="dark">Dark</option></select></label><label>Brightness <span>{brightness}%</span><input type="range" min="70" max="120" step="5" value={brightness} onChange={e => setBrightness(Number(e.target.value))}/></label><button type="button" className="ts-settings-reset" onClick={() => { setTheme("light"); setBrightness(100); }}>Reset display settings</button><small>Settings are saved in this browser.</small></section> }
     <nav className="ts-nav" aria-label="Teacher workspace">
       {([["overview","Overview"],["courses","My courses"],["builder","Course builder"],["virtual-teacher","Virtual teacher"]] as [Tab,string][]).map(([id,label]) => <button key={id} className={tab === id ? "active" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>{label}{id === "courses" && <small className="ts-nav-count">{courses.length}</small>}</button>)}
     </nav>
