@@ -11,13 +11,20 @@ public static class LmsContentEndpoints
         Guid.TryParse(http.User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id)
             ? id : throw new InvalidOperationException("Authenticated user id is unavailable.");
 
-    private static async Task<bool> CanManageCourse(Guid courseId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
+    private static async Task<IResult?> EnsureEditableCourse(Guid courseId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
         var course = await db.Courses.AsNoTracking().SingleOrDefaultAsync(x => x.Id == courseId, ct);
-        if (course is null) return false;
-        return tenant.Role is TenantRoles.Owner or TenantRoles.Admin ||
+        if (course is null) return Results.NotFound();
+
+        var canManage = tenant.Role is TenantRoles.Owner or TenantRoles.Admin ||
             (tenant.Role == TenantRoles.Teacher && (course.CreatedByUserId == UserId(http) || await db.CourseTeachers.AnyAsync(
                 x => x.CourseId == courseId && x.TeacherUserId == UserId(http), ct)));
+        if (!canManage) return Results.NotFound();
+
+        if (course.Status != LmsStatuses.Draft)
+            return Results.Conflict(new { error = "This course is locked. Unpublish it before making changes." });
+
+        return null;
     }
 
     private static async Task<bool> CanReadCourse(Guid courseId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
@@ -32,7 +39,8 @@ public static class LmsContentEndpoints
 
     public static async Task<IResult> UpdateCourse(Guid courseId, UpdateCourseRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
+        var access = await EnsureEditableCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
         var course = await db.Courses.SingleOrDefaultAsync(x => x.Id == courseId, ct);
         if (course is null) return Results.NotFound();
         var title = request.Title?.Trim();
@@ -57,7 +65,8 @@ public static class LmsContentEndpoints
 
     public static async Task<IResult> CreateChapter(Guid courseId, ChapterRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
+        var access = await EnsureEditableCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
         var error = ValidateTitle(request.Title, request.Description);
         if (error is not null) return error;
         if (request.Sequence < 0) return Results.ValidationProblem(new Dictionary<string, string[]> { ["sequence"] = ["Sequence cannot be negative."] });
@@ -70,7 +79,8 @@ public static class LmsContentEndpoints
 
     public static async Task<IResult> UpdateChapter(Guid courseId, Guid chapterId, ChapterRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
+        var access = await EnsureEditableCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
         var item = await db.Chapters.SingleOrDefaultAsync(x => x.Id == chapterId && x.CourseId == courseId, ct);
         if (item is null) return Results.NotFound();
         var error = ValidateTitle(request.Title, request.Description);
@@ -83,7 +93,8 @@ public static class LmsContentEndpoints
 
     public static async Task<IResult> DeleteChapter(Guid courseId, Guid chapterId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
+        var access = await EnsureEditableCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
         var item = await db.Chapters.SingleOrDefaultAsync(x => x.Id == chapterId && x.CourseId == courseId, ct);
         if (item is null) return Results.NotFound();
         if (await db.Lessons.AnyAsync(x => x.ChapterId == chapterId, ct) || await db.CourseMaterials.AnyAsync(x => x.ChapterId == chapterId, ct))
@@ -115,7 +126,8 @@ public static class LmsContentEndpoints
 
     public static async Task<IResult> UpdateLesson(Guid courseId, Guid chapterId, Guid lessonId, LessonRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
+        var access = await EnsureEditableCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
         var item = await db.Lessons.SingleOrDefaultAsync(x => x.Id == lessonId && x.ChapterId == chapterId, ct);
         if (item is null || !await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
         var error = ValidateLesson(request);
@@ -127,7 +139,8 @@ public static class LmsContentEndpoints
 
     public static async Task<IResult> DeleteLesson(Guid courseId, Guid chapterId, Guid lessonId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
+        var access = await EnsureEditableCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
         var item = await db.Lessons.SingleOrDefaultAsync(x => x.Id == lessonId && x.ChapterId == chapterId, ct);
         if (item is null || !await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
         if (await db.CourseMaterials.AnyAsync(x => x.LessonId == lessonId, ct)) return Results.Conflict(new { error = "Remove lesson materials before deleting this lesson." });
@@ -136,11 +149,10 @@ public static class LmsContentEndpoints
 
     public static async Task<IResult> SetLessonPublication(Guid courseId, Guid chapterId, Guid lessonId, LessonPublicationRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
+        var access = await EnsureEditableCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
         var item = await db.Lessons.SingleOrDefaultAsync(x => x.Id == lessonId && x.ChapterId == chapterId, ct);
         if (item is null || !await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
-        var course = await db.Courses.SingleAsync(x => x.Id == courseId, ct);
-        if (request.IsPublished && course.Status != LmsStatuses.Published) return Results.Conflict(new { error = "Publish the course before publishing its lessons." });
         item.IsPublished = request.IsPublished; item.UpdatedAtUtc = DateTimeOffset.UtcNow; await db.SaveChangesAsync(ct);
         return Results.Ok(new { item.Id, item.IsPublished, item.UpdatedAtUtc });
     }
@@ -203,7 +215,8 @@ public static class LmsContentEndpoints
 
     public static async Task<IResult> RegisterMaterial(Guid courseId, MaterialRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
+        var access = await EnsureEditableCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
         if (string.IsNullOrWhiteSpace(request.FileName) || request.FileName.Trim().Length > 255 ||
             string.IsNullOrWhiteSpace(request.ContentType) || request.ContentType.Length > 160 ||
             string.IsNullOrWhiteSpace(request.StorageKey) || request.StorageKey.Length > 512 ||
@@ -222,7 +235,8 @@ public static class LmsContentEndpoints
 
     public static async Task<IResult> DeleteMaterial(Guid courseId, Guid materialId, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await CanManageCourse(courseId, db, tenant, http, ct)) return Results.NotFound();
+        var access = await EnsureEditableCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
         var item = await db.CourseMaterials.SingleOrDefaultAsync(x => x.Id == materialId && x.CourseId == courseId, ct);
         if (item is null) return Results.NotFound();
         db.CourseMaterials.Remove(item); await db.SaveChangesAsync(ct); return Results.NoContent();
