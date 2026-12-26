@@ -81,8 +81,20 @@ builder.Services.AddAntiforgery(options =>
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
 });
+var webClientOrigins = builder.Configuration.GetSection("WebClient:Origins").Get<string[]>()
+    ?? [builder.Configuration["WebClient:Origin"] ?? "http://localhost:3000"];
+if (builder.Environment.IsDevelopment())
+{
+    // Next.js may choose 3001 when 3000 is already occupied. Keep this
+    // development-only and explicit; never combine wildcard origins with cookies.
+    webClientOrigins = webClientOrigins.Concat(new[]
+    {
+        "http://localhost:3000", "http://localhost:3001",
+        "http://127.0.0.1:3000", "http://127.0.0.1:3001"
+    }).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+}
 builder.Services.AddCors(options => options.AddPolicy("WebClient", policy =>
-    policy.WithOrigins(builder.Configuration["WebClient:Origin"] ?? "http://localhost:3000")
+    policy.WithOrigins(webClientOrigins)
         .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 builder.Services.AddRateLimiter(options =>
 {
