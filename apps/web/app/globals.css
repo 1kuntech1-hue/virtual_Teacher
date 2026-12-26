@@ -1882,3 +1882,18 @@ html[data-theme="dark"] .teacher-studio .ts-nav button{color:#cbd3df!important}
 html[data-theme="dark"] .teacher-studio .ts-nav button.active{background:#252c37!important;color:#fff!important}
 html[data-theme="dark"] .vt-global-theme{background:#171b22!important;border-color:#343c48!important;color:#e7ebf2!important}
 html[data-theme="dark"] .vt-global-theme select{background:#101318!important;border-color:#3a424e!important;color:#e7ebf2!important}
+
+html[data-theme="dark"] :is(
+  .superadmin-metrics article,.superadmin-metric-card,.superadmin-detail-modal,
+  .superadmin-detail-modal .superadmin-panel-heading,.superadmin-table-wrap,
+  .superadmin-add-form,.superadmin-empty,.superadmin-sidebar,.superadmin-table
+){background:#15181e!important;border-color:#303640!important;color:#e7ebf2!important}
+html[data-theme="dark"] .superadmin-table tbody tr:nth-child(odd),
+html[data-theme="dark"] .superadmin-table tbody tr:nth-child(even){background:#191d24!important}
+html[data-theme="dark"] .superadmin-table th{background:#1d222b!important;color:#dce3ed!important}
+html[data-theme="dark"] .superadmin-sidebar button{color:#bfc8d5!important}
+html[data-theme="dark"] .superadmin-sidebar button:hover,
+html[data-theme="dark"] .superadmin-sidebar button.active{background:#252b35!important;color:#f1f4f8!important}
+html[data-theme="dark"] .superadmin-detail-modal .superadmin-panel-heading button{background:#20252e!important;border-color:#3a424e!important;color:#e7ebf2!important}
+html[data-theme="dark"] .superadmin-notice{background:#173326!important;color:#b6e8c9!important}
+html[data-theme="dark"] .superadmin-error{background:#3a2022!important;color:#ffc3c3!important}
