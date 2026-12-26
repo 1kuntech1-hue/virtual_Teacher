@@ -252,7 +252,7 @@ export default function SuperAdminDashboard() {
     <div className="superadmin-layout">
       <aside className="superadmin-sidebar">
         <p className="eyebrow">MANAGEMENT</p>
-        {tabs.map(item => <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}>{item.label}</button>)}
+        {tabs.map(item => <button key={item.id} className={tab === item.id ? "active" : ""} onClick={() => setTab(item.id)}>{item.id === "teacher-requests" ? `Teacher requests (${teacherRequests.filter(row => row.status === "Pending").length})` : item.label}</button>)}
       </aside>
       <section className="superadmin-main">
         <div className="superadmin-page-title">
