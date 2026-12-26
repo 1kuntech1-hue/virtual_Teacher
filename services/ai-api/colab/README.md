@@ -65,23 +65,26 @@ Restart the Python AI API. No source-code change is required.
 - If Colab disconnects, rerun the notebook and update `OLLAMA_BASE_URL` with the new tunnel URL.
 
 
-## LongCat Avatar 1.6 full-motion video worker
+## InfiniteTalk avatar video worker
 
-The separate `longcat_avatar_colab.ipynb` notebook starts the first actual avatar renderer. It does not change the existing Ollama notebook or Ollama inference route.
+The active avatar renderer is **InfiniteTalk**. It runs as a separate Colab worker and does not change the Ollama inference route.
 
-1. Open [longcat_avatar_colab.ipynb](./longcat_avatar_colab.ipynb) in Colab.
-2. Select a suitable GPU runtime and run the hardware preflight first. This worker requires either two CUDA GPUs or one GPU with approximately 80 GB VRAM. A typical T4 is not sufficient for this configuration.
-3. Install the official LongCat environment and download the base and Avatar 1.6 checkpoints. The Avatar 1.6 model repository is about 77.6 GB; the base checkpoint is additional. Ensure adequate persistent/free disk.
-4. Start the worker and tunnel cells. Copy the generated worker URL and random token.
-5. Add these values to the local `services/ai-api/.env` file and restart the AI API:
+1. Open [infinitetalk_avatar_colab.ipynb](./infinitetalk_avatar_colab.ipynb) in Colab.
+2. Select a GPU runtime. Run the preflight cell before installing or downloading anything.
+3. The official Wan 2.1 I2V 14B base checkpoint is about 82 GB. The InfiniteTalk single-person checkpoint is about 10 GB and the INT8 quantized checkpoint is about 19.5 GB. This notebook checks for approximately 145 GB of free disk before downloads.
+4. The notebook enables INT8 quantization, T5 CPU offload and low-VRAM parameter offload. These reduce memory pressure but do not guarantee that a 15–16 GB T4 GPU can render successfully. A larger GPU is strongly preferred.
+5. The notebook starts an authenticated FastAPI worker and a temporary Cloudflare quick tunnel. Copy the exact URL and random token it prints.
+6. Add these values to services/ai-api/.env on your computer and restart the AI API:
 
 ```env
-AVATAR_WORKER_BASE_URL=https://YOUR-AVATAR-TUNNEL.trycloudflare.com
-AVATAR_WORKER_TOKEN=YOUR_RANDOM_WORKER_TOKEN
+INFINITETALK_WORKER_BASE_URL=https://YOUR-INFINITETALK-TUNNEL.trycloudflare.com
+INFINITETALK_WORKER_TOKEN=YOUR_RANDOM_WORKER_TOKEN
 ```
 
-6. In Teacher Dashboard → Virtual Teacher, prepare a teaching plan, select LongCat Avatar 1.6, ensure likeness consent is active, upload a teacher portrait and speech audio, and generate a preview.
+7. In Teacher Studio → Virtual Teacher, choose InfiniteTalk, prepare and review the teaching plan, ensure likeness consent is active, upload a teacher portrait and speech audio, then generate a preview.
 
-The first renderer currently accepts a supplied speech audio file; TTS integration is not included yet. The output is a preview only and is not published to student courses. Other listed avatar engines are not connected yet.
+The first worker accepts image + audio and generates a 480p or 720p MP4. It limits the first preview to 120 seconds of audio. TTS is not connected yet, and generated previews are not published automatically. The upstream audio encoder is Chinese Wav2Vec2; Hindi and English performance must be benchmarked before production.
 
-The worker's temporary Cloudflare tunnel is a development path only. Keep the random bearer token secret, use only media with explicit likeness/voice rights, and do not expose this worker publicly for production. Colab sessions can disconnect and quick-tunnel URLs change.
+LongCat Avatar 1.6 remains a future option. Its notebook and worker source are retained in the repository, but its hardware preflight is not compatible with a typical Colab T4 and it is not currently selectable as a connected renderer. MuseTalk, LatentSync and the other listed engines are also not connected.
+
+The temporary Cloudflare tunnel is for development only. Keep the random bearer token secret, use only media with explicit likeness/voice rights, and do not expose this worker publicly for production. Colab sessions can disconnect and quick-tunnel URLs change.
