@@ -106,6 +106,7 @@ def run_render_job(
             raise RuntimeError("InfiniteTalk model files are incomplete. Rerun the notebook model-download cell.")
 
         output_prefix.parent.mkdir(parents=True, exist_ok=True)
+        model_size = "infinitetalk-480" if resolution == "480p" else "infinitetalk-720"
         command = [
             sys.executable, "generate_infinitetalk.py",
             "--task", "infinitetalk-14B",
@@ -113,7 +114,7 @@ def run_render_job(
             "--wav2vec_dir", str(WAV2VEC_CHECKPOINT),
             "--infinitetalk_dir", str(INFINITETALK_CHECKPOINT),
             "--input_json", str(input_json),
-            "--size", resolution,
+            "--size", model_size,
             "--sample_steps", "40",
             "--num_persistent_param_in_dit", "0",
             "--t5_cpu",
