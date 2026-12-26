@@ -114,7 +114,9 @@ public static class LmsContentEndpoints
 
     public static async Task<IResult> CreateLesson(Guid courseId, Guid chapterId, LessonRequest request, ApplicationDbContext db, ITenantContext tenant, HttpContext http, CancellationToken ct)
     {
-        if (!await CanManageCourse(courseId, db, tenant, http, ct) || !await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
+        var access = await EnsureEditableCourse(courseId, db, tenant, http, ct);
+        if (access is not null) return access;
+        if (!await db.Chapters.AnyAsync(x => x.Id == chapterId && x.CourseId == courseId, ct)) return Results.NotFound();
         var error = ValidateLesson(request);
         if (error is not null) return error;
         var now = DateTimeOffset.UtcNow;
