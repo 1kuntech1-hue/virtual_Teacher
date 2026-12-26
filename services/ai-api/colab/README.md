@@ -70,18 +70,19 @@ Restart the Python AI API. No source-code change is required.
 The active avatar renderer is **InfiniteTalk**. It runs as a separate Colab worker and does not change the Ollama inference route.
 
 1. Open [infinitetalk_avatar_colab.ipynb](./infinitetalk_avatar_colab.ipynb) in Colab.
-2. Select a GPU runtime. Run the preflight cell before installing or downloading anything.
-3. The official Wan 2.1 I2V 14B base checkpoint is about 82 GB. The InfiniteTalk single-person checkpoint is about 10 GB and the INT8 quantized checkpoint is about 19.5 GB. This notebook checks for approximately 145 GB of free disk before downloads.
-4. The notebook enables INT8 quantization, T5 CPU offload and low-VRAM parameter offload. These reduce memory pressure but do not guarantee that a 15–16 GB T4 GPU can render successfully. A larger GPU is strongly preferred.
-5. The notebook starts an authenticated FastAPI worker and a temporary Cloudflare quick tunnel. Copy the exact URL and random token it prints.
-6. Add these values to services/ai-api/.env on your computer and restart the AI API:
+2. The notebook creates an isolated Python 3.10 environment for the renderer, so it does not depend on the Python version used by the Colab notebook kernel. It also installs the matching PyTorch/CUDA packages and worker dependencies there.
+3. Select a GPU runtime. Run the preflight cell before installing or downloading anything.
+4. The official Wan 2.1 I2V 14B base checkpoint is about 82 GB. The InfiniteTalk single-person checkpoint is about 10 GB and the INT8 quantized checkpoint is about 19.5 GB. This notebook checks for approximately 145 GB of free disk before downloads.
+5. The notebook enables INT8 quantization, T5 CPU offload and low-VRAM parameter offload. These reduce memory pressure but do not guarantee that a 15–16 GB T4 GPU can render successfully. A larger GPU is strongly preferred.
+6. The notebook starts an authenticated FastAPI worker and a temporary Cloudflare quick tunnel. Copy the exact URL and random token it prints.
+7. Add these values to services/ai-api/.env on your computer and restart the AI API:
 
 ```env
 INFINITETALK_WORKER_BASE_URL=https://YOUR-INFINITETALK-TUNNEL.trycloudflare.com
 INFINITETALK_WORKER_TOKEN=YOUR_RANDOM_WORKER_TOKEN
 ```
 
-7. In Teacher Studio → Virtual Teacher, choose InfiniteTalk, prepare and review the teaching plan, ensure likeness consent is active, upload a teacher portrait and speech audio, then generate a preview.
+8. In Teacher Studio → Virtual Teacher, choose InfiniteTalk, prepare and review the teaching plan, ensure likeness consent is active, upload a teacher portrait and speech audio, then generate a preview.
 
 The first worker accepts image + audio and generates a 480p or 720p MP4. It limits the first preview to 120 seconds of audio. TTS is not connected yet, and generated previews are not published automatically. The upstream audio encoder is Chinese Wav2Vec2; Hindi and English performance must be benchmarked before production.
 
