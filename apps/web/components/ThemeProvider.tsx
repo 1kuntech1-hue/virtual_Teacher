@@ -7,6 +7,7 @@ const STORAGE_KEY = "vt-global-theme";
 
 export default function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>("light");
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     try {
@@ -14,6 +15,7 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
       if (saved === "light" || saved === "ai" || saved === "dark") setTheme(saved);
     } catch { /* Use the default theme when storage is unavailable. */ }
 
+    setReady(true);
     const syncTheme = (event: Event) => {
       const value = (event as CustomEvent<Theme>).detail;
       if (value === "light" || value === "ai" || value === "dark") setTheme(value);
@@ -23,9 +25,10 @@ export default function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
     document.documentElement.dataset.theme = theme;
     try { window.localStorage.setItem(STORAGE_KEY, theme); } catch { /* Ignore storage errors. */ }
-  }, [theme]);
+  }, [theme, ready]);
 
   function changeTheme(value: Theme) {
     setTheme(value);
