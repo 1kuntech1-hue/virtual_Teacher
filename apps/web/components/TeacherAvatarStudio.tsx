@@ -136,6 +136,7 @@ export default function TeacherAvatarStudio({
   const [renderPortraitFile, setRenderPortraitFile] = useState<File | null>(null);
   const [renderAudioFile, setRenderAudioFile] = useState<File | null>(null);
   const [renderBusy, setRenderBusy] = useState(false);
+  const [infinitetalkWorkerStatus, setInfinitetalkWorkerStatus] = useState("checking");
   const [renderVideoUrl, setRenderVideoUrl] = useState("");
   const [renderSeconds, setRenderSeconds] = useState("");
   const [courseLoading, setCourseLoading] = useState(false);
@@ -143,6 +144,18 @@ export default function TeacherAvatarStudio({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch(AI_API + "/api/v1/avatar/infinitetalk/health", { cache: "no-store" })
+      .then(async response => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(data?.detail || "Worker status unavailable");
+        if (!cancelled) setInfinitetalkWorkerStatus(typeof data?.status === "string" ? data.status : "unavailable");
+      })
+      .catch(() => { if (!cancelled) setInfinitetalkWorkerStatus("unreachable"); });
+    return () => { cancelled = true; };
+  }, []);
 
   const load = useCallback(async () => {
     const data = await request<AvatarState>(BASE);
@@ -610,7 +623,7 @@ export default function TeacherAvatarStudio({
                     <span className={"ts-avatar-engine-kind " + engine.tier}>{engine.available ? "Connected" : "Planned"}</span>
                   </label>)}
                 </div>
-                <p className="ts-avatar-engine-warning">InfiniteTalk is connected through a separate Colab worker. LongCat, MuseTalk and the other listed engines are future options only; they are disabled until their own render adapters are implemented.</p>
+                <p className="ts-avatar-engine-warning">InfiniteTalk worker status: <strong>{infinitetalkWorkerStatus}</strong>. Start the InfiniteTalk Colab notebook and configure its URL/token in services/ai-api/.env. LongCat and the other engines remain planned.</p>
               </section>
               <label className="ts-avatar-teaching-prompt">Teacher instructions · editable
                 <textarea value={teacherInstructions} onChange={event => setTeacherInstructions(event.target.value)} rows={6}/>
@@ -666,7 +679,7 @@ export default function TeacherAvatarStudio({
             <div className="ts-avatar-render-controls">
               <label>Teacher portrait for this render<input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => setRenderPortraitFile(event.target.files?.[0] ?? null)}/><small>{renderPortraitFile?.name || "Choose a clear, front-facing portrait (max 20 MB)."}</small></label>
               <label>Generated teacher speech audio<input type="file" accept="audio/wav,audio/mpeg,audio/flac,audio/mp4,audio/x-m4a" onChange={event => setRenderAudioFile(event.target.files?.[0] ?? null)}/><small>{renderAudioFile?.name || "Choose WAV, MP3, FLAC or M4A audio (max 100 MB)."}</small></label>
-              <button type="button" className="ts-primary" disabled={renderBusy || !teachingPlan || !renderPortraitFile || !renderAudioFile || !state?.profile?.consentActive || selectedAvatarEngine !== "infinitetalk"} onClick={() => void generateAvatarPreview()}>{renderBusy ? "Generating avatar video in Colab…" : "Generate InfiniteTalk preview"}</button>
+              <button type="button" className="ts-primary" disabled={renderBusy || infinitetalkWorkerStatus !== "ready" || !teachingPlan || !renderPortraitFile || !renderAudioFile || !state?.profile?.consentActive || selectedAvatarEngine !== "infinitetalk"} onClick={() => void generateAvatarPreview()}>{renderBusy ? "Generating avatar video in Colab…" : "Generate InfiniteTalk preview"}</button>
               {selectedAvatarEngine !== "infinitetalk" && <small>InfiniteTalk is the only connected renderer. LongCat and the other engines are shown as future options and cannot be selected yet.</small>}
               {renderVideoUrl && <div className="ts-avatar-render-result"><video controls playsInline src={renderVideoUrl}/><small>{renderSeconds ? "Render time: " + renderSeconds + " seconds" : "Preview generated"} · Not published to students.</small></div>}
             </div>
